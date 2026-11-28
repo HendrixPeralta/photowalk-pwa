@@ -1,7 +1,7 @@
 "use client";
 
 import { Icon } from "@/components/icons/Icon";
-import { useImageUrl } from "@/components/useImageUrl";
+import { useThumbUrl } from "@/components/useImageUrl";
 import { t } from "@/lib/i18n/core";
 import type { Milestone } from "@/lib/milestones";
 import { navigate } from "@/lib/nav";
@@ -146,7 +146,7 @@ export function FramePickerModal({ frames }: { frames: readonly Frame[] }) {
 }
 
 function FrameThumb({ frame }: { frame: Frame }) {
-  const url = useImageUrl(frame.imageId);
+  const url = useThumbUrl(frame.imageId);
   return (
     <button
       type="button"

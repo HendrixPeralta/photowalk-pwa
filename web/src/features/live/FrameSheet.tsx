@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useId, useState } from "react";
-import { useImageUrl } from "@/components/useImageUrl";
+import { useImageUrl, useThumbUrl } from "@/components/useImageUrl";
 import { t } from "@/lib/i18n/core";
 import { useAppStore } from "@/state/appStore";
 import type { Frame } from "@/state/types";
@@ -116,7 +116,7 @@ export function WalkPhotosModal() {
 }
 
 function WalkPhotoThumb({ frame }: { frame: Frame }) {
-  const url = useImageUrl(frame.imageId);
+  const url = useThumbUrl(frame.imageId);
   return (
     <button
       type="button"
