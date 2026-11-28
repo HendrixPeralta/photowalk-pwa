@@ -1,17 +1,21 @@
 import { albumRecord, measureForAlbum } from "@/lib/analysis/album";
 import { ALBUM_MAX_DIM } from "@/lib/analysis/constants";
-import { putImage } from "@/lib/db";
-import { isHeif, readExif } from "@/lib/exif";
+import { getImage, putImage } from "@/lib/db";
+import { isHeif, readExif, type Exif } from "@/lib/exif";
 import { t } from "@/lib/i18n/core";
 import { canvasToBlob, drawToCanvas, loadImage, readFileAsDataUrl } from "@/lib/image";
 import { uid } from "@/lib/util";
 import { update, warnIfStorageTight } from "@/state/appStore";
-import type { AlbumItem } from "@/state/types";
+import type { AlbumItem, Frame } from "@/state/types";
 import { showToast } from "@/state/ui";
 
-/** Measures one picked photo and stores it at album size. Null if it can't be opened. */
-async function photoRecord(file: File): Promise<AlbumItem | null> {
-  const exifPromise = readExif(file);
+/**
+ * Measures one photo and stores it at album size. Null if it can't be opened.
+ * `exif` is for a photo whose camera details were read earlier (a walk photo,
+ * stored without them); otherwise they're read from the file.
+ */
+async function photoRecord(file: Blob, exif?: Exif | null): Promise<AlbumItem | null> {
+  const exifPromise = exif !== undefined ? Promise.resolve(exif) : readExif(file);
   let image: HTMLImageElement;
   try {
     image = await loadImage(await readFileAsDataUrl(file));
@@ -65,4 +69,39 @@ export async function addPhotosToAlbum(files: File[]): Promise<void> {
       ? t("This browser can't open HEIC photos. Save the photo as a JPEG and try again.")
       : t("That file could not be opened as an image."));
   }
+}
+
+/**
+ * Saves photos logged on a walk into the Reference Album, with the camera
+ * details read when they were logged. Returns the ids of the frames saved.
+ * They were already counted as photos when logged, so they aren't again.
+ */
+export async function addFramesToAlbum(frames: readonly Frame[], onProgress?: (done: number, total: number) => void): Promise<string[]> {
+  const saved: { id: string; record: AlbumItem }[] = [];
+  try {
+    for (const [i, frame] of frames.entries()) {
+      onProgress?.(i, frames.length);
+      const source = await getImage(frame.imageId);
+      const record = source ? await photoRecord(source, frame.exif) : null;
+      if (record) saved.push({ id: frame.id, record });
+    }
+  } catch (err) {
+    console.warn("PhotoEYE: could not add walk photos to the album.", err);
+  }
+  onProgress?.(frames.length, frames.length);
+
+  if (!saved.length) {
+    showToast(t("Couldn't save this reference. Your device may be out of storage."));
+    return [];
+  }
+  // Newest first, like everything else in the album.
+  update((d) => { d.album.unshift(...saved.map((s) => s.record).reverse()); });
+  const skipped = frames.length - saved.length;
+  showToast(skipped
+    ? t("Added {n} photos to your Reference Album. {skipped} couldn't be opened.", { n: saved.length, skipped })
+    : saved.length === 1
+      ? t("Saved to your Reference Album.")
+      : t("Added {n} photos to your Reference Album.", { n: saved.length }));
+  void warnIfStorageTight();
+  return saved.map((s) => s.id);
 }

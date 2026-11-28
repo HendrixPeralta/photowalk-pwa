@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icons/Icon";
-import { useImageUrl } from "@/components/useImageUrl";
+import { useThumbUrl } from "@/components/useImageUrl";
 import { WalkPartnersCard } from "@/features/partners/WalkPartnersCard";
 import { ChallengeList } from "@/features/walks/ChallengeList";
 import { launchIfRequested, launchWalk, openWalkThemePicker } from "@/features/walks/actions";
@@ -15,7 +15,8 @@ import { useAppStore } from "@/state/appStore";
 import type { ActiveWalk, Frame } from "@/state/types";
 import { openModal } from "@/state/ui";
 import { logFrames } from "./actions";
-import { FrameSheetModal } from "./FrameSheet";
+import { FrameSheetModal, WalkPhotosModal } from "./FrameSheet";
+import { ShareFramesModal } from "./ShareFrames";
 
 /**
  * The screen you look at while you're out walking. Everything on it is
@@ -141,12 +142,25 @@ function MissionCard({ walk }: { walk: ActiveWalk }) {
         {/* The newest three. */}
         {frames.slice(-3).map((frame) => <CaptureChip key={frame.id} frame={frame} />)}
       </div>
+      {frames.length > 0 && (
+        <div className="capture-actions-row">
+          {/* Older photos are off the strip, so they need their own way in to be labelled or removed. */}
+          {frames.length > 3 && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => openModal(<WalkPhotosModal />)}>
+              {t("See all {n} photos", { n: frames.length })}
+            </button>
+          )}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => openModal(<ShareFramesModal frames={frames} />)}>
+            {t("Share or save")}
+          </button>
+        </div>
+      )}
     </details>
   );
 }
 
 function CaptureChip({ frame }: { frame: Frame }) {
-  const url = useImageUrl(frame.imageId);
+  const url = useThumbUrl(frame.imageId);
   return (
     <button type="button" className="capture-chip" onClick={() => openModal(<FrameSheetModal frameId={frame.id} />)}>
       {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, nothing to optimize */}

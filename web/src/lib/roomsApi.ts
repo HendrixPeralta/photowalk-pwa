@@ -5,7 +5,7 @@
 import { apiCall, postJson } from "./apiCall";
 import { accountsEnabled } from "./authApi";
 import {
-  isRoomError, type CritiqueTag, type PhotoMeta, type RoomError, type RoomPhoto, type RoomSnapshot, type RoomSummary,
+  isRoomError, type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomError, type RoomPhoto, type RoomSnapshot, type RoomSummary,
 } from "./rooms/protocol";
 
 export type RoomsFailure = RoomError | "offline" | "server";
@@ -30,6 +30,7 @@ export const roomsApi = {
   /** Yourself: leave (204). Someone else, as host: remove them. */
   removeMember: (code: string, userId: string) =>
     call<{ room: RoomSnapshot } | undefined>(`/api/rooms/members/?code=${q(code)}&user=${q(userId)}`, { method: "DELETE" }),
+  quota: (code: string) => call<PhotoQuota>(`/api/rooms/quota/?code=${q(code)}`),
   uploadPhoto: (code: string, jpeg: Blob, meta: PhotoMeta) => {
     const form = new FormData();
     form.append("photo", jpeg, "photo.jpg");

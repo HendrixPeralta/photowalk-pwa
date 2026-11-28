@@ -1,12 +1,13 @@
 "use client";
 
 import { Fragment, useId, useState } from "react";
-import { useImageUrl } from "@/components/useImageUrl";
+import { useThumbUrl } from "@/components/useImageUrl";
 import { t } from "@/lib/i18n/core";
 import { useAppStore } from "@/state/appStore";
 import type { Frame } from "@/state/types";
-import { closeModal } from "@/state/ui";
+import { closeModal, openModal } from "@/state/ui";
 import { removeFrame, setFrameLabel } from "./actions";
+import { ShareFramesModal } from "./ShareFrames";
 
 function exifRows(frame: Frame): [string, string][] {
   const exif = frame.exif;
@@ -21,15 +22,22 @@ function exifRows(frame: Frame): [string, string][] {
   return rows.filter((row): row is [string, string] => Boolean(row[1]));
 }
 
-/** One logged photo: a short label, its camera data, or remove it from the walk. */
-export function FrameSheetModal({ frameId }: { frameId: string }) {
+/**
+ * One logged photo: a short label, its camera data, or remove it from the walk.
+ * Opened from the all-photos grid (`fromAll`), it goes back there when done.
+ */
+export function FrameSheetModal({ frameId, fromAll = false }: { frameId: string; fromAll?: boolean }) {
   const frame = useAppStore((s) => s.activeWalk?.frames?.find((f) => f.id === frameId));
   const [label, setLabel] = useState(frame?.label ?? "");
-  const url = useImageUrl(frame?.imageId);
+  const url = useThumbUrl(frame?.imageId);
   const labelId = useId();
   if (!frame) return null;
 
   const rows = exifRows(frame);
+  const done = () => {
+    if (fromAll && (useAppStore.getState().activeWalk?.frames?.length ?? 0) > 0) openModal(<WalkPhotosModal />);
+    else closeModal();
+  };
 
   return (
     <>
@@ -66,7 +74,7 @@ export function FrameSheetModal({ frameId }: { frameId: string }) {
           className="btn btn-accent btn-block"
           onClick={() => {
             setFrameLabel(frame.id, label);
-            closeModal();
+            done();
           }}
         >
           {t("Save label")}
@@ -75,13 +83,49 @@ export function FrameSheetModal({ frameId }: { frameId: string }) {
           type="button"
           className="btn btn-danger"
           onClick={() => {
-            closeModal();
             removeFrame(frame.id);
+            done();
           }}
         >
-          {t("Remove frame")}
+          {t("Delete photo")}
         </button>
       </div>
     </>
+  );
+}
+
+/** Every photo logged on the walk so far, not only the newest three. Tap one to label or remove it. */
+export function WalkPhotosModal() {
+  const frames = useAppStore((s) => s.activeWalk?.frames);
+  if (!frames?.length) return null;
+  return (
+    <>
+      <h3>{t("Photos on this walk")}</h3>
+      <button
+        type="button"
+        className="btn btn-primary btn-sm"
+        onClick={() => openModal(<ShareFramesModal frames={frames} back={() => openModal(<WalkPhotosModal />)} />)}
+      >
+        {t("Share or save")}
+      </button>
+      <div className="album-grid">
+        {frames.map((frame) => <WalkPhotoThumb key={frame.id} frame={frame} />)}
+      </div>
+    </>
+  );
+}
+
+function WalkPhotoThumb({ frame }: { frame: Frame }) {
+  const url = useThumbUrl(frame.imageId);
+  return (
+    <button
+      type="button"
+      className="album-thumb"
+      aria-label={t("Frame #{n}", { n: frame.index })}
+      style={url ? { backgroundImage: `url("${url}")` } : undefined}
+      onClick={() => openModal(<FrameSheetModal frameId={frame.id} fromAll />)}
+    >
+      <span className="album-thumb-tag">#{frame.index}</span>
+    </button>
   );
 }

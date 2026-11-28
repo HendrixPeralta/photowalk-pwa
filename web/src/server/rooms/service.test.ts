@@ -1,12 +1,13 @@
 // @vitest-environment node
 
 import type { PGlite } from "@electric-sql/pglite";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { LIMITS, ROOM_LIFETIME_MS, type PhotoMeta } from "@/lib/rooms/protocol";
 import { memoryBlobStore, type BlobStore } from "../blob";
 import type { Db } from "../db";
 import { user } from "../db/auth-schema";
-import { blobTrash, blobUsage, roomMembers } from "../db/rooms-schema";
+import { blobTrash, blobUsage, roomMembers, roomPhotos, rooms as roomRows } from "../db/rooms-schema";
 import { createTestDb } from "../db/testDb";
 import * as rooms from "./service";
 import { MONTHLY_UPLOAD_BUDGET, type RoomDeps } from "./service";
@@ -176,6 +177,28 @@ describe("posting", () => {
     expect([...blobs.files.keys()]).toEqual([expect.stringMatching(/^rooms\/[\w-]+\/[\w-]+\.jpg$/)]);
     const [usage] = await db.select().from(blobUsage);
     expect(usage).toEqual({ month: "2026-10", puts: 1 });
+  });
+
+  it("counts what still fits the same way it refuses uploads", async () => {
+    const room = await roomWith("ken");
+    const [{ id: roomId }] = await db.select({ id: roomRows.id }).from(roomRows).where(eq(roomRows.code, room.code));
+    const rows = (userId: string, n: number, at: Date) => Array.from({ length: n }, (_, i) => ({
+      id: `${userId}-${at.getTime()}-${i}`, roomId, userId, blobPathname: "x", width: 1, height: 1, bytes: 1, createdAt: at,
+    }));
+    // Ken posted 59 in the last day and 10 the day before, which no longer count against today.
+    await db.insert(roomPhotos).values([...rows("ken", 59, later(-60_000)), ...rows("ken", 10, later(-25 * 3600_000))]);
+    expect(await rooms.photoQuota(as("ken"), room.code)).toEqual({ roomLeft: LIMITS.photosPerRoom - 69, todayLeft: 1 });
+    expect(await rooms.photoQuota(as("ana"), room.code)).toEqual({ roomLeft: LIMITS.photosPerRoom - 69, todayLeft: LIMITS.photosPerUserPerDay });
+
+    await rooms.addPhoto(as("ken"), room.code, JPEG(), META);
+    expect((await rooms.photoQuota(as("ken"), room.code)).todayLeft).toBe(0);
+    await expect(rooms.addPhoto(as("ken"), room.code, JPEG(), META)).rejects.toMatchObject({ status: 429, code: "too_many_photos" });
+
+    // Fill the room: then nobody can post, and the count says so.
+    await db.insert(roomPhotos).values(rows("ana", LIMITS.photosPerRoom - 70, later(-48 * 3600_000)));
+    expect(await rooms.photoQuota(as("ana"), room.code)).toEqual({ roomLeft: 0, todayLeft: LIMITS.photosPerUserPerDay });
+    await expect(rooms.addPhoto(as("ana"), room.code, JPEG(), META)).rejects.toMatchObject({ status: 409, code: "too_many_photos" });
+    await expect(rooms.photoQuota(as("mia"), room.code)).rejects.toMatchObject({ status: 403, code: "not_member" });
   });
 
   it("stops uploads short of the month's Blob allowance", async () => {

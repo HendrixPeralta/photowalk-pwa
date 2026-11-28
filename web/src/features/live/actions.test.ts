@@ -4,7 +4,7 @@ import { getData, update, useAppStore } from "@/state/appStore";
 import { defaultState } from "@/state/defaults";
 import { useFix } from "@/state/geo";
 import { useToasts } from "@/state/ui";
-import { logFrames, removeFrame, setFrameLabel } from "./actions";
+import { logFrames, markFramesSent, removeFrame, setFrameLabel } from "./actions";
 
 // No canvas or IndexedDB Blob support in jsdom: stand in for the image and
 // storage layers, and keep a record of what was stored.
@@ -14,8 +14,9 @@ vi.mock("@/lib/db", () => ({
   deleteImage: async (id: string) => { stored.delete(id); },
   revokeImageUrl: () => {},
 }));
+const drawToCanvas = vi.hoisted(() => vi.fn(() => ({})));
 vi.mock("@/lib/image", () => ({
-  drawToCanvas: () => ({}),
+  drawToCanvas,
   canvasToBlob: async () => new Blob(["x"], { type: "image/jpeg" }),
 }));
 vi.mock("@/lib/exif", () => ({
@@ -56,6 +57,8 @@ describe("logging photos", () => {
     expect(frames()[1]).toMatchObject({ exposure: "", exif: null });
     expect(getData().frameLog[localDateKey()]).toBe(2);
     expect(stored.size).toBe(2);
+    // Stored at room size, so a photo can go to a room as it is.
+    expect(drawToCanvas).toHaveBeenCalledWith(expect.anything(), 900);
     expect(toasts()).toEqual(["2 photos logged."]);
   });
 
@@ -87,5 +90,23 @@ describe("a logged photo", () => {
     expect(frames().map((f) => [f.index, f.label])).toEqual([[1, "Portal"], [2, ""]]);
     await vi.waitFor(() => expect(stored.has(first.imageId)).toBe(false));
     expect(stored.size).toBe(2);
+  });
+
+  it("remembers where a photo was sent, once each", async () => {
+    await logFrames([photo("a.jpg"), photo("b.jpg")]);
+    const [a, b] = frames();
+    markFramesSent([a.id], "ABC234");
+    markFramesSent([a.id, b.id], "ABC234");
+    markFramesSent([a.id], "album");
+    expect(frames().map((f) => f.sentTo)).toEqual([["ABC234", "album"], ["ABC234"]]);
+  });
+
+  it("no longer counts toward the day's photos once removed", async () => {
+    await logFrames([photo("a.jpg"), photo("b.jpg")]);
+    const today = localDateKey();
+    removeFrame(frames()[0].id);
+    expect(getData().frameLog[today]).toBe(1);
+    removeFrame(frames()[0].id);
+    expect(getData().frameLog[today]).toBeUndefined();
   });
 });

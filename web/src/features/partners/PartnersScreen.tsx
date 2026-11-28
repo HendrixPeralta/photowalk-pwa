@@ -14,7 +14,7 @@ import { closeModal, openModal } from "@/state/ui";
 import { personName, settingsOf } from "./debrief";
 import { useShareInbox } from "./inbox";
 import { InviteModal } from "./InviteModal";
-import { ensureRoomImage, roomImageId, useRoomPhotoUrl } from "./roomImages";
+import { ensureRoomImage, roomImageId, useRoomPhotoUrl, useRoomThumbUrl } from "./roomImages";
 import { addComment, deletePhoto, leaveRoom, removeMember, uploadToRoom } from "./rooms";
 import { nudgeRoomSync, startRoomSync, useCurrentRoom, useRoom } from "./roomStore";
 
@@ -147,7 +147,7 @@ function PhotoGrid({ room }: { room: RoomSnapshot }) {
 }
 
 function SplitPane({ room, photo }: { room: RoomSnapshot; photo: RoomPhoto }) {
-  const url = useRoomPhotoUrl(photo.id);
+  const url = useRoomThumbUrl(photo.id);
   const name = personName(room, photo.userId);
   const settings = settingsOf(photo);
   return (

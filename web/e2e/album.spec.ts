@@ -36,6 +36,32 @@ test("a new account starts with an empty Album, and Settings adds the sample pho
   expect(errors).toEqual([]);
 });
 
+test("album tiles show small thumbnails, and the detail view the full photo", async ({ page }) => {
+  await openAlbum(page);
+  // Every saved photo gets a thumbnail of at most 400 px, smaller than the photo itself.
+  await expect.poll(() => page.evaluate(() => new Promise<number>((resolve) => {
+    const req = indexedDB.open("photoeye");
+    req.onsuccess = () => {
+      const keys = req.result.transaction("thumbs").objectStore("thumbs").getAllKeys();
+      keys.onsuccess = () => resolve(keys.result.length);
+    };
+  }))).toBe(6);
+  const sizes = await page.evaluate(async () => {
+    const tile = document.querySelector<HTMLElement>(".view .album-grid .album-thumb")!;
+    const url = /url\("(.+)"\)/.exec(tile.style.backgroundImage)![1];
+    const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+    return { tile: Math.max(bitmap.width, bitmap.height) };
+  });
+  expect(sizes.tile).toBeLessThanOrEqual(400);
+
+  await thumbs(page).first().click();
+  const full = await dialog(page).locator(".detail-image").evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    return Math.max(img.naturalWidth, img.naturalHeight);
+  });
+  expect(full).toBeGreaterThan(sizes.tile);
+});
+
 test("filters and search narrow the album", async ({ page }) => {
   await openAlbum(page);
   // Like a Notion database: the filter button lists filters, each one picked

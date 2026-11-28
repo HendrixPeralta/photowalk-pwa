@@ -11,7 +11,7 @@
 import { and, asc, count, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import {
   isCritiqueTag, LIMITS, newRoomCode, normalizeRoomCode, ROOM_LIFETIME_MS,
-  type CritiqueTag, type PhotoMeta, type RoomPerson, type RoomPhoto, type RoomSnapshot, type RoomSummary,
+  type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomPerson, type RoomPhoto, type RoomSnapshot, type RoomSummary,
 } from "@/lib/rooms/protocol";
 import type { BlobStore, StoredBlob } from "../blob";
 import type { Db } from "../db";
@@ -181,11 +181,9 @@ export async function addPhoto(deps: RoomDeps, rawCode: string, picture: Blob, m
   await requireMember(db, room.id, user.id);
   const note = cleanText(meta.note, LIMITS.photoNote, { allowEmpty: true });
 
-  const [{ inRoom }] = await db.select({ inRoom: count() }).from(roomPhotos).where(eq(roomPhotos.roomId, room.id));
-  if (inRoom >= LIMITS.photosPerRoom) throw new HttpError(409, "too_many_photos");
-  const [{ today }] = await db.select({ today: count() }).from(roomPhotos)
-    .where(and(eq(roomPhotos.userId, user.id), gte(roomPhotos.createdAt, new Date(now.getTime() - DAY_MS))));
-  if (today >= LIMITS.photosPerUserPerDay) throw new HttpError(429, "too_many_photos");
+  const { roomLeft, todayLeft } = await quotaFor(db, room.id, user.id, now);
+  if (roomLeft <= 0) throw new HttpError(409, "too_many_photos");
+  if (todayLeft <= 0) throw new HttpError(429, "too_many_photos");
   const month = now.toISOString().slice(0, 7);
   const [usage] = await db.select().from(blobUsage).where(eq(blobUsage.month, month));
   if ((usage?.puts ?? 0) >= MONTHLY_UPLOAD_BUDGET) throw new HttpError(503, "upload_budget");
@@ -212,6 +210,17 @@ export async function addPhoto(deps: RoomDeps, rawCode: string, picture: Blob, m
     await blobs.del([pathname]).catch(() => {});
     throw err;
   }
+}
+
+/**
+ * How many more photos fit in the room, and how many more I can post today
+ * (across every room, over the last 24 hours). The same counts addPhoto
+ * refuses at, so the app's counter and the server always agree.
+ */
+export async function photoQuota(deps: RoomDeps, rawCode: string): Promise<PhotoQuota> {
+  const room = await liveRoom(deps.db, rawCode, deps.now);
+  await requireMember(deps.db, room.id, deps.user.id);
+  return quotaFor(deps.db, room.id, deps.user.id, deps.now);
 }
 
 /** The person who posted a photo, or the host, can take it down. */
@@ -325,6 +334,16 @@ async function livePhoto(db: Q, photoId: string, now: Date) {
 async function memberRow(db: Q, roomId: string, userId: string) {
   const [row] = await db.select().from(roomMembers).where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.userId, userId)));
   return row ?? null;
+}
+
+async function quotaFor(db: Q, roomId: string, userId: string, now: Date): Promise<PhotoQuota> {
+  const [{ inRoom }] = await db.select({ inRoom: count() }).from(roomPhotos).where(eq(roomPhotos.roomId, roomId));
+  const [{ today }] = await db.select({ today: count() }).from(roomPhotos)
+    .where(and(eq(roomPhotos.userId, userId), gte(roomPhotos.createdAt, new Date(now.getTime() - DAY_MS))));
+  return {
+    roomLeft: Math.max(0, LIMITS.photosPerRoom - inRoom),
+    todayLeft: Math.max(0, LIMITS.photosPerUserPerDay - today),
+  };
 }
 
 async function requireMember(db: Q, roomId: string, userId: string): Promise<void> {

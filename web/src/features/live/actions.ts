@@ -5,16 +5,18 @@ import { exposureLine, readExif } from "@/lib/exif";
 import { fixIsFresh } from "@/lib/geo";
 import { t } from "@/lib/i18n/core";
 import { canvasToBlob, drawToCanvas } from "@/lib/image";
-import { addFrame } from "@/lib/stats";
+import { ROOM_MAX_DIM } from "@/lib/rooms/protocol";
+import { addFrame, removeFrameCount } from "@/lib/stats";
 import { localDateKey, uid } from "@/lib/util";
 import { getData, update } from "@/state/appStore";
 import { locate, useFix } from "@/state/geo";
 import type { Fix, Frame } from "@/state/types";
 import { showToast } from "@/state/ui";
 
-// Walk photos are a log, not the library: this is plenty, and it keeps a long
-// walk from eating the storage quota.
-const FRAME_MAX_DIM = 640;
+// Walk photos are stored at room size, so they can be shared to a room as
+// they are. Still well short of the original, so a long walk doesn't eat the
+// storage quota.
+const FRAME_MAX_DIM = ROOM_MAX_DIM;
 
 /** Shrinks a photo and stores it. Returns the stored image's id. */
 async function storeFramePhoto(file: File): Promise<string> {
@@ -88,7 +90,10 @@ export function setFrameLabel(frameId: string, label: string): void {
   });
 }
 
-/** Takes a photo off the walk (and out of storage), renumbering the rest. */
+/**
+ * Takes a photo off the walk (and out of storage), renumbering the rest. It
+ * no longer counts toward the day's photos either.
+ */
 export function removeFrame(frameId: string): void {
   const frame = getData().activeWalk?.frames?.find((f) => f.id === frameId);
   if (!frame) return;
@@ -97,7 +102,18 @@ export function removeFrame(frameId: string): void {
     if (!w?.frames) return;
     w.frames = w.frames.filter((f) => f.id !== frameId);
     w.frames.forEach((f, i) => { f.index = i + 1; });
+    removeFrameCount(d, localDateKey(new Date(frame.at)));
   });
   revokeImageUrl(frame.imageId);
   void deleteImage(frame.imageId);
+}
+
+/** Notes where these photos were sent (a room code, or "album"), so they aren't sent there twice. */
+export function markFramesSent(frameIds: readonly string[], dest: string): void {
+  const ids = new Set(frameIds);
+  update((d) => {
+    for (const f of d.activeWalk?.frames ?? []) {
+      if (ids.has(f.id) && !f.sentTo?.includes(dest)) (f.sentTo ??= []).push(dest);
+    }
+  });
 }

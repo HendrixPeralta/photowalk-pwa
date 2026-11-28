@@ -3,7 +3,7 @@
 // offline and Analysis and the study sheet read them like any other photo.
 
 import { useEffect, useState } from "react";
-import { allImageIds, deleteImage, getImage, imageUrl, putImage } from "@/lib/db";
+import { allImageIds, deleteImage, getImage, imageUrl, putImage, thumbUrl } from "@/lib/db";
 import { roomsApi } from "@/lib/roomsApi";
 
 const PREFIX = "room:";
@@ -51,17 +51,28 @@ export function keepPostedImage(photoId: string, jpeg: Blob): Promise<unknown> {
   return putImage(roomImageId(photoId), jpeg);
 }
 
-/** Undefined while loading, null when the picture isn't available (e.g. offline and never seen). */
-export function useRoomPhotoUrl(photoId: string | undefined): string | null | undefined {
+function useRoomUrl(photoId: string | undefined, thumb: boolean): string | null | undefined {
   const [url, setUrl] = useState<{ id: string; url: string | null } | null>(null);
   useEffect(() => {
     if (!photoId) return;
     let live = true;
-    void ensureRoomImage(photoId).then((u) => { if (live) setUrl({ id: photoId, url: u }); });
+    void ensureRoomImage(photoId)
+      .then((u) => (u && thumb ? thumbUrl(roomImageId(photoId)) : u))
+      .then((u) => { if (live) setUrl({ id: photoId, url: u }); });
     return () => { live = false; };
-  }, [photoId]);
+  }, [photoId, thumb]);
   if (!photoId) return null;
   return url?.id === photoId ? url.url : undefined;
+}
+
+/** Undefined while loading, null when the picture isn't available (e.g. offline and never seen). */
+export function useRoomPhotoUrl(photoId: string | undefined): string | null | undefined {
+  return useRoomUrl(photoId, false);
+}
+
+/** Like useRoomPhotoUrl, but a small thumbnail for the room grid. */
+export function useRoomThumbUrl(photoId: string | undefined): string | null | undefined {
+  return useRoomUrl(photoId, true);
 }
 
 /** Deletes room pictures that aren't in `keep` (photos taken down, rooms left or closed). */

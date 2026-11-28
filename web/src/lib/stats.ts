@@ -70,6 +70,13 @@ export function addFrame(data: Pick<AppData, "frameLog">, dateKey: string = loca
   data.frameLog[dateKey] = (data.frameLog[dateKey] || 0) + 1;
 }
 
+/** Takes back one photo counted against a day, when a logged photo is removed (mutates `data`). */
+export function removeFrameCount(data: Pick<AppData, "frameLog">, dateKey: string): void {
+  const n = (data.frameLog[dateKey] || 0) - 1;
+  if (n > 0) data.frameLog[dateKey] = n;
+  else delete data.frameLog[dateKey];
+}
+
 /** Files a finished walk at the front of the history, capped at WALK_HISTORY_LIMIT (mutates `data`). */
 export function recordWalk(data: Pick<AppData, "walkHistory">, entry: WalkRecord): void {
   data.walkHistory.unshift(entry);

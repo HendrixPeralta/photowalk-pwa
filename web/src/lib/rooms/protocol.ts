@@ -56,6 +56,9 @@ export const isCritiqueTag = (tag: unknown): tag is CritiqueTag =>
 
 /* ---------- Limits ---------- */
 
+/** The long side of a room photo. Walk photos are stored at this size too, so they can be shared as they are. */
+export const ROOM_MAX_DIM = 900;
+
 export const LIMITS = {
   noteText: 400,
   commentText: 200,
@@ -140,6 +143,12 @@ export interface RoomSummary {
   memberCount: number;
   lastActivityAt: number;
   expiresAt: number;
+}
+
+/** Photos that still fit: in the room (of photosPerRoom), and mine today (of photosPerUserPerDay). */
+export interface PhotoQuota {
+  roomLeft: number;
+  todayLeft: number;
 }
 
 /** The fields a photo upload carries besides the picture. */
