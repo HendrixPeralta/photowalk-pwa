@@ -23,6 +23,15 @@ describe("rewards", () => {
     expect(progress.remaining).toBeCloseTo(1.3, 10);
   });
 
+  it("drops claimed rewards off the progress card", () => {
+    const claimed = reward("a", 5, 0, 1700000000000);
+    const ready = reward("b", 2, 0);
+    const next = reward("c", 50, 0);
+    const stops = rewardTimeline([claimed, ready, next], 10).stops;
+    expect(stops.map((s) => [s.title, s.ready])).toEqual([["Reward b", true], ["Reward c", false]]);
+    expect(rewardTimeline([claimed], 10).stops).toEqual([]);
+  });
+
   it("announces each unlock exactly once", () => {
     const rewards = [reward("x", 2, 0), reward("y", 50, 0)];
     expect(claimRewardUnlocks(rewards, 3).map((r) => r.id)).toEqual(["x"]);

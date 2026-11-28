@@ -5,7 +5,7 @@
 // Every function takes the rewards and the lifetime hour total explicitly.
 
 import { t } from "./i18n/core";
-import { clamp, formatDate, formatHours, uid } from "./util";
+import { clamp, formatHours, uid } from "./util";
 import type { Reward } from "@/state/types";
 
 export const MAX_TARGET_HOURS = 1000;
@@ -104,26 +104,23 @@ export interface RewardTimeline {
 }
 
 /**
- * The most recently earned reward and the next two due, each with its own
- * progress, for the Reward progress card on Home.
+ * Earned rewards still waiting to be claimed, then the next two due, each with
+ * its own progress, for the Reward progress card on Home. Claimed rewards drop
+ * off the card; they live in the Manage rewards list instead.
  */
 export function rewardTimeline(rewards: readonly Reward[], totalHours: number): RewardTimeline {
   const now = totalHours;
-  const earned = rewards.filter((r) => isEarned(r, now)).sort(byTargetTotal);
+  const ready = rewards.filter((r) => !r.claimedAt && isEarned(r, now)).sort(byTargetTotal);
   const upcoming = rewards.filter((r) => !isEarned(r, now)).sort(byTargetTotal).slice(0, 2);
-  const last = earned[earned.length - 1] || null;
 
-  const stops: TimelineStop[] = [];
-  if (last) {
-    stops.push({
-      kind: "earned",
-      title: last.title,
-      id: last.id,
-      progress: 100,
-      ready: !last.claimedAt,
-      note: last.claimedAt ? t("Claimed {date}", { date: formatDate(last.claimedAt) }) : t("Earned: ready to claim"),
-    });
-  }
+  const stops: TimelineStop[] = ready.map((r) => ({
+    kind: "earned",
+    title: r.title,
+    id: r.id,
+    progress: 100,
+    ready: true,
+    note: t("Earned: ready to claim"),
+  }));
   upcoming.forEach((r) => {
     stops.push({
       kind: "next",

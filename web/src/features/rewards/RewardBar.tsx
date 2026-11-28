@@ -10,18 +10,22 @@ import { ManageRewardsModal } from "./ManageRewards";
 
 const openManage = () => openModal(<ManageRewardsModal />);
 
-/** The reward just earned and the next ones due, each with its own progress bar. */
+/** Rewards ready to claim and the next ones due, each with its own progress bar. */
 export function RewardBar() {
   const rewards = useAppStore((s) => s.rewards);
   const total = useAppStore((s) => totalActivityHours(s.activityLog));
   const { stops } = rewardTimeline(rewards, total);
 
   if (!stops.length) {
+    // Every reward claimed is a different place from never having set one.
+    const allClaimed = rewards.length > 0;
     return (
       <div className="reward-bar">
         <RewardTitle />
         <p className="empty-state-sm">
-          {t("No rewards yet. Pick a treat and set how many hours of shooting it costs, to give your next walks a target.")}
+          {allClaimed
+            ? t("Every reward is claimed. Set a new one to give your next walks a target.")
+            : t("No rewards yet. Pick a treat and set how many hours of shooting it costs, to give your next walks a target.")}
         </p>
         <button type="button" className="btn btn-ghost btn-sm" onClick={openManage}>{t("Set a reward")}</button>
       </div>

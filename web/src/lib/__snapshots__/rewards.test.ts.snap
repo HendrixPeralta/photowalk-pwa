@@ -31,14 +31,6 @@ exports[`rewards > the timeline at 0h is unchanged 1`] = `
   "timeline": {
     "stops": [
       {
-        "id": "a",
-        "kind": "earned",
-        "note": "Claimed Nov 15, 2023",
-        "progress": 100,
-        "ready": false,
-        "title": "Reward a",
-      },
-      {
         "kind": "next",
         "note": "22h of shooting to go",
         "progress": 0,
@@ -87,14 +79,6 @@ exports[`rewards > the timeline at 4h is unchanged 1`] = `
   ],
   "timeline": {
     "stops": [
-      {
-        "id": "a",
-        "kind": "earned",
-        "note": "Claimed Nov 15, 2023",
-        "progress": 100,
-        "ready": false,
-        "title": "Reward a",
-      },
       {
         "kind": "next",
         "note": "18h of shooting to go",
@@ -258,6 +242,22 @@ exports[`rewards > the timeline at 70h is unchanged 1`] = `
   ],
   "timeline": {
     "stops": [
+      {
+        "id": "b",
+        "kind": "earned",
+        "note": "Earned: ready to claim",
+        "progress": 100,
+        "ready": true,
+        "title": "Reward b",
+      },
+      {
+        "id": "c",
+        "kind": "earned",
+        "note": "Earned: ready to claim",
+        "progress": 100,
+        "ready": true,
+        "title": "Reward c",
+      },
       {
         "id": "d",
         "kind": "earned",
