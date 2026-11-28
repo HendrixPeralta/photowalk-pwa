@@ -109,7 +109,7 @@ test("a long casual walk asks for the hours, which can earn a reward", async ({ 
 
   await page.locator(".reward-bar").getByRole("button", { name: "Claim" }).click();
   await expect(toast(page, 'You earned "New lens"')).toBeVisible();
-  await expect(page.locator(".reward-bar")).toContainText("Claimed");
+  await expect(page.locator(".reward-bar")).toContainText("Every reward is claimed.");
 });
 
 test("a custom theme built from the brief is used and kept in My Themes", async ({ page }) => {
