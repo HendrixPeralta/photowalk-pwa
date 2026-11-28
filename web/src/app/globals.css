@@ -2303,25 +2303,17 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
 .room-chip[aria-pressed="true"] .room-chip-meta { color: var(--accent-contrast); }
 .room-chip-join { border-style: dashed; background: transparent; }
 
-.share-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-.share-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-0);
-}
-.share-stat .label-caps { color: var(--text-dim); }
+/* The room's limits: one quiet line, there when you look for it. */
+.share-stats { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: -2px 0 12px; }
+.share-stat { display: inline-flex; align-items: baseline; gap: 6px; }
+.share-stat .label-caps { color: var(--text-dim); font-size: 9px; }
 .share-stat-value {
   font-family: var(--font-data);
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-dim);
 }
-.share-stat-value small { font-size: 0.75rem; font-weight: 400; color: var(--text-dim); }
+.share-stat-value small { font-size: inherit; opacity: 0.7; }
 .share-limit { margin: 0 0 10px; }
 
 .share-section-head { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
