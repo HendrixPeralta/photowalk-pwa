@@ -81,6 +81,40 @@ test("a shared shot takes comments, opens in Analysis, and its poster can take i
   await expect(page.getByRole("img", { name: "1 photo", exact: true })).toBeVisible();
 });
 
+test("members rate each other's shots, and the room sorts by top rated", async ({ page: aki, openAs }) => {
+  const code = await createRoom(aki);
+  await upload(aki, ["a_1.jpg", "a_33.jpg"]);
+  const ken = await openAs(PARTNER);
+  await ken.goto(`/partners/?room=${code}`);
+  await expect(ken.locator(".split-pane")).toHaveCount(2);
+
+  // Ken rates the older shot (second, newest first) four stars.
+  await ken.locator(".split-pane-photo").nth(1).click();
+  const stars = dialog(ken).getByRole("radiogroup", { name: "Rate this photo" });
+  await expect(dialog(ken)).toContainText("No ratings yet.");
+  await stars.getByRole("radio", { name: "4 stars" }).click();
+  await expect(stars.getByRole("radio", { name: "4 stars" })).toHaveAttribute("aria-checked", "true");
+  await expect(dialog(ken)).toContainText("Average 4.0 stars from 1 rating");
+  await ken.keyboard.press("Escape");
+  await expect(ken.getByRole("img", { name: "Average 4.0 stars from 1 rating" })).toBeVisible();
+
+  // Top rated puts it first.
+  await ken.getByRole("button", { name: "Top rated" }).click();
+  await expect(ken.locator(".split-pane").first().locator(".split-pane-rating")).toHaveText("★ 4.0 (1)");
+
+  // Aki sees the totals on her own shot, but can't rate it.
+  await expect(aki.locator(".split-pane-rating")).toHaveText("★ 4.0 (1)", POLL);
+  await aki.locator(".split-pane-photo").nth(1).click();
+  await expect(dialog(aki)).toContainText("Average 4.0 stars from 1 rating");
+  await expect(dialog(aki).getByRole("radiogroup")).toHaveCount(0);
+  await aki.keyboard.press("Escape");
+
+  // Tapping the same star again takes the rating back.
+  await ken.locator(".split-pane-photo").first().click();
+  await stars.getByRole("radio", { name: "4 stars" }).click();
+  await expect(dialog(ken)).toContainText("No ratings yet.");
+});
+
 test("the host removes someone, who can't come back", async ({ page: aki, openAs }) => {
   const code = await createRoom(aki);
   const ken = await openAs(PARTNER);
