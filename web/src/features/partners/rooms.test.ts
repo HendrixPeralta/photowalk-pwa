@@ -7,9 +7,11 @@ import { defaultState } from "@/state/defaults";
 import { useToasts } from "@/state/ui";
 import { useShareInbox } from "./inbox";
 import { keepPostedImage } from "./roomImages";
-import { addComment, createRoom, inviteUrl, joinRoom, leaveRoom, postNote, uploadToRoom } from "./rooms";
+import { addComment, createRoom, inviteUrl, joinRoom, leaveRoom, postNote, shareFramesToRoom, uploadToRoom } from "./rooms";
 import { useRoom } from "./roomStore";
 
+// Walk photos as the walk stored them; "gone" was cleared from the device.
+vi.mock("@/lib/db", () => ({ getImage: async (id: string) => (id === "gone" ? undefined : new Blob([id], { type: "image/jpeg" })) }));
 vi.mock("./roomImages", () => ({ keepPostedImage: vi.fn(async () => {}), pruneRoomImages: vi.fn(async () => {}) }));
 vi.mock("@/lib/exif", () => ({ readExif: async () => ({ shutter: "1/60s" }) }));
 vi.mock("@/lib/image", () => ({
@@ -102,6 +104,21 @@ describe("posting", () => {
     expect(await uploadToRoom(useShareInbox.getState().files, "")).toBe(false);
     expect(useShareInbox.getState().files).toHaveLength(1);
     expect(toasts()).toEqual(["That photo is too large."]);
+  });
+
+  it("shares a walk's photos with the camera details read when they were logged", async () => {
+    const upload = vi.spyOn(roomsApi, "uploadPhoto")
+      .mockResolvedValueOnce({ ok: true, data: { photo: { id: "p1" } as never, room: room() } })
+      .mockResolvedValueOnce({ ok: false, error: "too_many_photos" });
+    const frame = (id: string, imageId: string) =>
+      ({ id, imageId, index: 1, at: 0, label: "", exposure: "", exif: { iso: `ISO ${id}` }, fix: null });
+    const posted = await shareFramesToRoom([frame("f1", "img1"), frame("f2", "gone"), frame("f3", "img3")]);
+    // f2's picture is missing, so it isn't tried; f3 hits the limit, so only f1 went.
+    expect(posted).toEqual(["f1"]);
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(upload.mock.calls[0][2]).toMatchObject({ exif: { iso: "ISO f1" } });
+    expect(upload.mock.calls[1][2]).toMatchObject({ exif: { iso: "ISO f3" } });
+    expect(toasts()).toEqual(["This room has reached its photo limit.", "Shared with the room."]);
   });
 
   it("asks for a room, a photo, and a connection first", async () => {

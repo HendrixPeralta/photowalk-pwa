@@ -3,21 +3,20 @@
 // cached copy of it (roomStore). Each action asks the server, takes the
 // fresh room it answers with, and says what went wrong when something did.
 
-import { readExif } from "@/lib/exif";
+import { getImage } from "@/lib/db";
+import { readExif, type Exif } from "@/lib/exif";
 import { t } from "@/lib/i18n/core";
 import { canvasToBlob, drawToCanvas, loadImage, readFileAsDataUrl } from "@/lib/image";
-import { LIMITS, normalizeRoomCode, type CritiqueTag, type PhotoMeta } from "@/lib/rooms/protocol";
+import { LIMITS, normalizeRoomCode, ROOM_MAX_DIM, type CritiqueTag, type PhotoMeta } from "@/lib/rooms/protocol";
 import { roomsApi } from "@/lib/roomsApi";
 import { useAccount } from "@/state/account";
 import { getData } from "@/state/appStore";
+import type { Frame } from "@/state/types";
 import { showToast } from "@/state/ui";
 import { useShareInbox } from "./inbox";
 import { roomErrorMessage } from "./roomErrors";
 import { keepPostedImage } from "./roomImages";
 import { applySnapshot, forgetRoom, handleRoomFailure, nudgeRoomSync } from "./roomStore";
-
-// Room photos are for looking at together, not for the library.
-const ROOM_MAX_DIM = 900;
 
 /** The link a partner opens to land straight in the room. */
 export function inviteUrl(code: string, origin = window.location.origin): string {
@@ -67,41 +66,56 @@ export async function removeMember(userId: string): Promise<void> {
   nudgeRoomSync();
 }
 
-/** A shrunk JPEG of a picked photo, small enough for the server. Null when the file isn't an image. */
-async function roomJpeg(file: File): Promise<{ jpeg: Blob; width: number; height: number } | null> {
-  let canvas: HTMLCanvasElement;
+/**
+ * A JPEG of a photo, small enough for the server. A JPEG already within room
+ * size (a walk photo, stored that way) goes as it is rather than being
+ * compressed twice. Null when it isn't an image.
+ */
+async function roomJpeg(source: Blob): Promise<{ jpeg: Blob; width: number; height: number } | null> {
+  let image: HTMLImageElement;
   try {
-    canvas = drawToCanvas(await loadImage(await readFileAsDataUrl(file)), ROOM_MAX_DIM);
+    image = await loadImage(await readFileAsDataUrl(source));
   } catch {
     return null;
   }
+  const { naturalWidth: w, naturalHeight: h } = image;
+  if (source.type === "image/jpeg" && w && h && Math.max(w, h) <= ROOM_MAX_DIM && source.size <= LIMITS.photoBytes) {
+    return { jpeg: source, width: w, height: h };
+  }
+  const canvas = drawToCanvas(image, ROOM_MAX_DIM);
   let jpeg = await canvasToBlob(canvas, "image/jpeg", 0.82);
   if (jpeg.size > LIMITS.photoBytes) jpeg = await canvasToBlob(canvas, "image/jpeg", 0.7);
   return { jpeg, width: canvas.width, height: canvas.height };
 }
 
+interface Outgoing {
+  source: Blob;
+  /** Read from the original: resizing strips it. */
+  exif: Exif | null;
+}
+
 /**
- * Posts photos to the room, one at a time, shrunk to 900px, with their camera
- * details (read before the resize strips them) and the theme of the walk.
- * Photos from the share sheet leave the inbox only once they're posted, so a
- * failure can be retried. Returns true when anything was posted.
+ * Posts photos to the room one at a time, with their camera details and the
+ * walk's theme, stopping at the first failure. Returns which ones went (by
+ * position), or null when nothing could be tried (no room, nothing picked,
+ * offline: each already said so).
  */
-export async function uploadToRoom(
-  files: readonly File[], note: string, onProgress?: (done: number, total: number) => void,
-): Promise<boolean> {
+async function postToRoom(
+  items: readonly Outgoing[], note: string, onProgress?: (done: number, total: number) => void,
+): Promise<{ posted: Set<number>; unreadable: number } | null> {
   const code = getData().currentRoom;
-  if (!code) { showToast(t("Create or join a room first, then upload.")); return false; }
-  if (!files.length) { showToast(t("Choose at least one photo to upload first.")); return false; }
-  if (!navigator.onLine) { showToast(roomErrorMessage("offline")); return false; }
+  if (!code) { showToast(t("Create or join a room first, then upload.")); return null; }
+  if (!items.length) { showToast(t("Choose at least one photo to upload first.")); return null; }
+  if (!navigator.onLine) { showToast(roomErrorMessage("offline")); return null; }
 
   const themeId = getData().activeWalk?.themeId ?? null;
-  const posted = new Set<File>();
+  const posted = new Set<number>();
   let unreadable = 0;
-  for (const [i, file] of files.entries()) {
-    onProgress?.(i, files.length);
-    const shrunk = await roomJpeg(file);
+  for (const [i, item] of items.entries()) {
+    onProgress?.(i, items.length);
+    const shrunk = await roomJpeg(item.source);
     if (!shrunk) { unreadable++; continue; }
-    const meta: PhotoMeta = { note: note.trim().slice(0, LIMITS.photoNote), width: shrunk.width, height: shrunk.height, exif: await readExif(file), themeId };
+    const meta: PhotoMeta = { note: note.trim().slice(0, LIMITS.photoNote), width: shrunk.width, height: shrunk.height, exif: item.exif, themeId };
     const res = await roomsApi.uploadPhoto(code, shrunk.jpeg, meta);
     if (!res.ok) {
       handleRoomFailure(res.error);
@@ -109,18 +123,54 @@ export async function uploadToRoom(
     }
     await keepPostedImage(res.data.photo.id, shrunk.jpeg).catch(() => {});
     applySnapshot(res.data.room);
-    posted.add(file);
+    posted.add(i);
   }
-  onProgress?.(files.length, files.length);
-  useShareInbox.setState((s) => ({ files: s.files.filter((f) => !posted.has(f)) }));
+  onProgress?.(items.length, items.length);
 
   if (posted.size) {
     nudgeRoomSync();
     showToast(posted.size === 1 ? t("Shared with the room.") : t("Shared {n} shots with the room.", { n: posted.size }));
-  } else if (unreadable === files.length) {
+  } else if (unreadable === items.length) {
     showToast(t("None of those files could be read as images."));
   }
+  return { posted, unreadable };
+}
+
+/**
+ * Posts picked files to the room, shrunk to room size. Photos from the share
+ * sheet leave the inbox only once they're posted, so a failure can be
+ * retried. Returns true when anything was posted.
+ */
+export async function uploadToRoom(
+  files: readonly File[], note: string, onProgress?: (done: number, total: number) => void,
+): Promise<boolean> {
+  const items = await Promise.all(files.map(async (file) => ({ source: file, exif: await readExif(file) })));
+  const result = await postToRoom(items, note, onProgress);
+  if (!result) return false;
+  const posted = new Set(files.filter((_, i) => result.posted.has(i)));
+  useShareInbox.setState((s) => ({ files: s.files.filter((f) => !posted.has(f)) }));
   return posted.size > 0;
+}
+
+/**
+ * Posts photos logged on a walk, from where the walk stored them, with the
+ * camera details read when they were logged. Returns the ids of the frames
+ * that went.
+ */
+export async function shareFramesToRoom(
+  frames: readonly Frame[], onProgress?: (done: number, total: number) => void,
+): Promise<string[]> {
+  const found: { frame: Frame; source: Blob }[] = [];
+  for (const frame of frames) {
+    const source = await getImage(frame.imageId).catch(() => undefined);
+    if (source) found.push({ frame, source });
+  }
+  if (frames.length && !found.length) {
+    showToast(t("None of those files could be read as images."));
+    return [];
+  }
+  const result = await postToRoom(found.map(({ frame, source }) => ({ source, exif: frame.exif })), "", onProgress);
+  return result ? found.filter((_, i) => result.posted.has(i)).map(({ frame }) => frame.id) : [];
 }
 
 export async function addComment(photoId: string, text: string): Promise<boolean> {
