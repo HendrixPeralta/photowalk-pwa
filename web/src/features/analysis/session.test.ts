@@ -110,8 +110,19 @@ describe("saving", () => {
     const [item] = getData().album;
     expect(item).toMatchObject({ tags: ["bridge", "sunset"], overlay: { type: "thirds", flip: false, rotation: 0 }, brightnessLabel: "Balanced" });
     expect(Object.values(getData().frameLog)).toEqual([1]);
-    expect(useAnalysis.getState().tags).toBe("");
+    expect(useAnalysis.getState()).toMatchObject({ albumItemId: item.id, tags: "bridge, sunset" });
     expect(toasts()).toEqual(["Saved to your Reference Album."]);
+  });
+
+  it("updates on a second save instead of adding a duplicate", async () => {
+    await analyzeStored({ imageId: "a" });
+    await saveToAlbum();
+    useAnalysis.setState({ tags: "again" });
+    await saveToAlbum();
+    expect(getData().album).toHaveLength(1);
+    expect(getData().album[0].tags).toEqual(["again"]);
+    expect(Object.values(getData().frameLog)).toEqual([1]);
+    expect(toasts().at(-1)).toBe("Reference updated.");
   });
 
   it("updates a reference opened from the album instead of adding a copy", async () => {
@@ -131,6 +142,7 @@ describe("saving", () => {
     update((d) => { d.album = []; });
     await saveToAlbum();
     expect(getData().album).toHaveLength(1);
-    expect(useAnalysis.getState().albumItemId).toBeNull();
+    expect(useAnalysis.getState().albumItemId).toBe(getData().album[0].id);
+    expect(getData().album[0].id).not.toBe(id);
   });
 });

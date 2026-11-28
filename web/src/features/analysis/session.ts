@@ -289,7 +289,9 @@ export async function saveToAlbum(): Promise<void> {
       d.album.unshift(record);
       addFrame(d);
     });
-    useAnalysis.setState({ tags: "" });
+    // The photo on screen is now that reference: later saves update it, and the
+    // tags stay as saved, the same as opening it from the album.
+    useAnalysis.setState({ albumItemId: record.id, tags: tagList.join(", ") });
     showToast(t("Saved to your Reference Album."));
     void warnIfStorageTight();
   } catch (err) {
