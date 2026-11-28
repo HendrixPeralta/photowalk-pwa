@@ -4,7 +4,7 @@
 // what members gave each photo.
 
 import { t } from "@/lib/i18n/core";
-import type { CritiqueTag, RoomPhoto, RoomRating, RoomSnapshot } from "@/lib/rooms/protocol";
+import type { CritiqueTag, RoomLikes, RoomPhoto, RoomRating, RoomSnapshot } from "@/lib/rooms/protocol";
 
 /** A critique tag in this person's language. Notes store the canonical key. */
 export function critiqueTagLabel(tag: CritiqueTag): string {
@@ -32,6 +32,11 @@ export function settingsOf(photo: RoomPhoto): string {
   return [e?.focalLength, e?.aperture?.replace("f/", "ƒ/"), e?.shutter].filter(Boolean).join(" · ");
 }
 
+
+const NO_LIKES: RoomLikes = { count: 0, mine: false };
+
+/** A photo's hearts. Rooms cached before likes existed have none. */
+export const likesOf = (photo: RoomPhoto): RoomLikes => photo.likes ?? NO_LIKES;
 
 export type PhotoSort = "new" | "top";
 

@@ -192,6 +192,15 @@ export async function ratePhoto(photoId: string, stars: number | null): Promise<
   return true;
 }
 
+/** Likes or unlikes someone else's photo. */
+export async function likePhoto(photoId: string, liked: boolean): Promise<boolean> {
+  const res = await roomsApi.like(photoId, liked);
+  if (!res.ok) { handleRoomFailure(res.error); return false; }
+  applySnapshot(res.data.room);
+  nudgeRoomSync();
+  return true;
+}
+
 /** A feedback note on the room, filed under the critique tags picked for it. */
 export async function postNote(text: string, tags: readonly CritiqueTag[]): Promise<boolean> {
   const code = getData().currentRoom;

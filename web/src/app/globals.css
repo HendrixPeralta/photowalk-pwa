@@ -2597,10 +2597,131 @@ details[open] > .harmony-row .collapse-chevron { transform: rotate(180deg); }
 .split-pane-rating { color: var(--accent-strong); white-space: nowrap; }
 .split-pane-rating-count { color: var(--text-dim); }
 
-/* A room photo's stars, in its detail sheet. */
-.room-rating { margin: 4px 0 12px; }
-.room-rating-stars { margin: 8px 0 4px; }
+/* --- Partners: one shared shot, laid out like a post ------------------- */
+/* The comments sheet slides over the post, so the post scrolls inside its
+   own box (as tall as it needs, up to the screen) instead of the pop-up
+   scrolling as a whole. */
+.room-photo { display: flex; flex-direction: column; max-height: calc(100dvh - 80px); }
+.room-photo-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.room-photo-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* The pop-up's close button stays above the photo and the sheet. */
+.modal-card:has(.room-photo) .modal-close {
+  z-index: 5; top: 26px; right: 26px; width: 32px; height: 32px; border-radius: 50%;
+  background: rgba(12, 14, 19, 0.6); color: #fff; font-size: 1.3rem;
+}
+/* With the comments over the whole post, their chevron is the way back. */
+.modal-card:has(.room-comment-sheet.is-full) .modal-close { display: none; }
+.room-photo-frame { position: relative; touch-action: manipulation; user-select: none; }
+.room-photo-frame .detail-image { max-height: 52dvh; object-fit: contain; background: var(--surface-0); margin-bottom: 0; }
+
+@keyframes room-like-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  15% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.15); }
+  30% { transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+}
+.room-like-burst {
+  position: absolute; left: 50%; top: 50%;
+  width: 96px; height: 96px; color: #fff; pointer-events: none;
+  filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.45));
+  animation: room-like-pop 900ms ease-out forwards;
+}
+.room-like-burst svg { width: 100%; height: 100%; fill: currentColor; stroke: none; }
+@media (prefers-reduced-motion: reduce) { .room-like-burst { animation-duration: 1ms; } }
+
+.room-photo-head { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; font-size: 0.9rem; }
+.room-photo-head .profile-avatar { width: 28px; height: 28px; background: var(--surface-3); }
+.room-photo-head .profile-initial { font-size: 0.75rem; }
+.room-photo-head .muted { font-size: 0.8rem; }
+
+/* Like, Comments and Analyze side by side. */
+.room-photo-actions { display: flex; align-items: center; gap: 4px; margin: 2px -8px 0; }
+.room-action-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 44px; padding: 0 8px;
+  background: none; border: none; color: var(--text); font: inherit; font-size: 0.85rem; cursor: pointer;
+}
+.room-action-btn svg { width: 26px; height: 26px; }
+.room-like-btn svg { fill: none; transition: transform 120ms ease, color 120ms ease; }
+.room-like-btn.on { color: #ff3b5c; }
+.room-like-btn.on svg { fill: currentColor; animation: room-like-tap 220ms ease-out; }
+.room-like-btn.is-static { color: var(--text-dim); cursor: default; }
+@keyframes room-like-tap { 50% { transform: scale(1.2); } }
+@media (prefers-reduced-motion: reduce) { .room-like-btn.on svg { animation: none; } }
+.room-like-count { margin: 0 0 4px; font-size: 0.85rem; font-weight: 600; }
+.room-photo-note { margin: 0 0 6px; font-size: 0.85rem; }
+
+.room-rating { margin: 2px 0 8px; }
+.room-rating-stars { margin: 6px 0 4px; }
 .room-rating-totals { margin: 0; }
+
+.room-comment-preview { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.room-comment-more { align-self: flex-start; padding: 2px 0; background: none; border: none; color: var(--text-dim); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.room-comment-empty { font-size: 0.85rem; margin: 4px 0 8px; }
+
+/* The comments sheet: tucked below the stage when closed, half way up, or
+   over the whole photo (to the pop-up's top edge, over its padding). */
+.room-comment-sheet {
+  position: absolute; left: -20px; right: -20px; bottom: 0; top: 42%;
+  display: flex; flex-direction: column;
+  background: var(--surface-1);
+  border-top: 1px solid var(--border-strong);
+  border-radius: 14px 14px 0 0;
+  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.45);
+  z-index: 2;
+  transition: top 220ms ease, transform 220ms ease, opacity 160ms ease;
+}
+.room-comment-sheet.is-full { top: -20px; }
+.room-comment-sheet.is-closed { transform: translateY(100%); opacity: 0; pointer-events: none; }
+.room-comment-sheet.is-dragging { transition: none; }
+@media (prefers-reduced-motion: reduce) { .room-comment-sheet { transition: none; } }
+.room-comment-sheet-head {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  padding: 18px 16px 10px; border-bottom: 1px solid var(--border);
+}
+.room-comment-sheet-head h3 { margin: 0; font-size: 0.95rem; }
+.room-comment-handle {
+  position: absolute; left: 0; right: 0; top: 0; height: 44px;
+  display: flex; justify-content: center; padding-top: 7px;
+  background: none; border: none; cursor: grab; touch-action: none;
+}
+.room-comment-handle span { width: 40px; height: 4px; border-radius: 2px; background: var(--border-strong); }
+.room-comment-close {
+  position: absolute; left: 10px; top: 10px; z-index: 1;
+  width: 40px; height: 40px; display: grid; place-items: center;
+  background: none; border: none; color: var(--text-dim); cursor: pointer;
+}
+.room-comment-close svg { width: 22px; height: 22px; }
+.room-comment-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 12px; }
+.room-comment { display: flex; gap: 10px; padding: 8px 0; }
+.room-comment .profile-avatar { flex: none; width: 32px; height: 32px; background: var(--surface-3); }
+.room-comment .profile-initial { font-size: 0.8rem; }
+.room-comment-meta { margin: 0; font-size: 0.8rem; }
+.room-comment-meta span { color: var(--text-dim); margin-left: 4px; }
+.room-comment-text { margin: 2px 0 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+
+/* The comment box along the bottom: quick reactions, then the box with Post
+   inside it and the trash beside it. */
+.room-composer { position: relative; z-index: 3; background: var(--surface-1); border-top: 1px solid var(--border); margin: 0 -20px -20px; padding: 6px 16px 14px; }
+.room-emoji-row { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.room-emoji { width: 38px; height: 38px; padding: 0; background: none; border: none; font-size: 1.35rem; line-height: 1; cursor: pointer; }
+.room-composer-row { display: flex; align-items: center; gap: 8px; }
+.room-comment-form {
+  flex: 1; min-width: 0; display: flex; align-items: center;
+  background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 999px;
+  padding: 0 4px 0 14px;
+}
+.room-comment-form:focus-within { border-color: var(--accent); }
+.room-comment-form input { flex: 1; min-width: 0; height: 42px; background: none; border: none; outline: none; color: var(--text); font: inherit; font-size: 0.9rem; }
+.room-comment-post { padding: 0 10px; height: 36px; background: none; border: none; color: var(--accent-strong); font: inherit; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+.room-comment-post:disabled { opacity: 0.4; cursor: default; }
+.room-trash-btn {
+  flex: none; width: 44px; height: 44px; display: grid; place-items: center;
+  background: none; border: 1px solid var(--border-strong); border-radius: 50%; color: var(--danger); cursor: pointer;
+}
+.room-trash-btn svg { width: 22px; height: 22px; }
+.room-composer-confirm p { margin: 4px 0 8px; font-weight: 600; }
 
 .action-stack { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 
