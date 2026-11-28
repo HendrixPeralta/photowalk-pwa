@@ -2237,52 +2237,106 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
 .capture-strip:empty { display: none; }
 .capture-actions-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 
-/* --- Share a walk's photos to the room ----------------------------------- */
-.share-quota {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 12px;
-  font-family: var(--font-data);
-  font-size: 0.8rem;
-  color: var(--text-dim);
-  margin-bottom: 8px;
+/* --- Share or save a walk's photos --------------------------------------- */
+.share-mode .segment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
-.share-limit { margin: 0 0 8px; }
-.share-dest {
+.share-mode .segment svg { width: 15px; height: 15px; }
+.share-hint { margin: 0 0 12px; }
+
+.share-rooms { margin-bottom: 12px; }
+.share-search { min-height: 38px; padding: 8px 12px; font-size: 0.85rem; }
+.room-chips {
   display: flex;
-  align-items: baseline;
   gap: 8px;
-  width: 100%;
-  margin-bottom: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-0);
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
+  margin: 10px -4px 0;
+  padding: 2px 4px 4px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
 }
-.share-dest:disabled { cursor: default; }
-.share-dest-to { color: var(--text-dim); font-size: 0.8rem; }
-.share-dest-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.share-dest-change { color: var(--accent); font-size: 0.8rem; font-weight: 600; }
-.share-picker { display: flex; flex-direction: column; gap: 8px; }
-.share-pick {
+.room-chips::-webkit-scrollbar { display: none; }
+.room-chip {
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: 3px;
+  min-width: 96px;
+  max-width: 148px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-4);
+  color: var(--text);
+  text-align: left;
+  scroll-snap-align: start;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.room-chip:active { transform: scale(0.97); }
+.room-chip:disabled { cursor: default; opacity: 0.6; }
+.room-chip-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--accent-strong);
+}
+.room-chip-code svg { width: 13px; height: 13px; }
+.room-chip-meta {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.room-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
+.room-chip[aria-pressed="true"] .room-chip-code,
+.room-chip[aria-pressed="true"] .room-chip-meta { color: var(--accent-contrast); }
+.room-chip-join { border-style: dashed; background: transparent; }
+
+.share-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.share-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-0);
+}
+.share-stat .label-caps { color: var(--text-dim); }
+.share-stat-value {
+  font-family: var(--font-data);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1;
   color: var(--text);
-  text-align: left;
+}
+.share-stat-value small { font-size: 0.75rem; font-weight: 400; color: var(--text-dim); }
+.share-limit { margin: 0 0 10px; }
+
+.share-section-head { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+.share-label { color: var(--accent-strong); }
+.share-link {
+  padding: 4px 0;
+  background: none;
+  border: none;
+  color: var(--accent-strong);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
 }
-.share-pick[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-.share-pick .muted { font-size: 0.78rem; }
+.share-grid { margin-top: 8px; }
 .share-thumb:disabled { cursor: default; }
 .share-thumb:not(.share-thumb-picked) { opacity: 0.55; }
 .share-thumb-picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
@@ -2299,7 +2353,7 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
   line-height: 16px;
   text-align: center;
 }
-.share-thumb-picked .share-thumb-check { background: var(--accent); border-color: var(--accent); }
+.share-thumb-picked .share-thumb-check { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
 
 .capture-chip {
   position: relative;

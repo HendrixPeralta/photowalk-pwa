@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { create } from "zustand";
+import { Icon } from "@/components/icons/Icon";
 import { useImageUrl } from "@/components/useImageUrl";
 import { addFramesToAlbum } from "@/features/album/addPhotos";
 import { joinRoom, shareFramesToRoom } from "@/features/partners/rooms";
@@ -44,7 +45,8 @@ function limitLine(quota: PhotoQuota): string {
     : t("The room has space for {n} more photos ({max} max).", { n: quota.roomLeft, max: LIMITS.photosPerRoom });
 }
 
-const destName = (dest: string) => (dest === ALBUM ? t("Reference Album") : t("Room {code}", { code: dest }));
+type Mode = "album" | "room";
+type RoomChoice = Pick<RoomSummary, "code"> & Partial<RoomSummary>;
 
 /**
  * Sends a walk's photos, all of them or the ones you pick, to your Reference
@@ -56,11 +58,12 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
   const current = useAppStore((s) => s.currentRoom);
   const roomsOn = roomsEnabled();
   const afterWalk = useSentAfterWalk();
-  const [dest, setDest] = useState<string>(roomsOn && current ? current : ALBUM);
-  const [picking, setPicking] = useState(false);
+  const [mode, setMode] = useState<Mode>(roomsOn && current ? "room" : "album");
+  const [room, setRoom] = useState<string | null>(roomsOn ? current : null);
   const [quota, setQuota] = useState<PhotoQuota | null>(null);
   const [failed, setFailed] = useState(false);
-  const wasSent = (f: Frame, to = dest) => Boolean(f.sentTo?.includes(to) || afterWalk[f.id]?.includes(to));
+  const dest = mode === "album" ? ALBUM : room;
+  const wasSent = (f: Frame, to: string | null = dest) => Boolean(to && (f.sentTo?.includes(to) || afterWalk[f.id]?.includes(to)));
   /** Every photo not sent to `to` yet, as many as fit. */
   const unsent = (to: string, fits: number) => new Set(frames.filter((f) => !wasSent(f, to)).slice(0, fits).map((f) => f.id));
   // For the album that's known straight away; for a room once its quota is in.
@@ -74,7 +77,7 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
 
   // A room's limits are asked for each time it becomes the destination.
   useEffect(() => {
-    if (dest === ALBUM) return;
+    if (!dest || dest === ALBUM) return;
     let live = true;
     void roomsApi.quota(dest).then((res) => {
       if (!live) return;
@@ -93,20 +96,25 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
 
   const done = () => (back ? back() : closeModal());
 
-  /** Entering a room, like Enter room does, makes it this device's room. Null on success. */
-  const choose = async (next: string): Promise<string | null> => {
-    if (next === dest) { setPicking(false); return null; }
-    if (next !== ALBUM && next !== current) {
-      const problem = await joinRoom(next);
-      if (problem) return problem;
-    }
-    // A new destination starts over.
-    setDest(next);
-    setPicking(false);
+  /** A new destination starts over. */
+  const goTo = (nextMode: Mode, nextRoom: string | null) => {
+    const next = nextMode === "album" ? ALBUM : nextRoom;
+    if (next === dest) return;
+    setMode(nextMode);
+    setRoom(nextRoom);
     setQuota(null);
     setFailed(false);
     setAtLimit(false);
     setSelected(next === ALBUM ? unsent(ALBUM, frames.length) : new Set());
+  };
+
+  /** Entering a room, like Enter room does, makes it this device's room. Null on success. */
+  const chooseRoom = async (code: string): Promise<string | null> => {
+    if (code !== current) {
+      const problem = await joinRoom(code);
+      if (problem) return problem;
+    }
+    goTo("room", code);
     return null;
   };
 
@@ -133,7 +141,7 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
 
   const send = async () => {
     const picked = frames.filter((f) => selected.has(f.id));
-    if (!picked.length) return;
+    if (!picked.length || !dest) return;
     const onProgress = (d: number, n: number) => setProgress({ done: d, total: n });
     setProgress({ done: 0, total: picked.length });
     const sent = isAlbum ? await addFramesToAlbum(picked, onProgress) : await shareFramesToRoom(picked, dest, onProgress);
@@ -152,82 +160,105 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
   };
 
   const n = selected.size;
-  const label = progress
-    ? (isAlbum ? t("Saving {done} of {total}…", { done: Math.min(progress.done + 1, progress.total), total: progress.total })
-      : t("Sharing {done} of {total}…", { done: Math.min(progress.done + 1, progress.total), total: progress.total }))
+  const step = progress ? { done: Math.min(progress.done + 1, progress.total), total: progress.total } : null;
+  const label = step
+    ? (isAlbum ? t("Saving {done} of {total}…", step) : t("Sharing {done} of {total}…", step))
     : isAlbum
       ? (n === 1 ? t("Save 1 photo") : t("Save {n} photos", { n }))
       : (n === 1 ? t("Share 1 photo") : t("Share {n} photos", { n }));
+  const busy = Boolean(progress);
 
   return (
     <>
       <h3>{t("Share or save photos")}</h3>
-      <button
-        type="button"
-        className="share-dest"
-        aria-expanded={picking}
-        disabled={!roomsOn || Boolean(progress)}
-        onClick={() => setPicking(!picking)}
-      >
-        <span className="share-dest-to">{t("To")}</span>
-        <strong className="share-dest-name">{destName(dest)}</strong>
-        {roomsOn && <span className="share-dest-change">{picking ? t("Close") : t("Change")}</span>}
-      </button>
-
-      {picking ? (
-        <DestinationPicker dest={dest} current={current} onChoose={choose} />
-      ) : (
-        <>
-          {isAlbum ? (
-            <p className="share-quota">{t("Saved on this phone, where you can analyze and tag them.")}</p>
-          ) : quota ? (
-            <div className="share-quota">
-              <span>{t("{used} of {max} photos in the room", { used: LIMITS.photosPerRoom - quota.roomLeft, max: LIMITS.photosPerRoom })}</span>
-              <span>{t("{n} of {max} posts left today", { n: quota.todayLeft, max: LIMITS.photosPerUserPerDay })}</span>
-            </div>
-          ) : (
-            <p className="muted">{failed ? t("Couldn't check the room. Try again in a moment.") : t("Checking the room…")}</p>
-          )}
-          {!isAlbum && quota && (atLimit || cap === 0) && <p className="error-text share-limit" role="status">{limitLine(quota)}</p>}
-
-          {ready && cap > 0 && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={toggleAll} disabled={Boolean(progress)}>
-              {allPicked ? t("Select none") : t("Select all")}
-            </button>
-          )}
-          <div className="album-grid">
-            {frames.map((frame) => (
-              <ShareThumb
-                key={frame.id}
-                frame={frame}
-                picked={selected.has(frame.id)}
-                sentNote={wasSent(frame) ? (isAlbum ? t("In album") : t("Posted")) : ""}
-                disabled={!ready || Boolean(progress)}
-                onToggle={() => toggle(frame.id)}
-              />
-            ))}
-          </div>
-
-          <div className="theme-actions">
-            <button type="button" className="btn btn-accent btn-block" disabled={!ready || n === 0 || Boolean(progress)} onClick={send}>
-              {label}
-            </button>
-            <button type="button" className="btn btn-ghost btn-block" disabled={Boolean(progress)} onClick={done}>
-              {back ? t("Back") : t("Cancel")}
-            </button>
-          </div>
-        </>
+      {roomsOn && (
+        <div className="segmented share-mode" role="group" aria-label={t("Send to")}>
+          <button
+            type="button"
+            className={`segment${mode === "album" ? " active" : ""}`}
+            aria-pressed={mode === "album"}
+            disabled={busy}
+            onClick={() => goTo("album", room)}
+          >
+            <Icon name="library" />
+            {t("Album")}
+          </button>
+          <button
+            type="button"
+            className={`segment${mode === "room" ? " active" : ""}`}
+            aria-pressed={mode === "room"}
+            disabled={busy}
+            onClick={() => goTo("room", room)}
+          >
+            <Icon name="share" />
+            {t("Room")}
+          </button>
+        </div>
       )}
+
+      {mode === "room" ? (
+        <RoomPicker room={room} current={current} disabled={busy} onChoose={chooseRoom} />
+      ) : (
+        <p className="hint share-hint">{t("Saved to your Reference Album on this phone, where you can analyze and tag them.")}</p>
+      )}
+
+      {mode === "room" && room && (
+        quota ? (
+          <div className="share-stats">
+            <div className="share-stat">
+              <span className="share-stat-value">{LIMITS.photosPerRoom - quota.roomLeft}<small>/{LIMITS.photosPerRoom}</small></span>
+              <span className="label-caps">{t("In the room")}</span>
+            </div>
+            <div className="share-stat">
+              <span className="share-stat-value">{quota.todayLeft}<small>/{LIMITS.photosPerUserPerDay}</small></span>
+              <span className="label-caps">{t("Posts left today")}</span>
+            </div>
+          </div>
+        ) : (
+          <p className="hint">{failed ? t("Couldn't check the room. Try again in a moment.") : t("Checking the room…")}</p>
+        )
+      )}
+      {!isAlbum && quota && (atLimit || cap === 0) && <p className="error-text share-limit" role="status">{limitLine(quota)}</p>}
+
+      <div className="share-section-head">
+        <span className="label-caps share-label">{t("Photos")}</span>
+        {ready && cap > 0 && (
+          <button type="button" className="share-link" onClick={toggleAll} disabled={busy}>
+            {allPicked ? t("Select none") : t("Select all")}
+          </button>
+        )}
+      </div>
+      <div className="album-grid share-grid">
+        {frames.map((frame) => (
+          <ShareThumb
+            key={frame.id}
+            frame={frame}
+            picked={selected.has(frame.id)}
+            sentNote={wasSent(frame) ? (isAlbum ? t("In album") : t("Posted")) : ""}
+            disabled={!ready || busy}
+            onToggle={() => toggle(frame.id)}
+          />
+        ))}
+      </div>
+
+      <div className="theme-actions">
+        <button type="button" className="btn btn-accent btn-block" disabled={!ready || n === 0 || busy} onClick={send}>
+          {label}
+        </button>
+        <button type="button" className="btn btn-ghost btn-block" disabled={busy} onClick={done}>
+          {back ? t("Back") : t("Cancel")}
+        </button>
+      </div>
     </>
   );
 }
 
 /**
- * Where to send the photos: the Reference Album or one of your rooms. Search
- * by code or theme; a full code for a room you're not in offers to join it.
+ * Your rooms as code chips, the one photos go to lit up. The search narrows
+ * them by code or theme; a full code for a room you're not in offers to join it.
  */
-function DestinationPicker({ dest, current, onChoose }: {
-  dest: string; current: string | null; onChoose: (dest: string) => Promise<string | null>;
+function RoomPicker({ room, current, disabled, onChoose }: {
+  room: string | null; current: string | null; disabled: boolean; onChoose: (code: string) => Promise<string | null>;
 }) {
   const [rooms, setRooms] = useState<RoomSummary[] | null>(null);
   const [query, setQuery] = useState("");
@@ -248,61 +279,64 @@ function DestinationPicker({ dest, current, onChoose }: {
   }, []);
 
   // The room on this device is listed even before (or without) the server's list.
-  const all: Array<Pick<RoomSummary, "code"> & Partial<RoomSummary>> =
-    current && !rooms?.some((r) => r.code === current) ? [{ code: current }, ...(rooms ?? [])] : (rooms ?? []);
+  const all: RoomChoice[] = current && !rooms?.some((r) => r.code === current) ? [{ code: current }, ...(rooms ?? [])] : (rooms ?? []);
   const q = query.trim().toLowerCase();
   const shown = q ? all.filter((r) => r.code.toLowerCase().includes(q.replace(/[\s-]/g, "")) || r.theme?.toLowerCase().includes(q)) : all;
   const typedCode = normalizeRoomCode(query);
   const canJoin = typedCode && !all.some((r) => r.code === typedCode);
 
-  const pick = async (next: string) => {
+  const pick = async (code: string) => {
     setBusy(true);
     setProblem(null);
-    const why = await onChoose(next);
+    const why = await onChoose(code);
     setBusy(false);
     if (why) setProblem(why);
+    else setQuery("");
   };
 
   return (
-    <div className="share-picker">
-      <button type="button" className="share-pick" aria-pressed={dest === ALBUM} disabled={busy} onClick={() => void pick(ALBUM)}>
-        <strong>{t("Reference Album")}</strong>
-        <span className="muted">{t("On this phone")}</span>
-      </button>
-
+    <div className="share-rooms">
       <input
         type="search"
-        className="text-input"
+        className="text-input share-search"
         placeholder={t("Search your rooms or enter a code")}
         aria-label={t("Search your rooms or enter a code")}
         maxLength={60}
         value={query}
+        disabled={disabled}
         onChange={(e) => { setQuery(e.target.value); setProblem(null); }}
       />
       {problem && <p className="error-text" role="alert">{problem}</p>}
 
-      {canJoin && (
-        <button type="button" className="share-pick" disabled={busy} onClick={() => void pick(typedCode)}>
-          <strong>{t("Join room {code}", { code: typedCode })}</strong>
-          <span className="muted">{t("Then share to it")}</span>
-        </button>
-      )}
-      {rooms === null ? (
-        <p className="muted">{t("Loading your rooms…")}</p>
-      ) : shown.length ? (
-        shown.map((r) => (
-          <button key={r.code} type="button" className="share-pick" aria-pressed={dest === r.code} disabled={busy} onClick={() => void pick(r.code)}>
-            <strong>{t("Room {code}", { code: r.code })}{r.theme ? ` · ${r.theme}` : ""}</strong>
-            {r.photoCount !== undefined && (
-              <span className="muted">
-                {r.photoCount === 1 ? t("{n} photo", { n: 1 }) : t("{n} photos", { n: r.photoCount })}
-                {r.isHost ? ` · ${t("Host")}` : ""}
+      {rooms === null && !all.length ? (
+        <p className="hint">{t("Loading your rooms…")}</p>
+      ) : shown.length || canJoin ? (
+        <div className="room-chips">
+          {canJoin && (
+            <button type="button" className="room-chip room-chip-join" disabled={busy || disabled} onClick={() => void pick(typedCode)}>
+              <span className="room-chip-code"><Icon name="plus" />{typedCode}</span>
+              <span className="room-chip-meta">{t("Join and share")}</span>
+            </button>
+          )}
+          {shown.map((r) => (
+            <button
+              key={r.code}
+              type="button"
+              className="room-chip"
+              aria-pressed={room === r.code}
+              aria-label={t("Room {code}", { code: r.code }) + (r.theme ? `, ${r.theme}` : "")}
+              disabled={busy || disabled}
+              onClick={() => void pick(r.code)}
+            >
+              <span className="room-chip-code">{r.code}</span>
+              <span className="room-chip-meta">
+                {r.theme || (r.photoCount !== undefined ? (r.photoCount === 1 ? t("{n} photo", { n: 1 }) : t("{n} photos", { n: r.photoCount })) : "")}
               </span>
-            )}
-          </button>
-        ))
-      ) : !canJoin && (
-        <p className="muted">
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="hint">
           {q ? t("No room matches. Enter a full room code to join one.") : t("No rooms yet. Create one in the Walk Partners card, or enter a code to join.")}
         </p>
       )}
