@@ -2235,6 +2235,7 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
   margin-top: 10px;
 }
 .capture-strip:empty { display: none; }
+.capture-see-all { margin-top: 6px; }
 
 .capture-chip {
   position: relative;

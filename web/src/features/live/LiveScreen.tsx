@@ -15,7 +15,7 @@ import { useAppStore } from "@/state/appStore";
 import type { ActiveWalk, Frame } from "@/state/types";
 import { openModal } from "@/state/ui";
 import { logFrames } from "./actions";
-import { FrameSheetModal } from "./FrameSheet";
+import { FrameSheetModal, WalkPhotosModal } from "./FrameSheet";
 
 /**
  * The screen you look at while you're out walking. Everything on it is
@@ -141,6 +141,12 @@ function MissionCard({ walk }: { walk: ActiveWalk }) {
         {/* The newest three. */}
         {frames.slice(-3).map((frame) => <CaptureChip key={frame.id} frame={frame} />)}
       </div>
+      {/* Older photos are off the strip, so they need their own way in to be labelled or removed. */}
+      {frames.length > 3 && (
+        <button type="button" className="btn btn-ghost btn-sm capture-see-all" onClick={() => openModal(<WalkPhotosModal />)}>
+          {t("See all {n} photos", { n: frames.length })}
+        </button>
+      )}
     </details>
   );
 }

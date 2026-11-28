@@ -21,7 +21,7 @@ test("photos logged on a walk show up with their camera data", async ({ page }) 
   await startWalk(page);
   await expect(photosCell(page)).toHaveText("0");
 
-  await page.locator("input[type=file]").setInputFiles([join(PHOTOS, "a_33.jpg"), join(PHOTOS, "a_1.jpg")]);
+  await page.getByRole("main").locator("input[type=file]").setInputFiles([join(PHOTOS, "a_33.jpg"), join(PHOTOS, "a_1.jpg")]);
   await expect(toast(page, "2 photos logged.")).toBeVisible();
   await expect(photosCell(page)).toHaveText("2");
   await expect(page.locator(".capture-chip")).toHaveCount(2);
@@ -36,7 +36,7 @@ test("photos logged on a walk show up with their camera data", async ({ page }) 
   await expect(page.locator(".capture-chip").first()).toContainText("#1 Portal");
 
   await page.locator(".capture-chip").first().click();
-  await dialog(page).getByRole("button", { name: "Remove frame" }).click();
+  await dialog(page).getByRole("button", { name: "Delete photo" }).click();
   await expect(photosCell(page)).toHaveText("1");
   await expect(page.locator(".capture-chip")).toHaveText(/^#1/);
 
@@ -46,6 +46,24 @@ test("photos logged on a walk show up with their camera data", async ({ page }) 
   await expect(dialog(page).locator(".summary-stat-value").nth(1)).toHaveText(/^\d+ photos?$/);
   await expect(dialog(page).locator(".summary-stat-delta").nth(1)).toHaveText("+1 this walk");
   expect(errors).toEqual([]);
+});
+
+test("photos older than the newest three can still be deleted", async ({ page }) => {
+  await startWalk(page);
+  const files = ["a_33.jpg", "a_1.jpg", "a_49.jpg", "a_31.jpg"].map((f) => join(PHOTOS, f));
+  await page.getByRole("main").locator("input[type=file]").setInputFiles(files);
+  await expect(toast(page, "4 photos logged.")).toBeVisible();
+  await expect(page.locator(".capture-chip")).toHaveCount(3);
+
+  // #1 is off the strip: reach it through See all, delete it, land back on the grid.
+  await page.getByRole("button", { name: "See all 4 photos" }).click();
+  await expect(dialog(page).locator(".album-thumb")).toHaveCount(4);
+  await dialog(page).getByRole("button", { name: "Frame #1" }).click();
+  await dialog(page).getByRole("button", { name: "Delete photo" }).click();
+  await expect(dialog(page).getByRole("heading", { name: "Photos on this walk" })).toBeVisible();
+  await expect(dialog(page).locator(".album-thumb")).toHaveCount(3);
+  await expect(photosCell(page)).toHaveText("3");
+  await expect(page.getByRole("button", { name: /^See all/ })).toBeHidden();
 });
 
 test("pausing freezes the walk clock until it is resumed", async ({ page }) => {

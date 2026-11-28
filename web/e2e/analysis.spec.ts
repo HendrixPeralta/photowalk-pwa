@@ -131,7 +131,7 @@ test("a picked photo is analyzed and saved to the album", async ({ page }) => {
   const before = (await saved(page)).profile.photosAnalyzed;
   await page.getByRole("button", { name: "Upload Photo" }).click();
   await expect(page.getByRole("button", { name: "Choose Photo" })).toBeVisible();
-  await page.locator("input[type=file]").setInputFiles(join(PHOTOS, "a_1.jpg"));
+  await page.getByRole("main").locator("input[type=file]").setInputFiles(join(PHOTOS, "a_1.jpg"));
   await expect(page.locator(".canvas-stack")).toBeVisible();
   await expect.poll(async () => (await saved(page)).profile.photosAnalyzed).toBe(before + 1);
 
