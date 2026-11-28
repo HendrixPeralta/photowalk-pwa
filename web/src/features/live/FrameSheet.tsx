@@ -7,6 +7,7 @@ import { useAppStore } from "@/state/appStore";
 import type { Frame } from "@/state/types";
 import { closeModal, openModal } from "@/state/ui";
 import { removeFrame, setFrameLabel } from "./actions";
+import { ShareFramesModal } from "./ShareFrames";
 
 function exifRows(frame: Frame): [string, string][] {
   const exif = frame.exif;
@@ -100,6 +101,13 @@ export function WalkPhotosModal() {
   return (
     <>
       <h3>{t("Photos on this walk")}</h3>
+      <button
+        type="button"
+        className="btn btn-primary btn-sm"
+        onClick={() => openModal(<ShareFramesModal frames={frames} back={() => openModal(<WalkPhotosModal />)} />)}
+      >
+        {t("Share or save")}
+      </button>
       <div className="album-grid">
         {frames.map((frame) => <WalkPhotoThumb key={frame.id} frame={frame} />)}
       </div>

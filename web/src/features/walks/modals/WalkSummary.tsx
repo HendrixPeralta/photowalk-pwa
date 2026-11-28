@@ -12,6 +12,7 @@ import { useAppStore } from "@/state/appStore";
 import type { Frame, Reward, WalkRecord } from "@/state/types";
 import { closeModal, openModal } from "@/state/ui";
 import { openAnalysis } from "@/features/analysis/request";
+import { ShareFramesModal } from "@/features/live/ShareFrames";
 
 interface SummaryProps {
   record: WalkRecord;
@@ -93,6 +94,12 @@ export function WalkSummaryModal({ record, frames, auto, unlocked, milestones }:
           className="btn btn-primary btn-icon-only"
           aria-label={t("Share your shots")}
           onClick={() => {
+            // Pick which of this walk's photos go to a room or the album. With none, the Share tab.
+            if (frames.length) {
+              const summary = { record, frames, auto, unlocked, milestones };
+              openModal(<ShareFramesModal frames={frames} back={() => openModal(<WalkSummaryModal {...summary} />)} />);
+              return;
+            }
             closeModal();
             navigate("share");
           }}

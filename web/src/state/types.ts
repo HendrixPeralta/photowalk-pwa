@@ -99,6 +99,8 @@ export interface Frame {
   exposure: string;
   exif: Exif | null;
   fix: Fix | null;
+  /** Where this photo was sent: room codes, or "album" for the Reference Album. */
+  sentTo?: string[];
 }
 
 export interface ActiveWalk {

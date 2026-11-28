@@ -9,6 +9,7 @@
 //   POST   /api/rooms/join/   { code }     join                { room }
 //   GET    /api/rooms/state/?code=&since=  poll                { changed, version } | { changed, room }
 //   DELETE /api/rooms/members/?code=&user= leave, or remove     { room } | 204
+//   GET    /api/rooms/quota/?code=         photos that fit     { roomLeft, todayLeft }
 //   POST   /api/rooms/photos/?code=        post (multipart)    201 { photo, room }
 //   GET    /api/rooms/photos/?id=          the picture         image/jpeg
 //   DELETE /api/rooms/photos/?id=          take down           { room }
@@ -53,6 +54,8 @@ export async function handleRoomsRequest(req: Request, deps: () => Promise<RoomD
       const room = await service.removeMember(await deps(), q("code"), q("user"));
       return room ? Response.json({ room }) : new Response(null, { status: 204 });
     }
+    case "GET /api/rooms/quota":
+      return Response.json(await service.photoQuota(await deps(), q("code")));
     case "POST /api/rooms/photos": {
       const { picture, meta } = await photoUpload(req);
       return Response.json(await service.addPhoto(await deps(), q("code"), picture, meta), { status: 201 });

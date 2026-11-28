@@ -5,6 +5,7 @@ import { exposureLine, readExif } from "@/lib/exif";
 import { fixIsFresh } from "@/lib/geo";
 import { t } from "@/lib/i18n/core";
 import { canvasToBlob, drawToCanvas } from "@/lib/image";
+import { ROOM_MAX_DIM } from "@/lib/rooms/protocol";
 import { addFrame, removeFrameCount } from "@/lib/stats";
 import { localDateKey, uid } from "@/lib/util";
 import { getData, update } from "@/state/appStore";
@@ -12,9 +13,10 @@ import { locate, useFix } from "@/state/geo";
 import type { Fix, Frame } from "@/state/types";
 import { showToast } from "@/state/ui";
 
-// Walk photos are a log, not the library: this is plenty, and it keeps a long
-// walk from eating the storage quota.
-const FRAME_MAX_DIM = 640;
+// Walk photos are stored at room size, so they can be shared to a room as
+// they are. Still well short of the original, so a long walk doesn't eat the
+// storage quota.
+const FRAME_MAX_DIM = ROOM_MAX_DIM;
 
 /** Shrinks a photo and stores it. Returns the stored image's id. */
 async function storeFramePhoto(file: File): Promise<string> {
@@ -104,4 +106,14 @@ export function removeFrame(frameId: string): void {
   });
   revokeImageUrl(frame.imageId);
   void deleteImage(frame.imageId);
+}
+
+/** Notes where these photos were sent (a room code, or "album"), so they aren't sent there twice. */
+export function markFramesSent(frameIds: readonly string[], dest: string): void {
+  const ids = new Set(frameIds);
+  update((d) => {
+    for (const f of d.activeWalk?.frames ?? []) {
+      if (ids.has(f.id) && !f.sentTo?.includes(dest)) (f.sentTo ??= []).push(dest);
+    }
+  });
 }
