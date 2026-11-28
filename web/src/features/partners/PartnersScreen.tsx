@@ -6,16 +6,16 @@ import { Icon } from "@/components/icons/Icon";
 import { openAnalysis } from "@/features/analysis/request";
 import { t } from "@/lib/i18n/core";
 import { navigate } from "@/lib/nav";
-import { LIMITS, type RoomPhoto, type RoomSnapshot } from "@/lib/rooms/protocol";
+import { LIMITS, MAX_STARS, type RoomPhoto, type RoomRating, type RoomSnapshot } from "@/lib/rooms/protocol";
 import { formatDate, formatTime } from "@/lib/util";
 import { useAccount } from "@/state/account";
 import { useAppStore } from "@/state/appStore";
 import { closeModal, openModal } from "@/state/ui";
-import { personName, settingsOf } from "./debrief";
+import { personName, ratingOf, settingsOf, sortPhotos, type PhotoSort } from "./debrief";
 import { useShareInbox } from "./inbox";
 import { InviteModal } from "./InviteModal";
 import { ensureRoomImage, roomImageId, useRoomPhotoUrl, useRoomThumbUrl } from "./roomImages";
-import { addComment, deletePhoto, leaveRoom, removeMember, uploadToRoom } from "./rooms";
+import { addComment, deletePhoto, leaveRoom, ratePhoto, removeMember, uploadToRoom } from "./rooms";
 import { nudgeRoomSync, startRoomSync, useCurrentRoom, useRoom } from "./roomStore";
 
 /** The group review for the room you're in: shots side by side, notes, uploads and the invite. */
@@ -131,12 +131,29 @@ function RoomView({ room }: { room: RoomSnapshot }) {
 
 /* ---------- Photos ---------- */
 
-/** Every shot shared here, newest first, with who took it, the lens, the aperture and the shutter speed. */
+/** Every shot shared here, newest or top rated first, with who took it, its stars and its camera settings. */
 function PhotoGrid({ room }: { room: RoomSnapshot }) {
-  const photos = [...room.photos].reverse();
+  const [sort, setSort] = useState<PhotoSort>("new");
+  const photos = sortPhotos(room.photos, sort);
+  const sortChip = (value: PhotoSort, label: string) => (
+    <button
+      type="button"
+      className={`chip-btn${sort === value ? " active" : ""}`}
+      aria-pressed={sort === value}
+      onClick={() => setSort(value)}
+    >
+      {label}
+    </button>
+  );
   return (
     <>
       <h2 className="section-title">{t("Shared photos")}</h2>
+      {photos.length > 1 && (
+        <div className="theme-filter-chips" role="group" aria-label={t("Sort by")}>
+          {sortChip("new", t("Newest"))}
+          {sortChip("top", t("Top rated"))}
+        </div>
+      )}
       {photos.length ? (
         <div className="split-grid">{photos.map((p) => <SplitPane key={p.id} room={room} photo={p} />)}</div>
       ) : (
@@ -146,10 +163,16 @@ function PhotoGrid({ room }: { room: RoomSnapshot }) {
   );
 }
 
+const ratingLabel = ({ average, count }: RoomRating) =>
+  count === 1
+    ? t("Average {avg} stars from 1 rating", { avg: average.toFixed(1) })
+    : t("Average {avg} stars from {n} ratings", { avg: average.toFixed(1), n: count });
+
 function SplitPane({ room, photo }: { room: RoomSnapshot; photo: RoomPhoto }) {
   const url = useRoomThumbUrl(photo.id);
   const name = personName(room, photo.userId);
   const settings = settingsOf(photo);
+  const rating = ratingOf(photo);
   return (
     <div className="split-pane">
       {/* Tap a shot for its comments, Analyze, and taking it down. */}
@@ -159,6 +182,11 @@ function SplitPane({ room, photo }: { room: RoomSnapshot; photo: RoomPhoto }) {
         <span className="split-pane-who" title={name}><Avatar user={room.people[photo.userId]} /></span>
       </button>
       <div className="split-pane-exif">
+        {rating.count > 0 && (
+          <span className="split-pane-rating" role="img" aria-label={ratingLabel(rating)}>
+            ★ {rating.average.toFixed(1)} <span className="split-pane-rating-count">({rating.count})</span>
+          </span>
+        )}
         {settings ? <b>{settings}</b> : <span>{t("no camera data")}</span>}
       </div>
     </div>
@@ -240,6 +268,7 @@ function RoomPhotoModal({ photoId }: { photoId: string }) {
         <span className="chip chip-muted">{formatTime(photo.ts)}</span>
       </div>
       {photo.note && <p className="muted">{photo.note}</p>}
+      <PhotoRating photo={photo} isMine={photo.userId === me} />
       {url && (
         <button
           type="button"
@@ -283,6 +312,49 @@ function RoomPhotoModal({ photoId }: { photoId: string }) {
         <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)}>{t("Take down this photo")}</button>
       ))}
     </>
+  );
+}
+
+/**
+ * The photo's stars. Someone else's photo: tap a star to rate it, the same
+ * star again to take the rating back. Your own: only the totals.
+ */
+function PhotoRating({ photo, isMine }: { photo: RoomPhoto; isMine: boolean }) {
+  const rating = ratingOf(photo);
+  // Shown straight away, while the server catches up.
+  const [pending, setPending] = useState<number | null | undefined>(undefined);
+  const mine = pending === undefined ? rating.mine : pending;
+  const totals = rating.count ? ratingLabel(rating) : t("No ratings yet.");
+
+  const rate = async (n: number) => {
+    const next = mine === n ? null : n;
+    setPending(next);
+    await ratePhoto(photo.id, next);
+    setPending(undefined);
+  };
+
+  return (
+    <div className="room-rating">
+      {!isMine && (
+        <div className="review-stars room-rating-stars" role="radiogroup" aria-label={t("Rate this photo")}>
+          {Array.from({ length: MAX_STARS }, (_, i) => i + 1).map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={`review-star${mine !== null && n <= mine ? " on" : ""}`}
+              role="radio"
+              aria-checked={n === mine}
+              aria-label={n === 1 ? t("1 star") : t("{n} stars", { n })}
+              disabled={pending !== undefined}
+              onClick={() => void rate(n)}
+            >
+              ★
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="hint room-rating-totals">{totals}</p>
+    </div>
   );
 }
 

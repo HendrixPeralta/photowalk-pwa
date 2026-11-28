@@ -2593,6 +2593,14 @@ details[open] > .harmony-row .collapse-chevron { transform: rotate(180deg); }
   color: var(--text-dim);
 }
 .split-pane-exif b { color: var(--cyan); font-weight: 500; }
+.split-pane-exif:has(.split-pane-rating) { display: flex; justify-content: space-between; gap: 6px; }
+.split-pane-rating { color: var(--accent-strong); white-space: nowrap; }
+.split-pane-rating-count { color: var(--text-dim); }
+
+/* A room photo's stars, in its detail sheet. */
+.room-rating { margin: 4px 0 12px; }
+.room-rating-stars { margin: 8px 0 4px; }
+.room-rating-totals { margin: 0; }
 
 .action-stack { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 

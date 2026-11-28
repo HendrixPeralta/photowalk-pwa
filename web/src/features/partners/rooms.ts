@@ -183,6 +183,15 @@ export async function addComment(photoId: string, text: string): Promise<boolean
   return true;
 }
 
+/** Rates a photo 1 to 5 stars, or takes the rating back with null. */
+export async function ratePhoto(photoId: string, stars: number | null): Promise<boolean> {
+  const res = await roomsApi.rate(photoId, stars);
+  if (!res.ok) { handleRoomFailure(res.error); return false; }
+  applySnapshot(res.data.room);
+  nudgeRoomSync();
+  return true;
+}
+
 /** A feedback note on the room, filed under the critique tags picked for it. */
 export async function postNote(text: string, tags: readonly CritiqueTag[]): Promise<boolean> {
   const code = getData().currentRoom;

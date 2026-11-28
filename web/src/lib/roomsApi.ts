@@ -39,6 +39,8 @@ export const roomsApi = {
   },
   deletePhoto: (photoId: string) => call<{ room: RoomSnapshot }>(`/api/rooms/photos/?id=${q(photoId)}`, { method: "DELETE" }),
   comment: (photoId: string, text: string) => call<{ room: RoomSnapshot }>("/api/rooms/comments/", post({ photoId, text })),
+  /** 1 to 5 stars on someone else's photo; null takes your rating back. */
+  rate: (photoId: string, stars: number | null) => call<{ room: RoomSnapshot }>("/api/rooms/ratings/", post({ photoId, stars })),
   note: (code: string, text: string, tags: readonly CritiqueTag[]) =>
     call<{ room: RoomSnapshot }>("/api/rooms/notes/", post({ code, text, tags })),
 
