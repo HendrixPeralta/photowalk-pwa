@@ -261,6 +261,26 @@ describe("posting", () => {
     await expect(rooms.ratePhoto(as("ana"), "nope", 3)).rejects.toMatchObject({ status: 404 });
   });
 
+  it("likes other people's photos once each, and refuses liking your own", async () => {
+    const room = await roomWith("ken", "mia");
+    const { photo, room: posted } = await rooms.addPhoto(as("ken"), room.code, JPEG(), META);
+    expect(posted.photos[0].likes).toEqual({ count: 0, mine: false });
+    await rooms.likePhoto(as("ana"), photo.id, true);
+    // Liking twice is still one like.
+    const twice = await rooms.likePhoto(as("ana"), photo.id, true);
+    expect(twice.photos[0].likes).toEqual({ count: 1, mine: true });
+    const both = await rooms.likePhoto(as("mia"), photo.id, true);
+    expect(both.photos[0].likes).toEqual({ count: 2, mine: true });
+    const seen = await rooms.roomState(as("ken"), room.code, null);
+    if (!seen.changed) throw new Error("expected the room");
+    expect(seen.room.photos[0].likes).toEqual({ count: 2, mine: false });
+    expect(seen.room.lastActivityAt).toBe(posted.lastActivityAt);
+    const unliked = await rooms.likePhoto(as("ana"), photo.id, false);
+    expect(unliked.photos[0].likes).toEqual({ count: 1, mine: false });
+    await expect(rooms.likePhoto(as("ken"), photo.id, true)).rejects.toMatchObject({ status: 403, code: "forbidden" });
+    await expect(rooms.likePhoto(as("zoe"), photo.id, true)).rejects.toMatchObject({ status: 403, code: "not_member" });
+  });
+
   it("answers a poll with nothing new until something changes", async () => {
     const room = await roomWith("ken");
     const first = await rooms.roomState(as("ken"), room.code, null);

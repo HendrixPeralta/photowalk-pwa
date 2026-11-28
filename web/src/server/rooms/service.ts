@@ -11,12 +11,12 @@
 import { and, asc, count, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import {
   isCritiqueTag, isStars, LIMITS, newRoomCode, normalizeRoomCode, ROOM_LIFETIME_MS,
-  type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomPerson, type RoomPhoto, type RoomRating, type RoomSnapshot, type RoomSummary,
+  type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomPerson, type RoomPhoto, type RoomLikes, type RoomRating, type RoomSnapshot, type RoomSummary,
 } from "@/lib/rooms/protocol";
 import type { BlobStore, StoredBlob } from "../blob";
 import type { Db } from "../db";
 import { user as users } from "../db/auth-schema";
-import { blobTrash, blobUsage, roomComments, roomMembers, roomNotes, roomPhotos, roomRatings, rooms } from "../db/rooms-schema";
+import { blobTrash, blobUsage, roomComments, roomMembers, roomNotes, roomLikes, roomPhotos, roomRatings, rooms } from "../db/rooms-schema";
 import { HttpError } from "../http";
 import type { SessionUser } from "../session";
 
@@ -274,6 +274,22 @@ export async function ratePhoto(deps: RoomDeps, photoId: string, stars: number |
   });
 }
 
+/** Likes or unlikes someone else's photo. Like a rating, it isn't a post. */
+export async function likePhoto(deps: RoomDeps, photoId: string, liked: boolean): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  const { photo, room } = await livePhoto(db, photoId, now);
+  await requireMember(db, room.id, user.id);
+  if (photo.userId === user.id) throw new HttpError(403, "forbidden");
+  return db.transaction(async (tx) => {
+    if (liked) {
+      await tx.insert(roomLikes).values({ photoId: photo.id, userId: user.id, createdAt: now }).onConflictDoNothing();
+    } else {
+      await tx.delete(roomLikes).where(and(eq(roomLikes.photoId, photo.id), eq(roomLikes.userId, user.id)));
+    }
+    return snapshot(tx, await bump(tx, room.id), user.id);
+  });
+}
+
 export async function addNote(deps: RoomDeps, rawCode: string, text: string, tags: readonly unknown[]): Promise<RoomSnapshot> {
   const { db, user, now } = deps;
   const body = cleanText(text, LIMITS.noteText);
@@ -415,6 +431,14 @@ async function snapshot(db: Q, room: RoomRow, viewerId: string): Promise<RoomSna
     ? await db.select({ photoId: roomRatings.photoId, userId: roomRatings.userId, stars: roomRatings.stars })
       .from(roomRatings).where(inArray(roomRatings.photoId, photos.map((p) => p.id)))
     : [];
+  const likes = photos.length
+    ? await db.select({ photoId: roomLikes.photoId, userId: roomLikes.userId })
+      .from(roomLikes).where(inArray(roomLikes.photoId, photos.map((p) => p.id)))
+    : [];
+  const likesOf = (photoId: string): RoomLikes => {
+    const own = likes.filter((l) => l.photoId === photoId);
+    return { count: own.length, mine: own.some((l) => l.userId === viewerId) };
+  };
   const ratingOf = (photoId: string): RoomRating => {
     const own = ratings.filter((r) => r.photoId === photoId);
     const total = own.reduce((sum, r) => sum + r.stars, 0);
@@ -455,6 +479,7 @@ async function snapshot(db: Q, room: RoomRow, viewerId: string): Promise<RoomSna
       themeId: p.themeId,
       comments: comments.filter((c) => c.photoId === p.id).map((c) => ({ id: c.id, userId: c.userId, text: c.text, ts: c.createdAt.getTime() })),
       rating: ratingOf(p.id),
+      likes: likesOf(p.id),
     })),
     notes: notes.map((n) => ({ id: n.id, userId: n.userId, text: n.text, tags: n.tags, ts: n.createdAt.getTime() })),
   };

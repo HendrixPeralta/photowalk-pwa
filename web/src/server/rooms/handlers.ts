@@ -15,6 +15,7 @@
 //   DELETE /api/rooms/photos/?id=          take down           { room }
 //   POST   /api/rooms/comments/ { photoId, text }              { room }
 //   POST   /api/rooms/ratings/  { photoId, stars }   rate (null: unrate)  { room }
+//   POST   /api/rooms/likes/    { photoId, liked }   like or unlike       { room }
 //   POST   /api/rooms/notes/  { code, text, tags }             { room }
 
 import type { Exif } from "@/lib/exif";
@@ -84,6 +85,11 @@ export async function handleRoomsRequest(req: Request, deps: () => Promise<RoomD
       const stars = body.stars ?? null;
       if (stars !== null && !isStars(stars)) throw new HttpError(400, "invalid");
       return Response.json({ room: await service.ratePhoto(await deps(), stringField(body, "photoId"), stars) });
+    }
+    case "POST /api/rooms/likes": {
+      const body = await jsonBody(req);
+      if (typeof body.liked !== "boolean") throw new HttpError(400, "invalid");
+      return Response.json({ room: await service.likePhoto(await deps(), stringField(body, "photoId"), body.liked) });
     }
     case "POST /api/rooms/notes": {
       const body = await jsonBody(req);

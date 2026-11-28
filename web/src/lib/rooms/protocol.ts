@@ -106,6 +106,12 @@ export interface RoomRating {
   mine: number | null;
 }
 
+/** A photo's hearts: how many, and whether one of them is mine. */
+export interface RoomLikes {
+  count: number;
+  mine: boolean;
+}
+
 export const MAX_STARS = 5;
 export const isStars = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_STARS;
@@ -122,6 +128,8 @@ export interface RoomPhoto {
   comments: RoomComment[];
   /** Missing from rooms cached before ratings existed. */
   rating?: RoomRating;
+  /** Missing from rooms cached before likes existed. */
+  likes?: RoomLikes;
 }
 
 export interface RoomNote {

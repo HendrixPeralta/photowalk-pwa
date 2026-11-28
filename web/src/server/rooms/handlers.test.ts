@@ -69,6 +69,11 @@ describe("rooms API", () => {
     const unrated = await call("ana", "/api/rooms/ratings/", json({ photoId: photo.id, stars: null }));
     expect((await unrated.json()).room.photos[0].rating).toEqual({ average: 0, count: 0, mine: null });
 
+    const liked = await call("ana", "/api/rooms/likes/", json({ photoId: photo.id, liked: true }));
+    expect((await liked.json()).room.photos[0].likes).toEqual({ count: 1, mine: true });
+    expect((await call("ana", "/api/rooms/likes/", json({ photoId: photo.id, liked: "yes" }))).status).toBe(400);
+    expect((await call("ken", "/api/rooms/likes/", json({ photoId: photo.id, liked: true }))).status).toBe(403);
+
     const poll = await (await call("ana", `/api/rooms/state/?code=${room.code}&since=0`)).json();
     expect(poll.changed).toBe(true);
     expect(await (await call("ana", `/api/rooms/state/?code=${room.code}&since=${poll.room.version}`)).json())
