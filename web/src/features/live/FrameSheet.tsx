@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useId, useState } from "react";
-import { useImageUrl } from "@/components/useImageUrl";
+import { useThumbUrl } from "@/components/useImageUrl";
 import { t } from "@/lib/i18n/core";
 import { useAppStore } from "@/state/appStore";
 import type { Frame } from "@/state/types";
@@ -29,7 +29,7 @@ function exifRows(frame: Frame): [string, string][] {
 export function FrameSheetModal({ frameId, fromAll = false }: { frameId: string; fromAll?: boolean }) {
   const frame = useAppStore((s) => s.activeWalk?.frames?.find((f) => f.id === frameId));
   const [label, setLabel] = useState(frame?.label ?? "");
-  const url = useImageUrl(frame?.imageId);
+  const url = useThumbUrl(frame?.imageId);
   const labelId = useId();
   if (!frame) return null;
 
@@ -116,7 +116,7 @@ export function WalkPhotosModal() {
 }
 
 function WalkPhotoThumb({ frame }: { frame: Frame }) {
-  const url = useImageUrl(frame.imageId);
+  const url = useThumbUrl(frame.imageId);
   return (
     <button
       type="button"

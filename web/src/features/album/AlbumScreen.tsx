@@ -1,7 +1,7 @@
 "use client";
 
 import { Icon } from "@/components/icons/Icon";
-import { useImageUrl } from "@/components/useImageUrl";
+import { useImageUrl, useThumbUrl } from "@/components/useImageUrl";
 import { openAnalysis } from "@/features/analysis/request";
 import { byLightness } from "@/lib/color";
 import { themeById } from "@/lib/content/themes";
@@ -37,7 +37,7 @@ export function AlbumScreen() {
 }
 
 function AlbumThumb({ item }: { item: AlbumItem }) {
-  const url = useImageUrl(item.imageId);
+  const url = useThumbUrl(item.imageId);
   return (
     <button
       type="button"

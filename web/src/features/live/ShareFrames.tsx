@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { Icon } from "@/components/icons/Icon";
-import { useImageUrl } from "@/components/useImageUrl";
+import { useThumbUrl } from "@/components/useImageUrl";
 import { addFramesToAlbum } from "@/features/album/addPhotos";
 import { joinRoom, shareFramesToRoom } from "@/features/partners/rooms";
 import { handleRoomFailure } from "@/features/partners/roomStore";
@@ -426,7 +426,7 @@ function RoomPicker({ room, current, disabled, onChoose }: {
 function ShareThumb({ frame, picked, sentNote, disabled, onToggle }: {
   frame: Frame; picked: boolean; sentNote: string; disabled: boolean; onToggle: () => void;
 }) {
-  const url = useImageUrl(frame.imageId);
+  const url = useThumbUrl(frame.imageId);
   return (
     <button
       type="button"

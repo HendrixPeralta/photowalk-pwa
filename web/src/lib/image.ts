@@ -49,3 +49,20 @@ export function drawToCanvas(img: DrawableImage, maxDim: number): HTMLCanvasElem
   canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
   return canvas;
 }
+
+/** Thumbnails are at most this many pixels on the long edge. */
+export const THUMB_MAX_DIM = 400;
+
+/**
+ * A small JPEG of a stored photo, for grids. createImageBitmap decodes off the
+ * main thread; null where the browser can't (the caller then shows the full image).
+ */
+export async function makeThumbnail(blob: Blob, maxDim = THUMB_MAX_DIM): Promise<Blob | null> {
+  if (typeof createImageBitmap !== "function" || typeof document === "undefined") return null;
+  const bitmap = await createImageBitmap(blob);
+  try {
+    return await canvasToBlob(drawToCanvas(bitmap, maxDim), "image/jpeg", 0.8);
+  } finally {
+    bitmap.close();
+  }
+}

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icons/Icon";
-import { useImageUrl } from "@/components/useImageUrl";
+import { useThumbUrl } from "@/components/useImageUrl";
 import { WalkPartnersCard } from "@/features/partners/WalkPartnersCard";
 import { ChallengeList } from "@/features/walks/ChallengeList";
 import { launchIfRequested, launchWalk, openWalkThemePicker } from "@/features/walks/actions";
@@ -160,7 +160,7 @@ function MissionCard({ walk }: { walk: ActiveWalk }) {
 }
 
 function CaptureChip({ frame }: { frame: Frame }) {
-  const url = useImageUrl(frame.imageId);
+  const url = useThumbUrl(frame.imageId);
   return (
     <button type="button" className="capture-chip" onClick={() => openModal(<FrameSheetModal frameId={frame.id} />)}>
       {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, nothing to optimize */}
