@@ -10,13 +10,13 @@
 
 import { and, asc, count, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import {
-  isCritiqueTag, LIMITS, newRoomCode, normalizeRoomCode, ROOM_LIFETIME_MS,
-  type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomPerson, type RoomPhoto, type RoomSnapshot, type RoomSummary,
+  isCritiqueTag, isStars, LIMITS, newRoomCode, normalizeRoomCode, ROOM_LIFETIME_MS,
+  type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomPerson, type RoomPhoto, type RoomRating, type RoomSnapshot, type RoomSummary,
 } from "@/lib/rooms/protocol";
 import type { BlobStore, StoredBlob } from "../blob";
 import type { Db } from "../db";
 import { user as users } from "../db/auth-schema";
-import { blobTrash, blobUsage, roomComments, roomMembers, roomNotes, roomPhotos, rooms } from "../db/rooms-schema";
+import { blobTrash, blobUsage, roomComments, roomMembers, roomNotes, roomPhotos, roomRatings, rooms } from "../db/rooms-schema";
 import { HttpError } from "../http";
 import type { SessionUser } from "../session";
 
@@ -78,7 +78,7 @@ export async function roomState(deps: RoomDeps, rawCode: string, since: number |
   const room = await liveRoom(deps.db, rawCode, deps.now);
   await requireMember(deps.db, room.id, deps.user.id);
   if (since !== null && since === room.version) return { changed: false, version: room.version };
-  return { changed: true, room: await snapshot(deps.db, room) };
+  return { changed: true, room: await snapshot(deps.db, room, deps.user.id) };
 }
 
 /** A photo's picture, for members of its room. */
@@ -110,7 +110,7 @@ export async function createRoom(deps: RoomDeps, theme: string): Promise<RoomSna
       await tx.insert(roomMembers).values({ roomId: id, userId: user.id, joinedAt: now });
       return row;
     });
-    if (created) return snapshot(db, created);
+    if (created) return snapshot(db, created, user.id);
   }
   throw new HttpError(503, "busy");
 }
@@ -121,7 +121,7 @@ export async function joinRoom(deps: RoomDeps, rawCode: string): Promise<RoomSna
   const room = await liveRoom(db, rawCode, now);
   const membership = await memberRow(db, room.id, user.id);
   if (membership?.removedAt) throw new HttpError(403, "removed");
-  if (membership) return snapshot(db, room);
+  if (membership) return snapshot(db, room, user.id);
   return db.transaction(async (tx) => {
     const [{ n }] = await tx.select({ n: count() }).from(roomMembers)
       .where(and(eq(roomMembers.roomId, room.id), isNull(roomMembers.removedAt)));
@@ -129,7 +129,7 @@ export async function joinRoom(deps: RoomDeps, rawCode: string): Promise<RoomSna
     // A person who left before is let back in.
     await tx.insert(roomMembers).values({ roomId: room.id, userId: user.id, joinedAt: now })
       .onConflictDoUpdate({ target: [roomMembers.roomId, roomMembers.userId], set: { joinedAt: now } });
-    return snapshot(tx, await bump(tx, room.id));
+    return snapshot(tx, await bump(tx, room.id), user.id);
   });
 }
 
@@ -154,7 +154,7 @@ export async function removeMember(deps: RoomDeps, rawCode: string, targetId: st
     }
     await tx.update(roomMembers).set({ removedAt: now })
       .where(and(eq(roomMembers.roomId, room.id), eq(roomMembers.userId, targetId)));
-    return snapshot(tx, await bump(tx, room.id));
+    return snapshot(tx, await bump(tx, room.id), user.id);
   });
 }
 
@@ -202,7 +202,7 @@ export async function addPhoto(deps: RoomDeps, rawCode: string, picture: Blob, m
         width: meta.width, height: meta.height, bytes: picture.size,
         note, exif: meta.exif, themeId: meta.themeId, createdAt: now,
       });
-      const snap = await snapshot(tx, await bump(tx, room.id, now));
+      const snap = await snapshot(tx, await bump(tx, room.id, now), user.id);
       return { photo: snap.photos.find((p) => p.id === id)!, room: snap };
     });
   } catch (err) {
@@ -232,7 +232,7 @@ export async function deletePhoto(deps: RoomDeps, photoId: string): Promise<Room
   const snap = await db.transaction(async (tx) => {
     await tx.insert(blobTrash).values({ pathname: photo.blobPathname, createdAt: now }).onConflictDoNothing();
     await tx.delete(roomPhotos).where(eq(roomPhotos.id, photo.id));
-    return snapshot(tx, await bump(tx, room.id));
+    return snapshot(tx, await bump(tx, room.id), user.id);
   });
   deps.later(() => drainTrash(db, deps.blobs(), [photo.blobPathname]));
   return snap;
@@ -247,7 +247,30 @@ export async function addComment(deps: RoomDeps, photoId: string, text: string):
   if (n >= LIMITS.commentsPerPhoto) throw new HttpError(409, "too_many_posts");
   return db.transaction(async (tx) => {
     await tx.insert(roomComments).values({ id: newId(), photoId: photo.id, userId: user.id, text: body, createdAt: now });
-    return snapshot(tx, await bump(tx, room.id, now));
+    return snapshot(tx, await bump(tx, room.id, now), user.id);
+  });
+}
+
+/**
+ * Rates someone else's photo from 1 to 5 stars, replacing any earlier rating;
+ * null takes the rating back. Not a post: the room's version moves so others
+ * see the new totals, but its closing date doesn't.
+ */
+export async function ratePhoto(deps: RoomDeps, photoId: string, stars: number | null): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  if (stars !== null && !isStars(stars)) throw new HttpError(400, "invalid");
+  const { photo, room } = await livePhoto(db, photoId, now);
+  await requireMember(db, room.id, user.id);
+  if (photo.userId === user.id) throw new HttpError(403, "forbidden");
+  return db.transaction(async (tx) => {
+    const mine = and(eq(roomRatings.photoId, photo.id), eq(roomRatings.userId, user.id));
+    if (stars === null) {
+      await tx.delete(roomRatings).where(mine);
+    } else {
+      await tx.insert(roomRatings).values({ photoId: photo.id, userId: user.id, stars, createdAt: now, updatedAt: now })
+        .onConflictDoUpdate({ target: [roomRatings.photoId, roomRatings.userId], set: { stars, updatedAt: now } });
+    }
+    return snapshot(tx, await bump(tx, room.id), user.id);
   });
 }
 
@@ -263,7 +286,7 @@ export async function addNote(deps: RoomDeps, rawCode: string, text: string, tag
     await tx.insert(roomNotes).values({
       id: newId(), roomId: room.id, userId: user.id, text: body, tags: [...new Set(tags as CritiqueTag[])], createdAt: now,
     });
-    return snapshot(tx, await bump(tx, room.id, now));
+    return snapshot(tx, await bump(tx, room.id, now), user.id);
   });
 }
 
@@ -378,8 +401,8 @@ function cleanText(text: unknown, max: number, { allowEmpty = false } = {}): str
   return trimmed;
 }
 
-/** The whole room, as the app shows it. */
-async function snapshot(db: Q, room: RoomRow): Promise<RoomSnapshot> {
+/** The whole room, as the app shows it to `viewerId` (whose own ratings it includes). */
+async function snapshot(db: Q, room: RoomRow, viewerId: string): Promise<RoomSnapshot> {
   const members = await db.select({ userId: roomMembers.userId }).from(roomMembers)
     .where(and(eq(roomMembers.roomId, room.id), isNull(roomMembers.removedAt)))
     .orderBy(asc(roomMembers.joinedAt));
@@ -388,6 +411,19 @@ async function snapshot(db: Q, room: RoomRow): Promise<RoomSnapshot> {
     ? await db.select().from(roomComments).where(inArray(roomComments.photoId, photos.map((p) => p.id))).orderBy(asc(roomComments.createdAt))
     : [];
   const notes = await db.select().from(roomNotes).where(eq(roomNotes.roomId, room.id)).orderBy(asc(roomNotes.createdAt));
+  const ratings = photos.length
+    ? await db.select({ photoId: roomRatings.photoId, userId: roomRatings.userId, stars: roomRatings.stars })
+      .from(roomRatings).where(inArray(roomRatings.photoId, photos.map((p) => p.id)))
+    : [];
+  const ratingOf = (photoId: string): RoomRating => {
+    const own = ratings.filter((r) => r.photoId === photoId);
+    const total = own.reduce((sum, r) => sum + r.stars, 0);
+    return {
+      average: own.length ? Math.round((total / own.length) * 10) / 10 : 0,
+      count: own.length,
+      mine: own.find((r) => r.userId === viewerId)?.stars ?? null,
+    };
+  };
 
   const active = members.map((m) => m.userId);
   const memberIds = active.includes(room.hostId) ? [room.hostId, ...active.filter((id) => id !== room.hostId)] : active;
@@ -418,6 +454,7 @@ async function snapshot(db: Q, room: RoomRow): Promise<RoomSnapshot> {
       exif: p.exif ?? null,
       themeId: p.themeId,
       comments: comments.filter((c) => c.photoId === p.id).map((c) => ({ id: c.id, userId: c.userId, text: c.text, ts: c.createdAt.getTime() })),
+      rating: ratingOf(p.id),
     })),
     notes: notes.map((n) => ({ id: n.id, userId: n.userId, text: n.text, tags: n.tags, ts: n.createdAt.getTime() })),
   };

@@ -14,10 +14,11 @@
 //   GET    /api/rooms/photos/?id=          the picture         image/jpeg
 //   DELETE /api/rooms/photos/?id=          take down           { room }
 //   POST   /api/rooms/comments/ { photoId, text }              { room }
+//   POST   /api/rooms/ratings/  { photoId, stars }   rate (null: unrate)  { room }
 //   POST   /api/rooms/notes/  { code, text, tags }             { room }
 
 import type { Exif } from "@/lib/exif";
-import { LIMITS, type PhotoMeta } from "@/lib/rooms/protocol";
+import { isStars, LIMITS, type PhotoMeta } from "@/lib/rooms/protocol";
 import { HttpError, jsonBody, stringField } from "../http";
 import * as service from "./service";
 import type { RoomDeps } from "./service";
@@ -77,6 +78,12 @@ export async function handleRoomsRequest(req: Request, deps: () => Promise<RoomD
     case "POST /api/rooms/comments": {
       const body = await jsonBody(req);
       return Response.json({ room: await service.addComment(await deps(), stringField(body, "photoId"), stringField(body, "text")) });
+    }
+    case "POST /api/rooms/ratings": {
+      const body = await jsonBody(req);
+      const stars = body.stars ?? null;
+      if (stars !== null && !isStars(stars)) throw new HttpError(400, "invalid");
+      return Response.json({ room: await service.ratePhoto(await deps(), stringField(body, "photoId"), stars) });
     }
     case "POST /api/rooms/notes": {
       const body = await jsonBody(req);

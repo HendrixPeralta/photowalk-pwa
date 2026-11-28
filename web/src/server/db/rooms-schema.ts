@@ -1,11 +1,11 @@
 // Walk Partners rooms: who is in each room, the photos posted to it (the
 // pictures themselves are in private Vercel Blob, under blob_pathname), and
-// the comments and critique notes on them. A room is deleted 30 days after
+// the comments, star ratings and critique notes on them. A room is deleted 30 days after
 // its last activity, or when its host closes it; everything in it goes with
 // it (on delete cascade), and its pictures are queued in blob_trash.
 
 import { sql } from "drizzle-orm";
-import { index, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 import type { Exif } from "@/lib/exif";
 import type { CritiqueTag } from "@/lib/rooms/protocol";
 import { user } from "./auth-schema";
@@ -60,6 +60,19 @@ export const roomComments = pgTable("room_comments", {
   text: text("text").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("room_comments_photo_idx").on(table.photoId)]);
+
+/** One to five stars, at most one rating per person per photo. Changing it overwrites. */
+export const roomRatings = pgTable("room_ratings", {
+  photoId: text("photo_id").notNull().references(() => roomPhotos.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  stars: integer("stars").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  primaryKey({ columns: [table.photoId, table.userId] }),
+  index("room_ratings_user_idx").on(table.userId),
+  check("room_ratings_stars_check", sql`${table.stars} between 1 and 5`),
+]);
 
 export const roomNotes = pgTable("room_notes", {
   id: text("id").primaryKey(),
