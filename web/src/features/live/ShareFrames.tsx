@@ -242,11 +242,11 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
       </div>
 
       <div className="theme-btn-row share-actions">
-        <button type="button" className="btn btn-accent share-send" disabled={!ready || n === 0 || busy} onClick={send}>
-          {label}
-        </button>
         <button type="button" className="btn btn-ghost" disabled={busy} onClick={done}>
           {back ? t("Back") : t("Cancel")}
+        </button>
+        <button type="button" className="btn btn-accent share-send" disabled={!ready || n === 0 || busy} onClick={send}>
+          {label}
         </button>
       </div>
     </>
