@@ -227,6 +227,60 @@ describe("posting", () => {
     await expect(rooms.addComment(as("ken"), photo.id, "x".repeat(LIMITS.commentText + 1))).rejects.toMatchObject({ code: "invalid" });
   });
 
+  it("rates other people's photos, one rating each, showing totals and only my own stars", async () => {
+    const room = await roomWith("ken", "mia");
+    const { photo, room: posted } = await rooms.addPhoto(as("ken"), room.code, JPEG(), META);
+    expect(posted.photos[0].rating).toEqual({ average: 0, count: 0, mine: null });
+
+    await rooms.ratePhoto(as("ana", later(60_000)), photo.id, 4);
+    const rated = await rooms.ratePhoto(as("mia"), photo.id, 5);
+    expect(rated.photos[0].rating).toEqual({ average: 4.5, count: 2, mine: 5 });
+    // Changing a rating replaces it rather than adding another.
+    const changed = await rooms.ratePhoto(as("ana"), photo.id, 3);
+    expect(changed.photos[0].rating).toEqual({ average: 4, count: 2, mine: 3 });
+    // The poster sees the totals but has no stars of their own.
+    const seen = await rooms.roomState(as("ken"), room.code, null);
+    if (!seen.changed) throw new Error("expected the room");
+    expect(seen.room.photos[0].rating).toEqual({ average: 4, count: 2, mine: null });
+    // A rating moves the version, not the closing date.
+    expect(seen.room.version).toBeGreaterThan(posted.version);
+    expect(seen.room.lastActivityAt).toBe(posted.lastActivityAt);
+
+    const cleared = await rooms.ratePhoto(as("ana"), photo.id, null);
+    expect(cleared.photos[0].rating).toEqual({ average: 5, count: 1, mine: null });
+  });
+
+  it("refuses rating your own photo, odd star counts, and outsiders", async () => {
+    const room = await roomWith("ken");
+    const { photo } = await rooms.addPhoto(as("ken"), room.code, JPEG(), META);
+    await expect(rooms.ratePhoto(as("ken"), photo.id, 5)).rejects.toMatchObject({ status: 403, code: "forbidden" });
+    for (const stars of [0, 6, 2.5]) {
+      await expect(rooms.ratePhoto(as("ana"), photo.id, stars)).rejects.toMatchObject({ status: 400, code: "invalid" });
+    }
+    await expect(rooms.ratePhoto(as("zoe"), photo.id, 3)).rejects.toMatchObject({ status: 403, code: "not_member" });
+    await expect(rooms.ratePhoto(as("ana"), "nope", 3)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("likes other people's photos once each, and refuses liking your own", async () => {
+    const room = await roomWith("ken", "mia");
+    const { photo, room: posted } = await rooms.addPhoto(as("ken"), room.code, JPEG(), META);
+    expect(posted.photos[0].likes).toEqual({ count: 0, mine: false });
+    await rooms.likePhoto(as("ana"), photo.id, true);
+    // Liking twice is still one like.
+    const twice = await rooms.likePhoto(as("ana"), photo.id, true);
+    expect(twice.photos[0].likes).toEqual({ count: 1, mine: true });
+    const both = await rooms.likePhoto(as("mia"), photo.id, true);
+    expect(both.photos[0].likes).toEqual({ count: 2, mine: true });
+    const seen = await rooms.roomState(as("ken"), room.code, null);
+    if (!seen.changed) throw new Error("expected the room");
+    expect(seen.room.photos[0].likes).toEqual({ count: 2, mine: false });
+    expect(seen.room.lastActivityAt).toBe(posted.lastActivityAt);
+    const unliked = await rooms.likePhoto(as("ana"), photo.id, false);
+    expect(unliked.photos[0].likes).toEqual({ count: 1, mine: false });
+    await expect(rooms.likePhoto(as("ken"), photo.id, true)).rejects.toMatchObject({ status: 403, code: "forbidden" });
+    await expect(rooms.likePhoto(as("zoe"), photo.id, true)).rejects.toMatchObject({ status: 403, code: "not_member" });
+  });
+
   it("answers a poll with nothing new until something changes", async () => {
     const room = await roomWith("ken");
     const first = await rooms.roomState(as("ken"), room.code, null);

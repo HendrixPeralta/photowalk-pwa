@@ -65,10 +65,26 @@ test("a shared shot takes comments, opens in Analysis, and its poster can take i
   await upload(page, ["a_1.jpg", "a_33.jpg"]);
   await page.locator(".split-pane-photo").first().click();
   await expect(dialog(page).locator(".detail-image")).toHaveAttribute("src", /^blob:/);
+  // Opening a photo leaves the keyboard down: the comment box isn't focused.
+  await expect(dialog(page).getByLabel("Add a comment")).not.toBeFocused();
   await expect(dialog(page)).toContainText("No comments yet. Be the first!");
-  await dialog(page).getByLabel("Add a comment").fill("Lovely light");
+  // A quick reaction goes into the box; Post sends it, and the comments slide up.
+  await dialog(page).getByLabel("Add a comment").fill("Lovely light ");
+  await dialog(page).getByRole("button", { name: "🔥" }).click();
   await dialog(page).getByRole("button", { name: "Post" }).click();
-  await expect(dialog(page).locator(".comment")).toHaveText(`${TEST_USER.name} Lovely light`);
+  const sheet = dialog(page).getByRole("region", { name: "Comments" });
+  await expect(sheet.locator(".room-comment")).toHaveText(new RegExp(`${TEST_USER.name}.*Lovely light 🔥`));
+  await expect(sheet).toHaveClass(/is-half/);
+  // The handle takes it over the whole photo, the chevron puts it away.
+  await sheet.getByRole("button", { name: "Expand comments" }).click();
+  await expect(sheet).toHaveClass(/is-full/);
+  await sheet.getByRole("button", { name: "Close comments" }).click();
+  // Put away, it's hidden from screen readers too.
+  await expect(dialog(page).locator(".room-comment-sheet")).toHaveClass(/is-closed/);
+  await expect(sheet).toHaveCount(0);
+  await expect(dialog(page).locator(".comment")).toHaveText(`${TEST_USER.name} Lovely light 🔥`);
+  // Your own photo: no heart to tap.
+  await expect(dialog(page).getByRole("button", { name: "Like this photo" })).toHaveCount(0);
 
   await dialog(page).getByRole("button", { name: "Analyze this shot" }).click();
   await expect(page).toHaveURL(/\/analysis\/$/);
@@ -79,6 +95,57 @@ test("a shared shot takes comments, opens in Analysis, and its poster can take i
   await dialog(page).getByRole("button", { name: "Take down this photo" }).click();
   await dialog(page).getByRole("button", { name: "Delete for everyone" }).click();
   await expect(page.getByRole("img", { name: "1 photo", exact: true })).toBeVisible();
+});
+
+test("members rate each other's shots, and the room sorts by top rated", async ({ page: aki, openAs }) => {
+  const code = await createRoom(aki);
+  await upload(aki, ["a_1.jpg", "a_33.jpg"]);
+  const ken = await openAs(PARTNER);
+  await ken.goto(`/partners/?room=${code}`);
+  await expect(ken.locator(".split-pane")).toHaveCount(2);
+
+  // Ken likes the newest shot with a double tap, then the heart takes it back.
+  await ken.locator(".split-pane-photo").first().click();
+  const heart = dialog(ken).getByRole("button", { name: "Like this photo" });
+  await dialog(ken).locator(".room-photo-frame").dblclick();
+  await expect(heart).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog(ken)).toContainText("1 like");
+  await heart.click();
+  await expect(heart).toHaveAttribute("aria-pressed", "false");
+  await expect(dialog(ken).locator(".room-like-count")).toHaveCount(0);
+  await heart.click();
+  await expect(dialog(ken)).toContainText("1 like");
+  await ken.keyboard.press("Escape");
+
+  // Ken rates the older shot (second, newest first) four stars.
+  await ken.locator(".split-pane-photo").nth(1).click();
+  const stars = dialog(ken).getByRole("radiogroup", { name: "Rate this photo" });
+  await expect(dialog(ken)).toContainText("No ratings yet.");
+  await stars.getByRole("radio", { name: "4 stars" }).click();
+  await expect(stars.getByRole("radio", { name: "4 stars" })).toHaveAttribute("aria-checked", "true");
+  await expect(dialog(ken)).toContainText("Average 4.0 stars from 1 rating");
+  await ken.keyboard.press("Escape");
+  await expect(ken.getByRole("img", { name: "Average 4.0 stars from 1 rating" })).toBeVisible();
+
+  // Top rated puts it first.
+  await ken.getByRole("button", { name: "Top rated" }).click();
+  await expect(ken.locator(".split-pane").first().locator(".split-pane-rating")).toHaveText("★ 4.0 (1)");
+
+  // Aki sees the totals on her own shot, but can't rate it.
+  await expect(aki.locator(".split-pane-rating")).toHaveText("★ 4.0 (1)", POLL);
+  await aki.locator(".split-pane-photo").nth(1).click();
+  await expect(dialog(aki)).toContainText("Average 4.0 stars from 1 rating");
+  await expect(dialog(aki).getByRole("radiogroup")).toHaveCount(0);
+  await aki.keyboard.press("Escape");
+  // ...and Ken's like on her newest shot.
+  await aki.locator(".split-pane-photo").first().click();
+  await expect(dialog(aki)).toContainText("1 like", POLL);
+  await aki.keyboard.press("Escape");
+
+  // Tapping the same star again takes the rating back.
+  await ken.locator(".split-pane-photo").first().click();
+  await stars.getByRole("radio", { name: "4 stars" }).click();
+  await expect(dialog(ken)).toContainText("No ratings yet.");
 });
 
 test("the host removes someone, who can't come back", async ({ page: aki, openAs }) => {

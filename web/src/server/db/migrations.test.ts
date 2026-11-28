@@ -17,8 +17,8 @@ describe("migrations", () => {
       "select table_name from information_schema.tables where table_schema = 'public' order by table_name",
     );
     expect(rows.map((r) => r.table_name)).toEqual([
-      "account", "blob_trash", "blob_usage", "room_comments", "room_members", "room_notes",
-      "room_photos", "rooms", "session", "shared_themes", "theme_adds", "theme_reports", "user", "verification",
+      "account", "blob_trash", "blob_usage", "room_comments", "room_likes", "room_members", "room_notes",
+      "room_photos", "room_ratings", "rooms", "session", "shared_themes", "theme_adds", "theme_reports", "user", "verification",
     ]);
   });
 
@@ -42,14 +42,27 @@ describe("migrations", () => {
       insert into room_members (room_id, user_id) values ('r1', 'host'), ('r1', 'ken');
       insert into room_photos (id, room_id, user_id, blob_pathname, width, height, bytes) values ('p1', 'r1', 'ken', 'rooms/r1/p1.jpg', 900, 600, 1000);
       insert into room_comments (id, photo_id, user_id, text) values ('c1', 'p1', 'host', 'Nice light');
+      insert into room_ratings (photo_id, user_id, stars) values ('p1', 'host', 5);
+      insert into room_likes (photo_id, user_id) values ('p1', 'host');
       insert into room_notes (id, room_id, user_id, text, tags) values ('n1', 'r1', 'ken', 'Low angle', '{"#LowAngle"}');
       delete from rooms where id = 'r1';
     `);
     const { rows } = await client.query<{ n: number }>(`
       select (select count(*) from room_members)::int + (select count(*) from room_photos)::int
-        + (select count(*) from room_comments)::int + (select count(*) from room_notes)::int as n
+        + (select count(*) from room_comments)::int + (select count(*) from room_notes)::int
+        + (select count(*) from room_ratings)::int + (select count(*) from room_likes)::int as n
     `);
     expect(rows[0].n).toBe(0);
+  });
+
+  it("keeps ratings between one and five stars", async () => {
+    await client.exec(`
+      insert into "user" (id, name, email) values ('rater', 'Rin', 'rin@example.com');
+      insert into rooms (id, code, host_id) values ('r2', 'DEF567', 'rater');
+      insert into room_photos (id, room_id, user_id, blob_pathname, width, height, bytes) values ('p2', 'r2', 'rater', 'rooms/r2/p2.jpg', 900, 600, 1000);
+    `);
+    await expect(client.exec(`insert into room_ratings (photo_id, user_id, stars) values ('p2', 'rater', 6)`)).rejects.toThrow();
+    await client.exec(`delete from rooms where id = 'r2'`);
   });
 
   it("removes a theme's adds and reports with it, and a person's themes with them", async () => {

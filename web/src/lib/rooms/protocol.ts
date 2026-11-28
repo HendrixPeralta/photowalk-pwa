@@ -95,6 +95,27 @@ export interface RoomComment {
   ts: number;
 }
 
+/**
+ * A photo's stars, as one person sees them: the totals, never who gave what,
+ * and their own rating (null when they haven't rated it, or it's theirs).
+ */
+export interface RoomRating {
+  /** Mean of everyone's stars, 0 when nobody has rated it. */
+  average: number;
+  count: number;
+  mine: number | null;
+}
+
+/** A photo's hearts: how many, and whether one of them is mine. */
+export interface RoomLikes {
+  count: number;
+  mine: boolean;
+}
+
+export const MAX_STARS = 5;
+export const isStars = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_STARS;
+
 export interface RoomPhoto {
   id: string;
   userId: string;
@@ -105,6 +126,10 @@ export interface RoomPhoto {
   exif: Exif | null;
   themeId: string | null;
   comments: RoomComment[];
+  /** Missing from rooms cached before ratings existed. */
+  rating?: RoomRating;
+  /** Missing from rooms cached before likes existed. */
+  likes?: RoomLikes;
 }
 
 export interface RoomNote {

@@ -3,19 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/icons/Icon";
-import { openAnalysis } from "@/features/analysis/request";
 import { t } from "@/lib/i18n/core";
 import { navigate } from "@/lib/nav";
-import { LIMITS, type RoomPhoto, type RoomSnapshot } from "@/lib/rooms/protocol";
+import type { RoomPhoto, RoomSnapshot } from "@/lib/rooms/protocol";
 import { formatDate, formatTime } from "@/lib/util";
 import { useAccount } from "@/state/account";
 import { useAppStore } from "@/state/appStore";
 import { closeModal, openModal } from "@/state/ui";
-import { personName, settingsOf } from "./debrief";
+import { personName, ratingOf, settingsOf, sortPhotos, type PhotoSort } from "./debrief";
 import { useShareInbox } from "./inbox";
 import { InviteModal } from "./InviteModal";
-import { ensureRoomImage, roomImageId, useRoomPhotoUrl, useRoomThumbUrl } from "./roomImages";
-import { addComment, deletePhoto, leaveRoom, removeMember, uploadToRoom } from "./rooms";
+import { useRoomThumbUrl } from "./roomImages";
+import { ratingLabel, RoomPhotoSheet } from "./RoomPhotoSheet";
+import { leaveRoom, removeMember, uploadToRoom } from "./rooms";
 import { nudgeRoomSync, startRoomSync, useCurrentRoom, useRoom } from "./roomStore";
 
 /** The group review for the room you're in: shots side by side, notes, uploads and the invite. */
@@ -131,12 +131,29 @@ function RoomView({ room }: { room: RoomSnapshot }) {
 
 /* ---------- Photos ---------- */
 
-/** Every shot shared here, newest first, with who took it, the lens, the aperture and the shutter speed. */
+/** Every shot shared here, newest or top rated first, with who took it, its stars and its camera settings. */
 function PhotoGrid({ room }: { room: RoomSnapshot }) {
-  const photos = [...room.photos].reverse();
+  const [sort, setSort] = useState<PhotoSort>("new");
+  const photos = sortPhotos(room.photos, sort);
+  const sortChip = (value: PhotoSort, label: string) => (
+    <button
+      type="button"
+      className={`chip-btn${sort === value ? " active" : ""}`}
+      aria-pressed={sort === value}
+      onClick={() => setSort(value)}
+    >
+      {label}
+    </button>
+  );
   return (
     <>
       <h2 className="section-title">{t("Shared photos")}</h2>
+      {photos.length > 1 && (
+        <div className="theme-filter-chips" role="group" aria-label={t("Sort by")}>
+          {sortChip("new", t("Newest"))}
+          {sortChip("top", t("Top rated"))}
+        </div>
+      )}
       {photos.length ? (
         <div className="split-grid">{photos.map((p) => <SplitPane key={p.id} room={room} photo={p} />)}</div>
       ) : (
@@ -150,15 +167,21 @@ function SplitPane({ room, photo }: { room: RoomSnapshot; photo: RoomPhoto }) {
   const url = useRoomThumbUrl(photo.id);
   const name = personName(room, photo.userId);
   const settings = settingsOf(photo);
+  const rating = ratingOf(photo);
   return (
     <div className="split-pane">
-      {/* Tap a shot for its comments, Analyze, and taking it down. */}
-      <button type="button" className="split-pane-photo" onClick={() => openModal(<RoomPhotoModal photoId={photo.id} />)}>
+      {/* Tap a shot for its likes, stars, comments, Analyze, and taking it down. */}
+      <button type="button" className="split-pane-photo" onClick={() => openModal(<RoomPhotoSheet photoId={photo.id} />)}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, nothing to optimize */}
         <img src={url ?? undefined} alt={t("Shared by {name}", { name })} />
         <span className="split-pane-who" title={name}><Avatar user={room.people[photo.userId]} /></span>
       </button>
       <div className="split-pane-exif">
+        {rating.count > 0 && (
+          <span className="split-pane-rating" role="img" aria-label={ratingLabel(rating)}>
+            ★ {rating.average.toFixed(1)} <span className="split-pane-rating-count">({rating.count})</span>
+          </span>
+        )}
         {settings ? <b>{settings}</b> : <span>{t("no camera data")}</span>}
       </div>
     </div>
@@ -218,73 +241,6 @@ function AddPhotos({ onProgress }: { onProgress: (p: Progress | null) => void })
 }
 
 type Progress = { done: number; total: number };
-
-/** One shared shot: who posted it, their note, the comments, Analyze, and taking it down. */
-function RoomPhotoModal({ photoId }: { photoId: string }) {
-  const room = useCurrentRoom();
-  const me = useAccount((s) => s.user?.id);
-  const photo = room?.photos.find((p) => p.id === photoId);
-  const url = useRoomPhotoUrl(photo?.id);
-  const [text, setText] = useState("");
-  const [confirming, setConfirming] = useState(false);
-  if (!room || !photo) return <p className="muted">{t("This photo was taken down.")}</p>;
-  const name = personName(room, photo.userId);
-  const mayDelete = photo.userId === me || room.hostId === me;
-
-  return (
-    <>
-      {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, nothing to optimize */}
-      {url && <img className="detail-image" src={url} alt={t("Shared by {name}", { name })} />}
-      <div className="detail-meta">
-        <span className="chip">{name}</span>
-        <span className="chip chip-muted">{formatTime(photo.ts)}</span>
-      </div>
-      {photo.note && <p className="muted">{photo.note}</p>}
-      {url && (
-        <button
-          type="button"
-          className="btn btn-primary btn-block"
-          onClick={async () => {
-            await ensureRoomImage(photo.id);
-            closeModal();
-            openAnalysis({ imageId: roomImageId(photo.id), exif: photo.exif });
-          }}
-        >
-          {t("Analyze this shot")}
-        </button>
-      )}
-      <div className="comment-list">
-        {photo.comments.length
-          ? photo.comments.map((c) => <p key={c.id} className="comment"><strong>{personName(room, c.userId)}</strong> {c.text}</p>)
-          : <p className="muted">{t("No comments yet. Be the first!")}</p>}
-      </div>
-      <form
-        className="comment-form"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (await addComment(photo.id, text)) setText("");
-        }}
-      >
-        <input type="text" placeholder={t("Add a comment")} aria-label={t("Add a comment")} maxLength={LIMITS.commentText} value={text} onChange={(e) => setText(e.target.value)} />
-        <button type="submit" className="btn btn-accent">{t("Post")}</button>
-      </form>
-      {mayDelete && (confirming ? (
-        <div className="theme-actions">
-          <button
-            type="button"
-            className="btn btn-danger-solid"
-            onClick={async () => { if (await deletePhoto(photo.id)) closeModal(); }}
-          >
-            {t("Delete for everyone")}
-          </button>
-          <button type="button" className="btn btn-ghost btn-block" onClick={() => setConfirming(false)}>{t("Keep it")}</button>
-        </div>
-      ) : (
-        <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)}>{t("Take down this photo")}</button>
-      ))}
-    </>
-  );
-}
 
 /* ---------- People ---------- */
 
