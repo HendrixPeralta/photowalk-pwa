@@ -102,8 +102,8 @@ interface Outgoing {
  */
 async function postToRoom(
   items: readonly Outgoing[], note: string, onProgress?: (done: number, total: number) => void,
+  code = getData().currentRoom,
 ): Promise<{ posted: Set<number>; unreadable: number } | null> {
-  const code = getData().currentRoom;
   if (!code) { showToast(t("Create or join a room first, then upload.")); return null; }
   if (!items.length) { showToast(t("Choose at least one photo to upload first.")); return null; }
   if (!navigator.onLine) { showToast(roomErrorMessage("offline")); return null; }
@@ -153,12 +153,12 @@ export async function uploadToRoom(
 }
 
 /**
- * Posts photos logged on a walk, from where the walk stored them, with the
- * camera details read when they were logged. Returns the ids of the frames
- * that went.
+ * Posts photos logged on a walk to the room `code`, from where the walk stored
+ * them, with the camera details read when they were logged. Returns the ids
+ * of the frames that went.
  */
 export async function shareFramesToRoom(
-  frames: readonly Frame[], onProgress?: (done: number, total: number) => void,
+  frames: readonly Frame[], code: string, onProgress?: (done: number, total: number) => void,
 ): Promise<string[]> {
   const found: { frame: Frame; source: Blob }[] = [];
   for (const frame of frames) {
@@ -169,7 +169,7 @@ export async function shareFramesToRoom(
     showToast(t("None of those files could be read as images."));
     return [];
   }
-  const result = await postToRoom(found.map(({ frame, source }) => ({ source, exif: frame.exif })), "", onProgress);
+  const result = await postToRoom(found.map(({ frame, source }) => ({ source, exif: frame.exif })), "", onProgress, code);
   return result ? found.filter((_, i) => result.posted.has(i)).map(({ frame }) => frame.id) : [];
 }
 

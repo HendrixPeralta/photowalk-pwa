@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { expect, test, type Page } from "./fixtures";
+import { expect, PARTNER, test, type Page } from "./fixtures";
 
 const PHOTOS = join(process.cwd(), "public/photos");
 const dialog = (page: Page) => page.getByRole("dialog");
@@ -75,8 +75,9 @@ test("a walk's photos go to the room, all or some, within the limits shown", asy
   await expect(toast(page, "3 photos logged.")).toBeVisible();
 
   // Every photo starts picked; leave #2 out.
-  await page.locator(".capture-actions-row").getByRole("button", { name: "Share to Room" }).click();
-  await expect(dialog(page).locator(".share-quota")).toContainText(/Room [A-Z2-9]{6}: 0 of 200 photos/);
+  await page.locator(".capture-actions-row").getByRole("button", { name: "Share or save" }).click();
+  await expect(dialog(page).locator(".share-dest")).toContainText(/To\s*Room [A-Z2-9]{6}/);
+  await expect(dialog(page).locator(".share-quota")).toContainText("0 of 200 photos in the room");
   await expect(dialog(page).locator(".share-quota")).toContainText("60 of 60 posts left today");
   await expect(dialog(page).locator(".share-thumb[aria-pressed=true]")).toHaveCount(3);
   await dialog(page).getByRole("button", { name: "Frame #2" }).click();
@@ -85,7 +86,7 @@ test("a walk's photos go to the room, all or some, within the limits shown", asy
   await expect(dialog(page)).toBeHidden();
 
   // Opened again, the counter has moved and only the photo left out is picked.
-  await page.locator(".capture-actions-row").getByRole("button", { name: "Share to Room" }).click();
+  await page.locator(".capture-actions-row").getByRole("button", { name: "Share or save" }).click();
   await expect(dialog(page).locator(".share-quota")).toContainText("2 of 200 photos");
   await expect(dialog(page).locator(".share-quota")).toContainText("58 of 60 posts left today");
   await expect(dialog(page).getByRole("button", { name: "Frame #1" })).toHaveAttribute("aria-pressed", "false");
@@ -100,6 +101,56 @@ test("a walk's photos go to the room, all or some, within the limits shown", asy
   await dialog(page).getByRole("button", { name: "Share 1 photo" }).click();
   await expect(toast(page, "Shared with the room.")).toBeVisible();
   await expect(dialog(page).getByRole("heading", { name: "Walk complete!" })).toBeVisible();
+});
+
+test("walk photos can go to the album instead, or to another room found by search or code", async ({ page, openAs }) => {
+  // Ken has a room of his own and tells Aki its code.
+  const ken = await openAs(PARTNER);
+  await ken.goto("/");
+  const kenCode = await ken.evaluate(async () => {
+    const res = await fetch("/api/rooms/", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ theme: "Harbor" }) });
+    return (await res.json()).room.code as string;
+  });
+
+  await startWalk(page);
+  await page.getByRole("button", { name: "Create Room" }).click();
+  await expect(toast(page, /Room [A-Z2-9]{6} created/)).toBeVisible();
+  const myCode = (await page.locator(".room-code-card").textContent())!;
+  await page.getByRole("main").locator("input[type=file]").setInputFiles(["a_33.jpg", "a_1.jpg"].map((f) => join(PHOTOS, f)));
+  await expect(toast(page, "2 photos logged.")).toBeVisible();
+
+  // To the album: no room limits, and the photos are marked once saved.
+  await page.locator(".capture-actions-row").getByRole("button", { name: "Share or save" }).click();
+  await dialog(page).locator(".share-dest").click();
+  await dialog(page).getByRole("button", { name: /Reference Album/ }).click();
+  await expect(dialog(page).locator(".share-quota")).toHaveText("Saved on this phone, where you can analyze and tag them.");
+  await dialog(page).getByRole("button", { name: "Save 2 photos" }).click();
+  await expect(toast(page, "Added 2 photos to your Reference Album.")).toBeVisible();
+  await page.locator(".capture-actions-row").getByRole("button", { name: "Share or save" }).click();
+  await dialog(page).locator(".share-dest").click();
+  await dialog(page).getByRole("button", { name: /Reference Album/ }).click();
+  await expect(dialog(page).getByRole("button", { name: "Frame #1" })).toContainText("In album");
+  await expect(dialog(page).locator(".share-thumb[aria-pressed=true]")).toHaveCount(0);
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+
+  // Search finds my room by part of its code; Ken's full code offers to join it.
+  await page.locator(".capture-actions-row").getByRole("button", { name: "Share or save" }).click();
+  await dialog(page).locator(".share-dest").click();
+  const search = dialog(page).getByRole("searchbox", { name: "Search your rooms or enter a code" });
+  await search.fill(myCode.slice(0, 3));
+  await expect(dialog(page).locator(".share-pick", { hasText: `Room ${myCode}` })).toBeVisible();
+  await search.fill(kenCode.toLowerCase());
+  await dialog(page).getByRole("button", { name: new RegExp(`Join room ${kenCode}`) }).click();
+  await expect(dialog(page).locator(".share-dest")).toContainText(`Room ${kenCode}`);
+  await expect(dialog(page).locator(".share-quota")).toContainText("0 of 200 photos in the room");
+  await dialog(page).getByRole("button", { name: "Share 2 photos" }).click();
+  await expect(toast(page, "Shared 2 shots with the room.")).toBeVisible();
+
+  // Reopened, the room picker now lists both rooms, Ken's with its theme.
+  await page.locator(".capture-actions-row").getByRole("button", { name: "Share or save" }).click();
+  await dialog(page).locator(".share-dest").click();
+  await expect(dialog(page).locator(".share-pick", { hasText: `Room ${kenCode} · Harbor` })).toBeVisible();
+  await expect(dialog(page).locator(".share-pick", { hasText: `Room ${myCode}` })).toBeVisible();
 });
 
 test("pausing freezes the walk clock until it is resumed", async ({ page }) => {

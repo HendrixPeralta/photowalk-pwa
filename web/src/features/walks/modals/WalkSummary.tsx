@@ -8,12 +8,11 @@ import { navigate } from "@/lib/nav";
 import { activeRewardProgress } from "@/lib/rewards";
 import { totalActivityHours, totalFramesLogged } from "@/lib/stats";
 import { formatHours } from "@/lib/util";
-import { getData, useAppStore } from "@/state/appStore";
+import { useAppStore } from "@/state/appStore";
 import type { Frame, Reward, WalkRecord } from "@/state/types";
 import { closeModal, openModal } from "@/state/ui";
 import { openAnalysis } from "@/features/analysis/request";
 import { ShareFramesModal } from "@/features/live/ShareFrames";
-import { roomsEnabled } from "@/lib/roomsApi";
 
 interface SummaryProps {
   record: WalkRecord;
@@ -95,8 +94,8 @@ export function WalkSummaryModal({ record, frames, auto, unlocked, milestones }:
           className="btn btn-primary btn-icon-only"
           aria-label={t("Share your shots")}
           onClick={() => {
-            // In a room with photos: pick which of this walk's photos to post. Otherwise the Share tab.
-            if (roomsEnabled() && frames.length && getData().currentRoom) {
+            // Pick which of this walk's photos go to a room or the album. With none, the Share tab.
+            if (frames.length) {
               const summary = { record, frames, auto, unlocked, milestones };
               openModal(<ShareFramesModal frames={frames} back={() => openModal(<WalkSummaryModal {...summary} />)} />);
               return;

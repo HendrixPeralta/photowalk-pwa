@@ -4,7 +4,7 @@ import { getData, update, useAppStore } from "@/state/appStore";
 import { defaultState } from "@/state/defaults";
 import { useFix } from "@/state/geo";
 import { useToasts } from "@/state/ui";
-import { logFrames, markFramesShared, removeFrame, setFrameLabel } from "./actions";
+import { logFrames, markFramesSent, removeFrame, setFrameLabel } from "./actions";
 
 // No canvas or IndexedDB Blob support in jsdom: stand in for the image and
 // storage layers, and keep a record of what was stored.
@@ -92,13 +92,13 @@ describe("a logged photo", () => {
     expect(stored.size).toBe(2);
   });
 
-  it("remembers which rooms a photo was posted to, once each", async () => {
+  it("remembers where a photo was sent, once each", async () => {
     await logFrames([photo("a.jpg"), photo("b.jpg")]);
     const [a, b] = frames();
-    markFramesShared([a.id], "ABC234");
-    markFramesShared([a.id, b.id], "ABC234");
-    markFramesShared([a.id], "XYZ789");
-    expect(frames().map((f) => f.sharedTo)).toEqual([["ABC234", "XYZ789"], ["ABC234"]]);
+    markFramesSent([a.id], "ABC234");
+    markFramesSent([a.id, b.id], "ABC234");
+    markFramesSent([a.id], "album");
+    expect(frames().map((f) => f.sentTo)).toEqual([["ABC234", "album"], ["ABC234"]]);
   });
 
   it("no longer counts toward the day's photos once removed", async () => {

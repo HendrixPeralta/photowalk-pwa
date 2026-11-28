@@ -112,10 +112,11 @@ describe("posting", () => {
       .mockResolvedValueOnce({ ok: false, error: "too_many_photos" });
     const frame = (id: string, imageId: string) =>
       ({ id, imageId, index: 1, at: 0, label: "", exposure: "", exif: { iso: `ISO ${id}` }, fix: null });
-    const posted = await shareFramesToRoom([frame("f1", "img1"), frame("f2", "gone"), frame("f3", "img3")]);
+    const posted = await shareFramesToRoom([frame("f1", "img1"), frame("f2", "gone"), frame("f3", "img3")], "XYZ789");
     // f2's picture is missing, so it isn't tried; f3 hits the limit, so only f1 went.
     expect(posted).toEqual(["f1"]);
     expect(upload).toHaveBeenCalledTimes(2);
+    expect(upload.mock.calls[0][0]).toBe("XYZ789");
     expect(upload.mock.calls[0][2]).toMatchObject({ exif: { iso: "ISO f1" } });
     expect(upload.mock.calls[1][2]).toMatchObject({ exif: { iso: "ISO f3" } });
     expect(toasts()).toEqual(["This room has reached its photo limit.", "Shared with the room."]);

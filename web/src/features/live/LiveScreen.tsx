@@ -9,7 +9,6 @@ import { launchIfRequested, launchWalk, openWalkThemePicker } from "@/features/w
 import { WalkControls } from "@/features/walks/WalkControls";
 import { challengesFor, useWalkTheme } from "@/features/walks/walkUi";
 import { t } from "@/lib/i18n/core";
-import { roomsEnabled } from "@/lib/roomsApi";
 import { useNow } from "@/lib/useNow";
 import { clockText } from "@/lib/walk";
 import { useAppStore } from "@/state/appStore";
@@ -143,7 +142,7 @@ function MissionCard({ walk }: { walk: ActiveWalk }) {
         {/* The newest three. */}
         {frames.slice(-3).map((frame) => <CaptureChip key={frame.id} frame={frame} />)}
       </div>
-      {(frames.length > 3 || (roomsEnabled() && frames.length > 0)) && (
+      {frames.length > 0 && (
         <div className="capture-actions-row">
           {/* Older photos are off the strip, so they need their own way in to be labelled or removed. */}
           {frames.length > 3 && (
@@ -151,11 +150,9 @@ function MissionCard({ walk }: { walk: ActiveWalk }) {
               {t("See all {n} photos", { n: frames.length })}
             </button>
           )}
-          {roomsEnabled() && frames.length > 0 && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => openModal(<ShareFramesModal frames={frames} />)}>
-              {t("Share to Room")}
-            </button>
-          )}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => openModal(<ShareFramesModal frames={frames} />)}>
+            {t("Share or save")}
+          </button>
         </div>
       )}
     </details>

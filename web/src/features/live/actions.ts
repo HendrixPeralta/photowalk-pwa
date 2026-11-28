@@ -108,12 +108,12 @@ export function removeFrame(frameId: string): void {
   void deleteImage(frame.imageId);
 }
 
-/** Notes that these photos were posted to a room, so sharing again doesn't post them twice. */
-export function markFramesShared(frameIds: readonly string[], roomCode: string): void {
+/** Notes where these photos were sent (a room code, or "album"), so they aren't sent there twice. */
+export function markFramesSent(frameIds: readonly string[], dest: string): void {
   const ids = new Set(frameIds);
   update((d) => {
     for (const f of d.activeWalk?.frames ?? []) {
-      if (ids.has(f.id) && !f.sharedTo?.includes(roomCode)) (f.sharedTo ??= []).push(roomCode);
+      if (ids.has(f.id) && !f.sentTo?.includes(dest)) (f.sentTo ??= []).push(dest);
     }
   });
 }
