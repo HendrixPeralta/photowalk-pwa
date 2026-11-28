@@ -2,7 +2,8 @@
 // goes in the saved state, which keeps that small enough for localStorage.
 // Browser-only: call from effects and handlers.
 
-import { DB_NAME, DB_VERSION, STORE_IMAGES, STORE_INBOX, upgradeDb } from "./schema";
+import { makeThumbnail } from "@/lib/image";
+import { DB_NAME, DB_VERSION, STORE_IMAGES, STORE_INBOX, STORE_THUMBS, upgradeDb } from "./schema";
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -30,26 +31,139 @@ function run<T>(storeName: string, mode: IDBTransactionMode, fn: (store: IDBObje
   }));
 }
 
-export function putImage(id: string, blob: Blob): Promise<unknown> {
-  return run(STORE_IMAGES, "readwrite", (store) => store.put(blob, id));
+/** One transaction across several stores, so a photo and its thumbnail change together. */
+function runAll(storeNames: string[], mode: IDBTransactionMode, fn: (tx: IDBTransaction) => void): Promise<void> {
+  return openDb().then((db) => new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(storeNames, mode);
+    fn(tx);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  }));
+}
+
+/**
+ * Bumped whenever a photo is written or removed, so a thumbnail made from the
+ * old pixels is never stored over the new ones.
+ */
+const generation = new Map<string, number>();
+const bump = (id: string) => generation.set(id, (generation.get(id) ?? 0) + 1);
+
+/** Stores a photo, drops its old thumbnail, and makes a new one in the background. */
+export async function putImage(id: string, blob: Blob): Promise<unknown> {
+  bump(id);
+  making.delete(id);
+  revokeThumbUrl(id);
+  await runAll([STORE_IMAGES, STORE_THUMBS], "readwrite", (tx) => {
+    tx.objectStore(STORE_IMAGES).put(blob, id);
+    tx.objectStore(STORE_THUMBS).delete(id);
+  });
+  void ensureThumb(id, blob);
+  return undefined;
 }
 
 export function getImage(id: string): Promise<Blob | undefined> {
   return run<Blob>(STORE_IMAGES, "readonly", (store) => store.get(id));
 }
 
+export function getThumb(id: string): Promise<Blob | undefined> {
+  return run<Blob>(STORE_THUMBS, "readonly", (store) => store.get(id));
+}
+
 export function deleteImage(id: string): Promise<unknown> {
+  bump(id);
+  making.delete(id);
   revokeImageUrl(id);
-  return run(STORE_IMAGES, "readwrite", (store) => store.delete(id));
+  revokeThumbUrl(id);
+  return runAll([STORE_IMAGES, STORE_THUMBS], "readwrite", (tx) => {
+    tx.objectStore(STORE_IMAGES).delete(id);
+    tx.objectStore(STORE_THUMBS).delete(id);
+  });
 }
 
 export function clearImages(): Promise<unknown> {
   urlCache.forEach((_, id) => revokeImageUrl(id));
-  return run(STORE_IMAGES, "readwrite", (store) => store.clear());
+  thumbUrlCache.forEach((_, id) => revokeThumbUrl(id));
+  generation.forEach((_, id) => bump(id));
+  making.clear();
+  return runAll([STORE_IMAGES, STORE_THUMBS], "readwrite", (tx) => {
+    tx.objectStore(STORE_IMAGES).clear();
+    tx.objectStore(STORE_THUMBS).clear();
+  });
 }
 
 export async function allImageIds(): Promise<string[]> {
   return ((await run<IDBValidKey[]>(STORE_IMAGES, "readonly", (store) => store.getAllKeys())) ?? []) as string[];
+}
+
+// Thumbnails. Made on save, and for photos saved before thumbnails existed,
+// the first time a grid asks for one. Two at a time, so a big album opening
+// for the first time doesn't decode every full-size photo at once.
+
+const making = new Map<string, Promise<Blob | null>>();
+const thumbQueue: (() => void)[] = [];
+let thumbsRunning = 0;
+const MAX_THUMB_JOBS = 2;
+
+function queued<T>(work: () => Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const start = () => {
+      thumbsRunning++;
+      work().then(resolve, reject).finally(() => {
+        thumbsRunning--;
+        thumbQueue.shift()?.();
+      });
+    };
+    if (thumbsRunning < MAX_THUMB_JOBS) start();
+    else thumbQueue.push(start);
+  });
+}
+
+/** The photo's thumbnail, making and storing it if needed. Null when it can't be made. */
+function ensureThumb(id: string, source?: Blob): Promise<Blob | null> {
+  let pending = making.get(id);
+  if (pending) return pending;
+  const gen = generation.get(id) ?? 0;
+  pending = queued(async () => {
+    const stored = await getThumb(id);
+    if (stored) return stored;
+    const blob = source ?? await getImage(id);
+    if (!blob) return null;
+    const thumb = await makeThumbnail(blob);
+    // The photo changed or went away while this was being made: don't store it.
+    if (!thumb || (generation.get(id) ?? 0) !== gen) return null;
+    await run(STORE_THUMBS, "readwrite", (store) => store.put(thumb, id));
+    return thumb;
+  }).catch(() => null);
+  making.set(id, pending);
+  void pending.finally(() => { if (making.get(id) === pending) making.delete(id); });
+  return pending;
+}
+
+const thumbUrlCache = new Map<string, Promise<string | null>>();
+
+/**
+ * An object URL for the photo's thumbnail. Falls back to the full image when
+ * there's no thumbnail and one can't be made (an old browser, say).
+ */
+export function thumbUrl(id: string | null | undefined): Promise<string | null> {
+  if (!id) return Promise.resolve(null);
+  let pending = thumbUrlCache.get(id);
+  if (!pending) {
+    const made = ensureThumb(id).then((thumb) => (thumb ? URL.createObjectURL(thumb) : null));
+    thumbUrlCache.set(id, made);
+    // A miss isn't kept: the fallback URL belongs to the full-image cache.
+    void made.then((url) => { if (!url && thumbUrlCache.get(id) === made) thumbUrlCache.delete(id); });
+    pending = made;
+  }
+  return pending.then((url) => url ?? imageUrl(id));
+}
+
+export function revokeThumbUrl(id: string): void {
+  const pending = thumbUrlCache.get(id);
+  if (!pending) return;
+  thumbUrlCache.delete(id);
+  pending.then((url) => url && URL.revokeObjectURL(url)).catch(() => {});
 }
 
 /**
