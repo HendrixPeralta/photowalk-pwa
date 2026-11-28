@@ -52,6 +52,11 @@ describe("rooms API", () => {
     expect(posted.status).toBe(201);
     const { photo } = await posted.json();
 
+    // What still fits: the room counts everyone's photos, the day only mine.
+    expect(await (await call("ken", `/api/rooms/quota/?code=${room.code}`)).json()).toEqual({ roomLeft: 199, todayLeft: 59 });
+    expect(await (await call("ana", `/api/rooms/quota/?code=${room.code}`)).json()).toEqual({ roomLeft: 199, todayLeft: 60 });
+    expect((await call("zoe", `/api/rooms/quota/?code=${room.code}`)).status).toBe(403);
+
     const picture = await call("ana", `/api/rooms/photos/?id=${photo.id}`);
     expect(picture.headers.get("content-type")).toBe("image/jpeg");
     expect(picture.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
