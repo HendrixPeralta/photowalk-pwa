@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { Icon } from "@/components/icons/Icon";
 import { useImageUrl } from "@/components/useImageUrl";
 import { addFramesToAlbum } from "@/features/album/addPhotos";
 import { joinRoom, shareFramesToRoom } from "@/features/partners/rooms";
 import { handleRoomFailure } from "@/features/partners/roomStore";
+import { getImage } from "@/lib/db";
 import { t } from "@/lib/i18n/core";
 import { LIMITS, normalizeRoomCode, type PhotoQuota, type RoomSummary } from "@/lib/rooms/protocol";
 import { roomsApi, roomsEnabled } from "@/lib/roomsApi";
 import { useAppStore } from "@/state/appStore";
 import type { Frame } from "@/state/types";
-import { closeModal } from "@/state/ui";
+import { closeModal, showToast } from "@/state/ui";
 import { markFramesSent } from "./actions";
 
 /** The Reference Album as a destination. Room codes are six capitals, so they never collide with it. */
@@ -45,7 +46,23 @@ function limitLine(quota: PhotoQuota): string {
     : t("The room has space for {n} more photos ({max} max).", { n: quota.roomLeft, max: LIMITS.photosPerRoom });
 }
 
-type Mode = "album" | "room";
+type Mode = "album" | "room" | "apps";
+
+/** Whether this browser can hand photos to other apps (Instagram, Messages…) through its share sheet. */
+export function canShareFiles(): boolean {
+  if (typeof navigator === "undefined" || typeof navigator.canShare !== "function") return false;
+  try {
+    return navigator.canShare({ files: [new File([""], "photo.jpg", { type: "image/jpeg" })] });
+  } catch {
+    return false;
+  }
+}
+
+/** A walk photo as a file other apps accept, or null if it's no longer on this phone. */
+async function frameFile(frame: Frame): Promise<File | null> {
+  const blob = frame.imageId ? await getImage(frame.imageId) : undefined;
+  return blob ? new File([blob], `photoeye-${frame.index}.jpg`, { type: "image/jpeg" }) : null;
+}
 type RoomChoice = Pick<RoomSummary, "code"> & Partial<RoomSummary>;
 
 /**
@@ -57,12 +74,15 @@ type RoomChoice = Pick<RoomSummary, "code"> & Partial<RoomSummary>;
 export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; back?: () => void }) {
   const current = useAppStore((s) => s.currentRoom);
   const roomsOn = roomsEnabled();
+  const [appsOn] = useState(canShareFiles);
   const afterWalk = useSentAfterWalk();
   const [mode, setMode] = useState<Mode>(roomsOn && current ? "room" : "album");
   const [room, setRoom] = useState<string | null>(roomsOn ? current : null);
   const [quota, setQuota] = useState<PhotoQuota | null>(null);
   const [failed, setFailed] = useState(false);
-  const dest = mode === "album" ? ALBUM : room;
+  const isApps = mode === "apps";
+  // Nothing is recorded for apps: the share sheet can't tell whether anything was posted.
+  const dest = mode === "album" ? ALBUM : isApps ? null : room;
   const wasSent = (f: Frame, to: string | null = dest) => Boolean(to && (f.sentTo?.includes(to) || afterWalk[f.id]?.includes(to)));
   /** Every photo not sent to `to` yet, as many as fit. */
   const unsent = (to: string, fits: number) => new Set(frames.filter((f) => !wasSent(f, to)).slice(0, fits).map((f) => f.id));
@@ -72,8 +92,8 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   const isAlbum = dest === ALBUM;
-  const ready = isAlbum || quota !== null;
-  const cap = isAlbum ? frames.length : quota ? Math.min(quota.roomLeft, quota.todayLeft) : 0;
+  const ready = isAlbum || isApps || quota !== null;
+  const cap = isAlbum || isApps ? frames.length : quota ? Math.min(quota.roomLeft, quota.todayLeft) : 0;
 
   // A room's limits are asked for each time it becomes the destination.
   useEffect(() => {
@@ -94,18 +114,38 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dest]);
 
+  // The share sheet only opens straight from a tap, so the picked photos are
+  // read off the phone ahead of time rather than after the tap.
+  const [files, setFiles] = useState<ReadonlyMap<string, File | null>>(() => new Map());
+  useEffect(() => {
+    if (!isApps) return;
+    const missing = frames.filter((f) => selected.has(f.id) && !files.has(f.id));
+    if (!missing.length) return;
+    let live = true;
+    void Promise.all(missing.map(async (f) => [f.id, await frameFile(f)] as const)).then((loaded) => {
+      if (live) setFiles((prev) => new Map([...prev, ...loaded]));
+    });
+    return () => { live = false; };
+  }, [isApps, frames, selected, files]);
+  const pickedFiles = useMemo(() => frames.filter((f) => selected.has(f.id)).map((f) => files.get(f.id)), [frames, selected, files]);
+  const filesReady = pickedFiles.every((f) => f !== undefined);
+
   const done = () => (back ? back() : closeModal());
 
   /** A new destination starts over. */
   const goTo = (nextMode: Mode, nextRoom: string | null) => {
-    const next = nextMode === "album" ? ALBUM : nextRoom;
-    if (next === dest) return;
+    if (nextMode === mode && (nextMode !== "room" || nextRoom === room)) return;
+    const next = nextMode === "album" ? ALBUM : nextMode === "apps" ? null : nextRoom;
     setMode(nextMode);
     setRoom(nextRoom);
     setQuota(null);
     setFailed(false);
     setAtLimit(false);
-    setSelected(next === ALBUM ? unsent(ALBUM, frames.length) : new Set());
+    setSelected(
+      nextMode === "apps" ? new Set(frames.map((f) => f.id))
+        : next === ALBUM ? unsent(ALBUM, frames.length)
+          : new Set(),
+    );
   };
 
   /** Entering a room, like Enter room does, makes it this device's room. Null on success. */
@@ -139,7 +179,30 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
     setSelected(allPicked ? new Set() : new Set(frames.slice(0, cap).map((f) => f.id)));
   };
 
+  /** Opens the phone's share sheet. Nothing may be awaited before navigator.share, or the tap no longer counts. */
+  const shareToApps = () => {
+    const ready = pickedFiles.filter((f): f is File => f instanceof File);
+    if (!ready.length) {
+      showToast(t("Couldn't read those photos. Please try again."));
+      return;
+    }
+    setProgress({ done: 0, total: ready.length });
+    navigator.share({ files: ready }).then(
+      () => { setProgress(null); done(); },
+      (err: unknown) => {
+        setProgress(null);
+        // Closing the share sheet without picking an app isn't a problem.
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        showToast(t("Couldn't open the share sheet. Try fewer photos, or try again."));
+      },
+    );
+  };
+
   const send = async () => {
+    if (isApps) {
+      shareToApps();
+      return;
+    }
     const picked = frames.filter((f) => selected.has(f.id));
     if (!picked.length || !dest) return;
     const onProgress = (d: number, n: number) => setProgress({ done: d, total: n });
@@ -160,18 +223,20 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
   };
 
   const n = selected.size;
+  const busy = Boolean(progress);
   const step = progress ? { done: Math.min(progress.done + 1, progress.total), total: progress.total } : null;
-  const label = step
+  const label = isApps
+    ? (busy ? t("Sharing…") : !filesReady ? t("Getting photos ready…") : n === 1 ? t("Share 1 photo") : t("Share {n} photos", { n }))
+    : step
     ? (isAlbum ? t("Saving {done} of {total}…", step) : t("Sharing {done} of {total}…", step))
     : isAlbum
       ? (n === 1 ? t("Save 1 photo") : t("Save {n} photos", { n }))
       : (n === 1 ? t("Share 1 photo") : t("Share {n} photos", { n }));
-  const busy = Boolean(progress);
 
   return (
     <>
       <h3>{t("Share or save photos")}</h3>
-      {roomsOn && (
+      {(roomsOn || appsOn) && (
         <div className="segmented share-mode" role="group" aria-label={t("Send to")}>
           <button
             type="button"
@@ -183,7 +248,7 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
             <Icon name="library" />
             {t("Album")}
           </button>
-          <button
+          {roomsOn && <button
             type="button"
             className={`segment${mode === "room" ? " active" : ""}`}
             aria-pressed={mode === "room"}
@@ -192,12 +257,26 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
           >
             <Icon name="share" />
             {t("Room")}
-          </button>
+          </button>}
+          {appsOn && (
+            <button
+              type="button"
+              className={`segment${isApps ? " active" : ""}`}
+              aria-pressed={isApps}
+              disabled={busy}
+              onClick={() => goTo("apps", room)}
+            >
+              <Icon name="send" />
+              {t("Apps")}
+            </button>
+          )}
         </div>
       )}
 
       {mode === "room" ? (
         <RoomPicker room={room} current={current} disabled={busy} onChoose={chooseRoom} />
+      ) : isApps ? (
+        <p className="hint share-hint">{t("Opens your phone's share sheet, so you can post them to Instagram or send them in any app.")}</p>
       ) : (
         <p className="hint share-hint">{t("Saved to your Reference Album on this phone, where you can analyze and tag them.")}</p>
       )}
@@ -245,7 +324,7 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
         <button type="button" className="btn btn-ghost" disabled={busy} onClick={done}>
           {back ? t("Back") : t("Cancel")}
         </button>
-        <button type="button" className="btn btn-accent share-send" disabled={!ready || n === 0 || busy} onClick={send}>
+        <button type="button" className="btn btn-accent share-send" disabled={!ready || n === 0 || busy || (isApps && !filesReady)} onClick={send}>
           {label}
         </button>
       </div>

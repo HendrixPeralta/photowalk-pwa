@@ -150,6 +150,50 @@ test("walk photos can go to the album instead, or to another room found by searc
   await expect(dialog(page).getByRole("button", { name: `Room ${myCode}`, exact: true })).toBeVisible();
 });
 
+test("walk photos go to other apps through the phone's share sheet", async ({ page }) => {
+  // Headless Chromium has no share sheet: stand one in that records what it was handed.
+  await page.addInitScript(() => {
+    const w = window as unknown as { shared: { names: string[]; types: string[] }[]; cancelNext: boolean };
+    w.shared = [];
+    w.cancelNext = false;
+    navigator.canShare = (data?: ShareData) => Boolean(data?.files?.length);
+    navigator.share = async (data?: ShareData) => {
+      if (w.cancelNext) {
+        w.cancelNext = false;
+        throw new DOMException("Share canceled", "AbortError");
+      }
+      const files = data?.files ?? [];
+      w.shared.push({ names: files.map((f) => f.name), types: files.map((f) => f.type) });
+    };
+  });
+  const shared = () => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared);
+
+  await startWalk(page);
+  await page.getByRole("main").locator("input[type=file]").setInputFiles(["a_33.jpg", "a_1.jpg", "a_49.jpg"].map((f) => join(PHOTOS, f)));
+  await expect(toast(page, "3 photos logged.")).toBeVisible();
+
+  // Closing the share sheet without picking an app keeps the sheet open, with no error.
+  await page.locator(".capture-actions-row").getByRole("button", { name: "Share or save" }).click();
+  await dialog(page).getByRole("button", { name: "Apps", exact: true }).click();
+  await expect(dialog(page).locator(".share-thumb[aria-pressed=true]")).toHaveCount(3);
+  await page.evaluate(() => { (window as unknown as { cancelNext: boolean }).cancelNext = true; });
+  await dialog(page).getByRole("button", { name: "Share 3 photos" }).click();
+  await expect(dialog(page).getByRole("heading", { name: "Share or save photos" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Couldn't" })).toHaveCount(0);
+
+  // Leave #2 out: the other two go to the share sheet as JPEG files, and the sheet closes.
+  await dialog(page).getByRole("button", { name: "Frame #2" }).click();
+  await dialog(page).getByRole("button", { name: "Share 2 photos" }).click();
+  await expect(dialog(page)).toBeHidden();
+  expect(await shared()).toEqual([{ names: ["photoeye-1.jpg", "photoeye-3.jpg"], types: ["image/jpeg", "image/jpeg"] }]);
+
+  // Nothing is marked as posted: the share sheet can't say whether it was.
+  await page.locator(".capture-actions-row").getByRole("button", { name: "Share or save" }).click();
+  await dialog(page).getByRole("button", { name: "Apps", exact: true }).click();
+  await expect(dialog(page).locator(".share-thumb[aria-pressed=true]")).toHaveCount(3);
+  await expect(dialog(page).getByRole("button", { name: "Frame #1" })).not.toContainText("Posted");
+});
+
 test("pausing freezes the walk clock until it is resumed", async ({ page }) => {
   await page.clock.install();
   await startWalk(page);
