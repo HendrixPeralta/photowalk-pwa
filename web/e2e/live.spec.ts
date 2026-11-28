@@ -66,6 +66,42 @@ test("photos older than the newest three can still be deleted", async ({ page })
   await expect(page.getByRole("button", { name: /^See all/ })).toBeHidden();
 });
 
+test("a walk's photos go to the room, all or some, within the limits shown", async ({ page }) => {
+  await startWalk(page);
+  await page.getByRole("button", { name: "Create Room" }).click();
+  await expect(toast(page, /Room [A-Z2-9]{6} created/)).toBeVisible();
+  const files = ["a_33.jpg", "a_1.jpg", "a_49.jpg"].map((f) => join(PHOTOS, f));
+  await page.getByRole("main").locator("input[type=file]").setInputFiles(files);
+  await expect(toast(page, "3 photos logged.")).toBeVisible();
+
+  // Every photo starts picked; leave #2 out.
+  await page.locator(".capture-actions-row").getByRole("button", { name: "Share to Room" }).click();
+  await expect(dialog(page).locator(".share-quota")).toContainText(/Room [A-Z2-9]{6}: 0 of 200 photos/);
+  await expect(dialog(page).locator(".share-quota")).toContainText("60 of 60 posts left today");
+  await expect(dialog(page).locator(".share-thumb[aria-pressed=true]")).toHaveCount(3);
+  await dialog(page).getByRole("button", { name: "Frame #2" }).click();
+  await dialog(page).getByRole("button", { name: "Share 2 photos" }).click();
+  await expect(toast(page, "Shared 2 shots with the room.")).toBeVisible();
+  await expect(dialog(page)).toBeHidden();
+
+  // Opened again, the counter has moved and only the photo left out is picked.
+  await page.locator(".capture-actions-row").getByRole("button", { name: "Share to Room" }).click();
+  await expect(dialog(page).locator(".share-quota")).toContainText("2 of 200 photos");
+  await expect(dialog(page).locator(".share-quota")).toContainText("58 of 60 posts left today");
+  await expect(dialog(page).getByRole("button", { name: "Frame #1" })).toHaveAttribute("aria-pressed", "false");
+  await expect(dialog(page).getByRole("button", { name: "Frame #1" })).toContainText("Posted");
+  await expect(dialog(page).getByRole("button", { name: "Frame #2" })).toHaveAttribute("aria-pressed", "true");
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+
+  // The walk summary's share button posts the rest, then goes back to the summary.
+  await page.getByRole("button", { name: "Finish Walk" }).click();
+  await dialog(page).getByRole("button", { name: "Complete Walk" }).click();
+  await dialog(page).getByRole("button", { name: "Share your shots" }).click();
+  await dialog(page).getByRole("button", { name: "Share 1 photo" }).click();
+  await expect(toast(page, "Shared with the room.")).toBeVisible();
+  await expect(dialog(page).getByRole("heading", { name: "Walk complete!" })).toBeVisible();
+});
+
 test("pausing freezes the walk clock until it is resumed", async ({ page }) => {
   await page.clock.install();
   await startWalk(page);

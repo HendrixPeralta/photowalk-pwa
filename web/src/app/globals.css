@@ -2235,7 +2235,37 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
   margin-top: 10px;
 }
 .capture-strip:empty { display: none; }
-.capture-see-all { margin-top: 6px; }
+.capture-actions-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+/* --- Share a walk's photos to the room ----------------------------------- */
+.share-quota {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-family: var(--font-data);
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+.share-limit { margin: 0 0 8px; }
+.share-thumb:disabled { cursor: default; }
+.share-thumb:not(.share-thumb-picked) { opacity: 0.55; }
+.share-thumb-picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.share-thumb-check {
+  position: absolute;
+  top: 4px; right: 4px;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.share-thumb-picked .share-thumb-check { background: var(--accent); border-color: var(--accent); }
 
 .capture-chip {
   position: relative;
