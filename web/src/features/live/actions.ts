@@ -5,7 +5,7 @@ import { exposureLine, readExif } from "@/lib/exif";
 import { fixIsFresh } from "@/lib/geo";
 import { t } from "@/lib/i18n/core";
 import { canvasToBlob, drawToCanvas } from "@/lib/image";
-import { addFrame } from "@/lib/stats";
+import { addFrame, removeFrameCount } from "@/lib/stats";
 import { localDateKey, uid } from "@/lib/util";
 import { getData, update } from "@/state/appStore";
 import { locate, useFix } from "@/state/geo";
@@ -88,7 +88,10 @@ export function setFrameLabel(frameId: string, label: string): void {
   });
 }
 
-/** Takes a photo off the walk (and out of storage), renumbering the rest. */
+/**
+ * Takes a photo off the walk (and out of storage), renumbering the rest. It
+ * no longer counts toward the day's photos either.
+ */
 export function removeFrame(frameId: string): void {
   const frame = getData().activeWalk?.frames?.find((f) => f.id === frameId);
   if (!frame) return;
@@ -97,6 +100,7 @@ export function removeFrame(frameId: string): void {
     if (!w?.frames) return;
     w.frames = w.frames.filter((f) => f.id !== frameId);
     w.frames.forEach((f, i) => { f.index = i + 1; });
+    removeFrameCount(d, localDateKey(new Date(frame.at)));
   });
   revokeImageUrl(frame.imageId);
   void deleteImage(frame.imageId);

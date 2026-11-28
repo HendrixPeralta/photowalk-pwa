@@ -88,4 +88,13 @@ describe("a logged photo", () => {
     await vi.waitFor(() => expect(stored.has(first.imageId)).toBe(false));
     expect(stored.size).toBe(2);
   });
+
+  it("no longer counts toward the day's photos once removed", async () => {
+    await logFrames([photo("a.jpg"), photo("b.jpg")]);
+    const today = localDateKey();
+    removeFrame(frames()[0].id);
+    expect(getData().frameLog[today]).toBe(1);
+    removeFrame(frames()[0].id);
+    expect(getData().frameLog[today]).toBeUndefined();
+  });
 });
