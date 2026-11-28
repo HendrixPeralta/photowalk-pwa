@@ -2329,6 +2329,8 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
   cursor: pointer;
 }
 .share-grid { margin-top: 8px; }
+.share-actions { margin-top: 16px; }
+.share-actions > .share-send { flex: 2; }
 .share-thumb:disabled { cursor: default; }
 .share-thumb:not(.share-thumb-picked) { opacity: 0.55; }
 .share-thumb-picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
