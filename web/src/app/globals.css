@@ -2597,6 +2597,33 @@ details[open] > .harmony-row .collapse-chevron { transform: rotate(180deg); }
 .split-pane-rating { color: var(--accent-strong); white-space: nowrap; }
 .split-pane-rating-count { color: var(--text-dim); }
 
+/* --- Partners: everyone's Challenge Walk --------------------------------- */
+.room-challenges { display: flex; flex-direction: column; gap: 8px; }
+.room-challenges .room-progress { margin-bottom: 0; padding: 10px 12px; }
+.room-progress .profile-avatar { flex-shrink: 0; }
+.room-progress-who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.room-progress-name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-progress-theme { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-progress-count { font-family: var(--font-data); font-size: 13px; font-weight: 600; flex-shrink: 0; }
+.room-progress .chip { flex-shrink: 0; }
+.room-progress-live { color: var(--accent-strong); border-color: var(--accent); }
+.room-progress .mission-summary .collapse-chevron { margin-left: 0; flex-shrink: 0; }
+.room-progress-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.room-progress-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 18px; color: var(--text-dim); }
+.room-progress-list li.done { color: var(--text); }
+.room-progress-mark {
+  flex-shrink: 0;
+  width: 16px; height: 16px;
+  margin-top: 1px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.room-progress-list li.done .room-progress-mark { background: var(--accent); border-color: var(--accent); color: var(--surface-0); }
+.room-progress-mark svg { width: 12px; height: 12px; }
+.room-progress-tally { flex-shrink: 0; min-width: 2.4em; font-family: var(--font-data); font-size: 12px; font-weight: 600; }
+
 /* --- Partners: one shared shot, laid out like a post ------------------- */
 /* The comments sheet slides over the post, so the post scrolls inside its
    own box (as tall as it needs, up to the screen) instead of the pop-up

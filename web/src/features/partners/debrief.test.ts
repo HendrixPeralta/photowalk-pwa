@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { RoomPhoto, RoomSnapshot } from "@/lib/rooms/protocol";
-import { critiqueTagLabel, personName, ratingOf, settingsOf, sortPhotos } from "./debrief";
+import type { RoomPhoto, RoomProgress, RoomSnapshot } from "@/lib/rooms/protocol";
+import { critiqueTagLabel, groupChallenges, personName, ratingOf, settingsOf, sortPhotos } from "./debrief";
 
 const photo = (userId: string, ts: number, exif: RoomPhoto["exif"] = null): RoomPhoto => ({
   id: `${userId}-${ts}`, userId, note: "", ts, width: 900, height: 600, comments: [], exif, themeId: null,
@@ -34,5 +34,27 @@ describe("group review", () => {
     expect(sortPhotos(shots, "top").map((p) => p.id)).toEqual(["b", "d", "a", "ken-5", "c"]);
     // A room cached before ratings existed reads as unrated.
     expect(ratingOf(photo("ken", 6))).toEqual({ average: 0, count: 0, mine: null });
+  });
+});
+
+describe("the room's challenges", () => {
+  const walkOf = (userId: string, challenges: string[], done: boolean[]): RoomProgress => ({
+    userId, themeId: "t", title: "T", challenges, done, startedAt: 1, finishedAt: null, ts: 1,
+  });
+
+  it("counts, for each challenge, who has it and who finished it, the most shared first", () => {
+    expect(groupChallenges([
+      walkOf("ana", ["Mirror", "Puddle", "Window"], [false, true, false]),
+      walkOf("ken", ["Window"], [true]),
+      walkOf("mia", ["Puddle"], [false]),
+    ])).toEqual([
+      { text: "Puddle", done: 1, of: 2 },
+      { text: "Window", done: 1, of: 2 },
+      { text: "Mirror", done: 0, of: 1 },
+    ]);
+  });
+
+  it("counts a challenge once per person, done if any copy is ticked", () => {
+    expect(groupChallenges([walkOf("ana", ["Puddle", "Puddle"], [false, true])])).toEqual([{ text: "Puddle", done: 1, of: 1 }]);
   });
 });

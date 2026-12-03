@@ -15,6 +15,7 @@ import { useShareInbox } from "./inbox";
 import { InviteModal } from "./InviteModal";
 import { useRoomThumbUrl } from "./roomImages";
 import { ratingLabel, RoomPhotoSheet } from "./RoomPhotoSheet";
+import { RoomChallenges } from "./RoomChallenges";
 import { leaveRoom, removeMember, uploadToRoom } from "./rooms";
 import { nudgeRoomSync, startRoomSync, useCurrentRoom, useRoom } from "./roomStore";
 
@@ -114,6 +115,8 @@ function RoomView({ room }: { room: RoomSnapshot }) {
             : t("Uploading…")}
         </p>
       )}
+
+      <RoomChallenges room={room} />
 
       <PhotoGrid room={room} />
 

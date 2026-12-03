@@ -4,7 +4,7 @@
 // what members gave each photo.
 
 import { t } from "@/lib/i18n/core";
-import type { CritiqueTag, RoomLikes, RoomPhoto, RoomRating, RoomSnapshot } from "@/lib/rooms/protocol";
+import type { CritiqueTag, RoomLikes, RoomPhoto, RoomProgress, RoomRating, RoomSnapshot } from "@/lib/rooms/protocol";
 
 /** A critique tag in this person's language. Notes store the canonical key. */
 export function critiqueTagLabel(tag: CritiqueTag): string {
@@ -54,4 +54,34 @@ export function sortPhotos(photos: readonly RoomPhoto[], sort: PhotoSort): RoomP
     const rb = ratingOf(b);
     return rb.average - ra.average || rb.count - ra.count;
   });
+}
+
+/** One mini-challenge across the room: how many have it on their walk, and how many ticked it. */
+export interface GroupChallenge {
+  /** As shared: English for built-in themes, so translate it to show it. */
+  text: string;
+  done: number;
+  of: number;
+}
+
+/**
+ * Every mini-challenge on members' walks with how many finished it, the ones
+ * most people share first (then in the order first seen). The same challenge
+ * on two walks counts once per person.
+ */
+export function groupChallenges(progress: readonly RoomProgress[]): GroupChallenge[] {
+  const byText = new Map<string, GroupChallenge>();
+  for (const p of progress) {
+    // This person's walk: each challenge once, done if any copy of it is ticked.
+    const mine = new Map<string, boolean>();
+    p.challenges.forEach((text, i) => mine.set(text, Boolean(mine.get(text) || p.done[i])));
+    for (const [text, done] of mine) {
+      const counted = byText.get(text) ?? { text, done: 0, of: 0 };
+      counted.of++;
+      if (done) counted.done++;
+      byText.set(text, counted);
+    }
+  }
+  // Array sort is stable, so ties keep the order first seen.
+  return [...byText.values()].sort((a, b) => b.of - a.of);
 }

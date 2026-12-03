@@ -1077,6 +1077,12 @@ const ja: Record<string, string> = {
   "QR code copied.": "QRコードをコピーしました。",
   "Room code {code} copied.": "ルームコード{code}をコピーしました。",
   "Someone": "だれか",
+  "Whole room": "ルーム全体",
+  "{n} people walking": "{n}人が参加中",
+  "{name} finished {done} of {total} challenges": "{name}さんは{total}個中{done}個の課題を達成",
+  "Finished": "終了",
+  "Walking": "ウォーク中",
+  "Not done yet": "未達成",
 };
 
 export default ja;
