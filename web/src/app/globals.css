@@ -216,6 +216,22 @@ button, input, select {
   margin: 22px 0 8px;
 }
 .section-title:first-child { margin-top: 4px; }
+/* A section heading with something small on its right, such as a sort. */
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 22px 0 8px; }
+.section-head .section-title { margin: 0; }
+.sort-filters { display: flex; gap: 14px; }
+.sort-filter {
+  padding: 2px 0;
+  border: none;
+  border-bottom: 1px solid transparent;
+  background: none;
+  color: var(--text-dim);
+  font-family: var(--font-data);
+  font-size: 11px;
+  cursor: pointer;
+}
+.sort-filter:hover { color: var(--text); }
+.sort-filter.active { color: var(--accent-strong); border-bottom-color: var(--accent); }
 
 .subsection-title {
   font-family: var(--font-display);

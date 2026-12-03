@@ -141,7 +141,7 @@ function PhotoGrid({ room }: { room: RoomSnapshot }) {
   const sortChip = (value: PhotoSort, label: string) => (
     <button
       type="button"
-      className={`chip-btn${sort === value ? " active" : ""}`}
+      className={`sort-filter${sort === value ? " active" : ""}`}
       aria-pressed={sort === value}
       onClick={() => setSort(value)}
     >
@@ -150,13 +150,16 @@ function PhotoGrid({ room }: { room: RoomSnapshot }) {
   );
   return (
     <>
-      <h2 className="section-title">{t("Shared photos")}</h2>
-      {photos.length > 1 && (
-        <div className="theme-filter-chips" role="group" aria-label={t("Sort by")}>
-          {sortChip("new", t("Newest"))}
-          {sortChip("top", t("Top rated"))}
-        </div>
-      )}
+      {/* The sort sits quietly on the heading's line, at the right. */}
+      <div className="section-head">
+        <h2 className="section-title">{t("Shared photos")}</h2>
+        {photos.length > 1 && (
+          <div className="sort-filters" role="group" aria-label={t("Sort by")}>
+            {sortChip("new", t("Newest"))}
+            {sortChip("top", t("Top rated"))}
+          </div>
+        )}
+      </div>
       {photos.length ? (
         <div className="split-grid">{photos.map((p) => <SplitPane key={p.id} room={room} photo={p} />)}</div>
       ) : (
