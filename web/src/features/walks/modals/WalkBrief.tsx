@@ -1,6 +1,7 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
+import { beginGroupShooting } from "@/features/partners/groupWalk";
 import { t } from "@/lib/i18n/core";
 import { durationOptions } from "@/lib/walk";
 import { useAppStore } from "@/state/appStore";
@@ -19,16 +20,33 @@ export function WalkBriefModal() {
   const walk = useAppStore((s) => s.activeWalk);
   const theme = useWalkTheme();
   const lengthId = useId();
+  const [busy, setBusy] = useState(false);
   if (!walk || !theme) return null;
 
   const preShooting = !walk.startedAt;
   const guided = walk.mode === "guided";
   const challenges = challengesFor(theme, walk);
+  const group = walk.group;
+
+  const start = async () => {
+    if (!preShooting) { closeModal(); return; }
+    if (!group) { beginShooting(); closeModal(); return; }
+    // A group walk starts once the room has it, on the room's clock.
+    setBusy(true);
+    const started = await beginGroupShooting();
+    setBusy(false);
+    if (started) closeModal();
+  };
 
   return (
     <>
       <h3 className="walk-brief-title">{theme.title}</h3>
       <p className="muted">{theme.brief}</p>
+      {group && preShooting && (
+        <p className="banner walk-brief-group">
+          {t("Group walk for room {code}. Everyone who joins gets this theme, these mini-challenges and the same clock.", { code: group.code })}
+        </p>
+      )}
 
       {/* Changing the length mid-walk would disagree with the nudges already planned. */}
       {preShooting && guided && (
@@ -56,12 +74,10 @@ export function WalkBriefModal() {
         <button
           type="button"
           className="btn btn-accent btn-block"
-          onClick={() => {
-            if (preShooting) beginShooting();
-            closeModal();
-          }}
+          disabled={busy}
+          onClick={() => void start()}
         >
-          {t("Start shooting")}
+          {group && preShooting ? t("Start group walk") : t("Start shooting")}
         </button>
       </div>
     </>

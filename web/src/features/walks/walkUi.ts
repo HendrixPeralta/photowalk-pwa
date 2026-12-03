@@ -29,15 +29,22 @@ export const useWalkUi = create<WalkUi>(() => ({
 /** The open walk's theme, or the one on hand for the next walk. */
 export function walkTheme(data: AppData = getData()): Theme | null {
   const walk = data.activeWalk;
-  if (walk) return themeById(walk.themeId, data.customThemes) ?? null;
+  if (walk) return themeById(walk.themeId, walkThemes(data.customThemes, walk)) ?? null;
   return useWalkUi.getState().theme;
 }
 
 export function useWalkTheme(): Theme | null {
   const themeId = useAppStore((s) => s.activeWalk?.themeId ?? null);
   const custom = useAppStore((s) => s.customThemes);
+  const carried = useAppStore((s) => s.activeWalk?.group?.theme);
   const onHand = useWalkUi((s) => s.theme);
-  return themeId ? themeById(themeId, custom) ?? null : onHand;
+  return themeId ? themeById(themeId, carried ? [...custom, carried] : custom) ?? null : onHand;
+}
+
+/** My custom themes, plus the one a group walk carries when it's someone else's. */
+export function walkThemes(custom: readonly Theme[], walk: Pick<ActiveWalk, "group"> | null | undefined): Theme[] {
+  const carried = walk?.group?.theme;
+  return carried ? [...custom, carried] : [...custom];
 }
 
 /** The mode that counts right now: the open walk's, else the one picked for the next. */

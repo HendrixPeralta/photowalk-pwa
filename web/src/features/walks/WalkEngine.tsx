@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect } from "react";
-import { startProgressSharing } from "@/features/partners/progress";
+import { startGroupWalkSync } from "@/features/partners/groupWalk";
 import { useAppStore } from "@/state/appStore";
 import { useModal } from "@/state/ui";
 import { dropWalkIfNeverStarted, restoreActiveWalk, tickWalk } from "./actions";
 
 /**
  * Keeps an open walk running whichever screen is showing: delivers nudges and
- * ends a guided walk when its time is up, and shares a Challenge Walk's
- * progress with the room this device is in. Mounted once, in the app shell.
+ * ends a guided walk when its time is up, and sends a group walk's ticks to
+ * its room. Mounted once, in the app shell.
  */
 export function WalkEngine() {
   const running = useAppStore((s) => Boolean(s.activeWalk?.startedAt && !s.activeWalk.pausedAt));
@@ -18,7 +18,7 @@ export function WalkEngine() {
     restoreActiveWalk();
   }, []);
 
-  useEffect(() => startProgressSharing(), []);
+  useEffect(() => startGroupWalkSync(), []);
 
   // Whenever the last pop-up closes, a walk still on its brief is let go.
   useEffect(() => useModal.subscribe((s, prev) => { if (prev.current && !s.current) dropWalkIfNeverStarted(); }), []);

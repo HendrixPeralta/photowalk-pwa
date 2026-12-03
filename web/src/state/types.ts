@@ -120,6 +120,28 @@ export interface ActiveWalk {
   nudges: Nudge[];
   pausedAt: number | null;
   frames?: Frame[];
+  /** Set when the walk is a room's group walk. */
+  group?: WalkGroup;
+}
+
+/**
+ * A walk that is a room's group walk: everyone in it has the same theme,
+ * mini-challenges and clock, and their ticks show in the room.
+ */
+export interface WalkGroup {
+  /** The room's code. */
+  code: string;
+  /** The server's id for it. Null on the starter's brief, before shooting starts. */
+  walkId: string | null;
+  /** Whether I started it (finishing early then closes it to newcomers). */
+  starter: boolean;
+  /**
+   * When I joined. The clock runs from the group's start, so someone joining
+   * late banks hours from here instead.
+   */
+  joinedAt: number | null;
+  /** The starter's custom theme, carried with the walk when it isn't one of mine. */
+  theme?: CustomTheme;
 }
 
 export interface WalkRecord {
