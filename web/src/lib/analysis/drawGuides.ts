@@ -6,16 +6,20 @@ import { guidePaths, type GuidePath } from "./guides";
 /**
  * Clears the canvas and draws the overlay. Dark casing plus a light core so
  * lines read on any photo; widths are given in screen pixels (via the
- * canvas's on-screen size) so zooming in doesn't fatten the guides.
+ * canvas's on-screen size) so zooming in doesn't fatten the guides. A canvas
+ * that isn't on screen (a photo being exported) passes `px`, the canvas pixels
+ * one line pixel should cover.
  */
-export function drawGuides(canvas: HTMLCanvasElement, overlay: Overlay): void {
+export function drawGuides(canvas: HTMLCanvasElement, overlay: Overlay, px?: number): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const w = canvas.width, h = canvas.height;
   ctx.clearRect(0, 0, w, h);
 
-  const rect = canvas.getBoundingClientRect();
-  const px = rect.width ? w / rect.width : 1; // canvas px per on-screen px
+  if (px === undefined) {
+    const rect = canvas.getBoundingClientRect();
+    px = rect.width ? w / rect.width : 1; // canvas px per on-screen px
+  }
   for (const path of guidePaths(overlay, w, h)) strokeGuidePath(ctx, path, px);
 }
 

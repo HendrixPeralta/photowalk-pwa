@@ -1,7 +1,7 @@
 /**
  * Study-sheet export.
  *
- * Renders a one-page summary to a canvas and downloads it as a JPEG: the
+ * Renders a one-page summary to a canvas and saves it as a JPEG: the
  * photo, then one line under it with the main colors, a
  * small brightness chart and the camera settings. A real PDF would mean
  * shipping a PDF library for one button; a 1400px JPEG drops straight into a
@@ -13,6 +13,7 @@ import type { HistogramBin } from "./analysis/histogram";
 import { byLightness } from "./color";
 import type { Exif } from "./exif";
 import { canvasToBlob } from "./image";
+import { downloadFile } from "./share";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -133,9 +134,9 @@ export interface BreakdownSpec {
 /**
  * The summary sheet: the name, the photo, then the colors and brightness on
  * the left and the camera settings on the right, small so the photo leads.
- * Resolves true once the download has started.
+ * Resolves to the JPEG, named for the time it was made.
  */
-export async function exportBreakdownSheet(spec: BreakdownSpec): Promise<boolean> {
+export async function renderBreakdownSheet(spec: BreakdownSpec): Promise<File> {
   const inner = W - PAD * 2;
 
   // Cap the frame's height so a tall portrait still leaves the details in view.
@@ -180,19 +181,8 @@ export async function exportBreakdownSheet(spec: BreakdownSpec): Promise<boolean
   miniHistogram(ctx, spec.bins, x + BLOCK_GAP * 2, y);
   settings(ctx, spec.exif, photoX + photoW, y);
 
-  return finish(canvas, "photoeye_breakdown");
-}
-
-function download(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  // Give the browser a moment to start the download before dropping the blob.
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  const blob = await canvasToBlob(canvas, "image/jpeg", 0.95);
+  return new File([blob], `photoeye_breakdown_${fileStamp(new Date())}.jpg`, { type: "image/jpeg" });
 }
 
 /**
@@ -204,11 +194,11 @@ export function fileStamp(date: Date): string {
   return `${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}_${p(date.getHours())}${p(date.getMinutes())}${p(date.getSeconds())}`;
 }
 
-/** Encodes the sheet and starts the download. */
-async function finish(canvas: HTMLCanvasElement, name: string): Promise<boolean> {
+/** Builds the sheet and starts its download. Resolves true once the download has started. */
+export async function exportBreakdownSheet(spec: BreakdownSpec): Promise<boolean> {
   try {
-    const blob = await canvasToBlob(canvas, "image/jpeg", 0.95);
-    download(blob, `${name}_${fileStamp(new Date())}.jpg`);
+    const file = await renderBreakdownSheet(spec);
+    downloadFile(file, file.name);
     return true;
   } catch (err) {
     console.warn("PhotoEYE: could not build the sheet.", err);

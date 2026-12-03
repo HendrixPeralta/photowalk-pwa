@@ -10,13 +10,14 @@
 
 import { and, asc, count, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import {
-  isCritiqueTag, LIMITS, newRoomCode, normalizeRoomCode, ROOM_LIFETIME_MS,
-  type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomPerson, type RoomPhoto, type RoomSnapshot, type RoomSummary,
+  groupWalkOpen, isCritiqueTag, isStars, isTicks, LIMITS, newRoomCode, normalizeRoomCode, parseGroupWalkPlan, ROOM_LIFETIME_MS,
+  type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomGroupWalk, type RoomPerson, type RoomPhoto, type RoomLikes, type RoomRating,
+  type RoomSnapshot, type RoomSummary,
 } from "@/lib/rooms/protocol";
 import type { BlobStore, StoredBlob } from "../blob";
 import type { Db } from "../db";
 import { user as users } from "../db/auth-schema";
-import { blobTrash, blobUsage, roomComments, roomMembers, roomNotes, roomPhotos, rooms } from "../db/rooms-schema";
+import { blobTrash, blobUsage, roomComments, roomMembers, roomNotes, roomLikes, roomPhotos, roomRatings, rooms, roomWalks, roomWalkTicks } from "../db/rooms-schema";
 import { HttpError } from "../http";
 import type { SessionUser } from "../session";
 
@@ -59,6 +60,9 @@ export async function listMyRooms({ db, user, now }: RoomDeps): Promise<RoomSumm
     .where(inArray(roomPhotos.roomId, ids)).groupBy(roomPhotos.roomId);
   const memberCounts = await db.select({ roomId: roomMembers.roomId, n: count() }).from(roomMembers)
     .where(and(inArray(roomMembers.roomId, ids), isNull(roomMembers.removedAt))).groupBy(roomMembers.roomId);
+  const walks = await db.select({ roomId: roomWalks.roomId, closedAt: roomWalks.closedAt, endsAt: roomWalks.endsAt })
+    .from(roomWalks).where(inArray(roomWalks.roomId, ids));
+  const walkOpenIn = new Set(walks.filter((w) => w.closedAt === null && w.endsAt > now).map((w) => w.roomId));
   const photosIn = new Map(photoCounts.map((r) => [r.roomId, r.n]));
   const membersIn = new Map(memberCounts.map((r) => [r.roomId, r.n]));
   return mine.map(({ room }) => ({
@@ -69,6 +73,7 @@ export async function listMyRooms({ db, user, now }: RoomDeps): Promise<RoomSumm
     memberCount: membersIn.get(room.id) ?? 0,
     lastActivityAt: room.lastActivityAt.getTime(),
     expiresAt: room.lastActivityAt.getTime() + ROOM_LIFETIME_MS,
+    walkOpen: walkOpenIn.has(room.id),
   }));
 }
 
@@ -78,7 +83,7 @@ export async function roomState(deps: RoomDeps, rawCode: string, since: number |
   const room = await liveRoom(deps.db, rawCode, deps.now);
   await requireMember(deps.db, room.id, deps.user.id);
   if (since !== null && since === room.version) return { changed: false, version: room.version };
-  return { changed: true, room: await snapshot(deps.db, room) };
+  return { changed: true, room: await snapshot(deps.db, room, deps.user.id) };
 }
 
 /** A photo's picture, for members of its room. */
@@ -110,7 +115,7 @@ export async function createRoom(deps: RoomDeps, theme: string): Promise<RoomSna
       await tx.insert(roomMembers).values({ roomId: id, userId: user.id, joinedAt: now });
       return row;
     });
-    if (created) return snapshot(db, created);
+    if (created) return snapshot(db, created, user.id);
   }
   throw new HttpError(503, "busy");
 }
@@ -121,7 +126,7 @@ export async function joinRoom(deps: RoomDeps, rawCode: string): Promise<RoomSna
   const room = await liveRoom(db, rawCode, now);
   const membership = await memberRow(db, room.id, user.id);
   if (membership?.removedAt) throw new HttpError(403, "removed");
-  if (membership) return snapshot(db, room);
+  if (membership) return snapshot(db, room, user.id);
   return db.transaction(async (tx) => {
     const [{ n }] = await tx.select({ n: count() }).from(roomMembers)
       .where(and(eq(roomMembers.roomId, room.id), isNull(roomMembers.removedAt)));
@@ -129,7 +134,7 @@ export async function joinRoom(deps: RoomDeps, rawCode: string): Promise<RoomSna
     // A person who left before is let back in.
     await tx.insert(roomMembers).values({ roomId: room.id, userId: user.id, joinedAt: now })
       .onConflictDoUpdate({ target: [roomMembers.roomId, roomMembers.userId], set: { joinedAt: now } });
-    return snapshot(tx, await bump(tx, room.id));
+    return snapshot(tx, await bump(tx, room.id), user.id);
   });
 }
 
@@ -154,7 +159,7 @@ export async function removeMember(deps: RoomDeps, rawCode: string, targetId: st
     }
     await tx.update(roomMembers).set({ removedAt: now })
       .where(and(eq(roomMembers.roomId, room.id), eq(roomMembers.userId, targetId)));
-    return snapshot(tx, await bump(tx, room.id));
+    return snapshot(tx, await bump(tx, room.id), user.id);
   });
 }
 
@@ -202,7 +207,7 @@ export async function addPhoto(deps: RoomDeps, rawCode: string, picture: Blob, m
         width: meta.width, height: meta.height, bytes: picture.size,
         note, exif: meta.exif, themeId: meta.themeId, createdAt: now,
       });
-      const snap = await snapshot(tx, await bump(tx, room.id, now));
+      const snap = await snapshot(tx, await bump(tx, room.id, now), user.id);
       return { photo: snap.photos.find((p) => p.id === id)!, room: snap };
     });
   } catch (err) {
@@ -232,7 +237,7 @@ export async function deletePhoto(deps: RoomDeps, photoId: string): Promise<Room
   const snap = await db.transaction(async (tx) => {
     await tx.insert(blobTrash).values({ pathname: photo.blobPathname, createdAt: now }).onConflictDoNothing();
     await tx.delete(roomPhotos).where(eq(roomPhotos.id, photo.id));
-    return snapshot(tx, await bump(tx, room.id));
+    return snapshot(tx, await bump(tx, room.id), user.id);
   });
   deps.later(() => drainTrash(db, deps.blobs(), [photo.blobPathname]));
   return snap;
@@ -247,7 +252,119 @@ export async function addComment(deps: RoomDeps, photoId: string, text: string):
   if (n >= LIMITS.commentsPerPhoto) throw new HttpError(409, "too_many_posts");
   return db.transaction(async (tx) => {
     await tx.insert(roomComments).values({ id: newId(), photoId: photo.id, userId: user.id, text: body, createdAt: now });
-    return snapshot(tx, await bump(tx, room.id, now));
+    return snapshot(tx, await bump(tx, room.id, now), user.id);
+  });
+}
+
+/**
+ * Rates someone else's photo from 1 to 5 stars, replacing any earlier rating;
+ * null takes the rating back. Not a post: the room's version moves so others
+ * see the new totals, but its closing date doesn't.
+ */
+export async function ratePhoto(deps: RoomDeps, photoId: string, stars: number | null): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  if (stars !== null && !isStars(stars)) throw new HttpError(400, "invalid");
+  const { photo, room } = await livePhoto(db, photoId, now);
+  await requireMember(db, room.id, user.id);
+  if (photo.userId === user.id) throw new HttpError(403, "forbidden");
+  return db.transaction(async (tx) => {
+    const mine = and(eq(roomRatings.photoId, photo.id), eq(roomRatings.userId, user.id));
+    if (stars === null) {
+      await tx.delete(roomRatings).where(mine);
+    } else {
+      await tx.insert(roomRatings).values({ photoId: photo.id, userId: user.id, stars, createdAt: now, updatedAt: now })
+        .onConflictDoUpdate({ target: [roomRatings.photoId, roomRatings.userId], set: { stars, updatedAt: now } });
+    }
+    return snapshot(tx, await bump(tx, room.id), user.id);
+  });
+}
+
+/** Likes or unlikes someone else's photo. Like a rating, it isn't a post. */
+export async function likePhoto(deps: RoomDeps, photoId: string, liked: boolean): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  const { photo, room } = await livePhoto(db, photoId, now);
+  await requireMember(db, room.id, user.id);
+  if (photo.userId === user.id) throw new HttpError(403, "forbidden");
+  return db.transaction(async (tx) => {
+    if (liked) {
+      await tx.insert(roomLikes).values({ photoId: photo.id, userId: user.id, createdAt: now }).onConflictDoNothing();
+    } else {
+      await tx.delete(roomLikes).where(and(eq(roomLikes.photoId, photo.id), eq(roomLikes.userId, user.id)));
+    }
+    return snapshot(tx, await bump(tx, room.id), user.id);
+  });
+}
+
+/* ---------- Group walks ---------- */
+
+/**
+ * Starts the room's group walk now, with me in it: one theme, one list of
+ * mini-challenges and one clock for everyone who joins. Replaces the last
+ * one once it's over; while one is still open, join that instead. It counts
+ * as activity, like a post.
+ */
+export async function startGroupWalk(deps: RoomDeps, rawCode: string, raw: unknown): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  const plan = parseGroupWalkPlan(raw);
+  if (!plan) throw new HttpError(400, "invalid");
+  const room = await liveRoom(db, rawCode, now);
+  await requireMember(db, room.id, user.id);
+  return db.transaction(async (tx) => {
+    const [current] = await tx.select().from(roomWalks).where(eq(roomWalks.roomId, room.id));
+    if (current && current.closedAt === null && current.endsAt > now) throw new HttpError(409, "walk_open");
+    if (current) await tx.delete(roomWalks).where(eq(roomWalks.id, current.id));
+    const id = newId();
+    await tx.insert(roomWalks).values({
+      id, roomId: room.id, starterId: user.id, ...plan,
+      startedAt: now, endsAt: new Date(now.getTime() + plan.durationMin * 60_000),
+    });
+    await tx.insert(roomWalkTicks).values({ walkId: id, userId: user.id, done: plan.challenges.map(() => false), joinedAt: now, updatedAt: now });
+    return snapshot(tx, await bump(tx, room.id, now), user.id);
+  });
+}
+
+/** Joins the room's open group walk. Joining again keeps what I've ticked. */
+export async function joinGroupWalk(deps: RoomDeps, walkId: string): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  const { walk, room } = await liveWalk(db, walkId, now);
+  await requireMember(db, room.id, user.id);
+  if (!groupWalkOpen({ closedAt: walk.closedAt?.getTime() ?? null, endsAt: walk.endsAt.getTime() }, now.getTime())) {
+    throw new HttpError(409, "walk_closed");
+  }
+  return db.transaction(async (tx) => {
+    await tx.insert(roomWalkTicks).values({ walkId: walk.id, userId: user.id, done: walk.challenges.map(() => false), joinedAt: now, updatedAt: now })
+      .onConflictDoNothing();
+    return snapshot(tx, await bump(tx, room.id), user.id);
+  });
+}
+
+/**
+ * Which of the group walk's mini-challenges I've done. Only for people who
+ * joined, and still taken after it ends, so a tick sent late isn't lost.
+ */
+export async function tickGroupWalk(deps: RoomDeps, walkId: string, done: unknown): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  const { walk, room } = await liveWalk(db, walkId, now);
+  await requireMember(db, room.id, user.id);
+  if (!isTicks(done, walk.challenges.length)) throw new HttpError(400, "invalid");
+  return db.transaction(async (tx) => {
+    const updated = await tx.update(roomWalkTicks).set({ done, updatedAt: now })
+      .where(and(eq(roomWalkTicks.walkId, walk.id), eq(roomWalkTicks.userId, user.id)))
+      .returning({ userId: roomWalkTicks.userId });
+    if (!updated.length) throw new HttpError(403, "forbidden");
+    return snapshot(tx, await bump(tx, room.id), user.id);
+  });
+}
+
+/** The starter finished: nobody else can join. Those already walking carry on to the end. */
+export async function closeGroupWalk(deps: RoomDeps, walkId: string): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  const { walk, room } = await liveWalk(db, walkId, now);
+  await requireMember(db, room.id, user.id);
+  if (walk.starterId !== user.id) throw new HttpError(403, "forbidden");
+  return db.transaction(async (tx) => {
+    if (walk.closedAt === null) await tx.update(roomWalks).set({ closedAt: now }).where(eq(roomWalks.id, walk.id));
+    return snapshot(tx, await bump(tx, room.id), user.id);
   });
 }
 
@@ -263,7 +380,7 @@ export async function addNote(deps: RoomDeps, rawCode: string, text: string, tag
     await tx.insert(roomNotes).values({
       id: newId(), roomId: room.id, userId: user.id, text: body, tags: [...new Set(tags as CritiqueTag[])], createdAt: now,
     });
-    return snapshot(tx, await bump(tx, room.id, now));
+    return snapshot(tx, await bump(tx, room.id, now), user.id);
   });
 }
 
@@ -331,6 +448,14 @@ async function livePhoto(db: Q, photoId: string, now: Date) {
   return found;
 }
 
+async function liveWalk(db: Q, walkId: string, now: Date) {
+  const [found] = await db.select({ walk: roomWalks, room: rooms }).from(roomWalks)
+    .innerJoin(rooms, eq(rooms.id, roomWalks.roomId))
+    .where(and(eq(roomWalks.id, walkId), gt(rooms.lastActivityAt, cutoff(now))));
+  if (!found) throw new HttpError(404, "not_found");
+  return found;
+}
+
 async function memberRow(db: Q, roomId: string, userId: string) {
   const [row] = await db.select().from(roomMembers).where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.userId, userId)));
   return row ?? null;
@@ -378,8 +503,8 @@ function cleanText(text: unknown, max: number, { allowEmpty = false } = {}): str
   return trimmed;
 }
 
-/** The whole room, as the app shows it. */
-async function snapshot(db: Q, room: RoomRow): Promise<RoomSnapshot> {
+/** The whole room, as the app shows it to `viewerId` (whose own ratings it includes). */
+async function snapshot(db: Q, room: RoomRow, viewerId: string): Promise<RoomSnapshot> {
   const members = await db.select({ userId: roomMembers.userId }).from(roomMembers)
     .where(and(eq(roomMembers.roomId, room.id), isNull(roomMembers.removedAt)))
     .orderBy(asc(roomMembers.joinedAt));
@@ -388,10 +513,35 @@ async function snapshot(db: Q, room: RoomRow): Promise<RoomSnapshot> {
     ? await db.select().from(roomComments).where(inArray(roomComments.photoId, photos.map((p) => p.id))).orderBy(asc(roomComments.createdAt))
     : [];
   const notes = await db.select().from(roomNotes).where(eq(roomNotes.roomId, room.id)).orderBy(asc(roomNotes.createdAt));
+  const ratings = photos.length
+    ? await db.select({ photoId: roomRatings.photoId, userId: roomRatings.userId, stars: roomRatings.stars })
+      .from(roomRatings).where(inArray(roomRatings.photoId, photos.map((p) => p.id)))
+    : [];
+  const likes = photos.length
+    ? await db.select({ photoId: roomLikes.photoId, userId: roomLikes.userId })
+      .from(roomLikes).where(inArray(roomLikes.photoId, photos.map((p) => p.id)))
+    : [];
+  const [walk] = await db.select().from(roomWalks).where(eq(roomWalks.roomId, room.id));
+  const ticks = walk
+    ? await db.select().from(roomWalkTicks).where(eq(roomWalkTicks.walkId, walk.id)).orderBy(asc(roomWalkTicks.joinedAt))
+    : [];
+  const likesOf = (photoId: string): RoomLikes => {
+    const own = likes.filter((l) => l.photoId === photoId);
+    return { count: own.length, mine: own.some((l) => l.userId === viewerId) };
+  };
+  const ratingOf = (photoId: string): RoomRating => {
+    const own = ratings.filter((r) => r.photoId === photoId);
+    const total = own.reduce((sum, r) => sum + r.stars, 0);
+    return {
+      average: own.length ? Math.round((total / own.length) * 10) / 10 : 0,
+      count: own.length,
+      mine: own.find((r) => r.userId === viewerId)?.stars ?? null,
+    };
+  };
 
   const active = members.map((m) => m.userId);
   const memberIds = active.includes(room.hostId) ? [room.hostId, ...active.filter((id) => id !== room.hostId)] : active;
-  const peopleIds = [...new Set([...memberIds, ...photos.map((p) => p.userId), ...comments.map((c) => c.userId), ...notes.map((n) => n.userId)])];
+  const peopleIds = [...new Set([...memberIds, ...(walk ? [walk.starterId] : []), ...photos.map((p) => p.userId), ...comments.map((c) => c.userId), ...notes.map((n) => n.userId)])];
   const peopleRows = peopleIds.length
     ? await db.select({ id: users.id, name: users.name, image: users.image }).from(users).where(inArray(users.id, peopleIds))
     : [];
@@ -418,7 +568,27 @@ async function snapshot(db: Q, room: RoomRow): Promise<RoomSnapshot> {
       exif: p.exif ?? null,
       themeId: p.themeId,
       comments: comments.filter((c) => c.photoId === p.id).map((c) => ({ id: c.id, userId: c.userId, text: c.text, ts: c.createdAt.getTime() })),
+      rating: ratingOf(p.id),
+      likes: likesOf(p.id),
     })),
     notes: notes.map((n) => ({ id: n.id, userId: n.userId, text: n.text, tags: n.tags, ts: n.createdAt.getTime() })),
+    groupWalk: walk ? groupWalkOf(walk, ticks.filter((tk) => memberIds.includes(tk.userId))) : null,
+  };
+}
+
+function groupWalkOf(walk: typeof roomWalks.$inferSelect, ticks: (typeof roomWalkTicks.$inferSelect)[]): RoomGroupWalk {
+  return {
+    id: walk.id,
+    starterId: walk.starterId,
+    themeId: walk.themeId,
+    title: walk.title,
+    brief: walk.brief,
+    challenges: walk.challenges,
+    picks: walk.picks,
+    durationMin: walk.durationMin,
+    startedAt: walk.startedAt.getTime(),
+    endsAt: walk.endsAt.getTime(),
+    closedAt: walk.closedAt?.getTime() ?? null,
+    ticks: ticks.map((tk) => ({ userId: tk.userId, done: tk.done })),
   };
 }

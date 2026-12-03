@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
+import { sharedSoFar, stubShareSheet } from "./shareSheet";
 
 const dialog = (page: Page) => page.getByRole("dialog");
 const thumbs = (page: Page) => page.locator(".view .album-grid .album-thumb");
@@ -128,4 +129,25 @@ test("a reference opens, goes to Analysis, and can be deleted", async ({ page })
   await expect(page.getByRole("status").filter({ hasText: "Removed from Reference Album." })).toBeVisible();
   await expect(thumbs(page)).toHaveCount(0);
   expect((await saved(page)).album).toHaveLength(5);
+});
+
+test("a reference goes to other apps from its detail view, and Back returns to it", async ({ page }) => {
+  await stubShareSheet(page);
+  await openAlbum(page);
+  await thumbs(page).first().click();
+  await dialog(page).getByRole("button", { name: "Share to apps" }).click();
+  await expect(dialog(page).getByRole("heading", { name: "Share to apps" })).toBeVisible();
+  await expect(dialog(page).getByRole("img", { name: "What will be shared" })).toBeVisible();
+
+  await dialog(page).getByRole("button", { name: "Back" }).click();
+  await expect(dialog(page).getByRole("button", { name: "Analyze this shot" })).toBeVisible();
+
+  await dialog(page).getByRole("button", { name: "Share to apps" }).click();
+  await expect(dialog(page).getByRole("img", { name: "What will be shared" })).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Share", exact: true }).click();
+  await expect(dialog(page).getByRole("button", { name: "Analyze this shot" })).toBeVisible();
+  const shared = await sharedSoFar(page);
+  expect(shared).toHaveLength(1);
+  expect(shared[0][0]).toMatchObject({ type: "image/jpeg", name: expect.stringMatching(/^photoeye_\d{8}_\d{6}\.jpg$/) });
+  expect(shared[0][0].size).toBeGreaterThan(10_000);
 });

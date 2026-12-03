@@ -6,10 +6,14 @@ import type { IconName } from "@/components/icons/sprite";
 import { useRedrawOnResize } from "@/components/useRedrawOnResize";
 import { ToolHelpButton } from "@/features/toolhelp/ToolHelp";
 import { DISPLAY_MAX_DIM, FLIPPABLE_OVERLAYS, OVERLAY_TYPES, ROTATABLE_OVERLAYS } from "@/lib/analysis/constants";
+import { ShareImageModal, type ShareChoice } from "@/features/share/ShareImageModal";
 import { drawGuides } from "@/lib/analysis/drawGuides";
+import { rgbToHex } from "@/lib/color";
 import type { Exif } from "@/lib/exif";
 import { t } from "@/lib/i18n/core";
 import { navigate } from "@/lib/nav";
+import { photoFile, photoWithGuideFile } from "@/lib/shareImages";
+import { renderBreakdownSheet } from "@/lib/sheet";
 import type { Overlay, OverlayType } from "@/state/types";
 import { closeModal, openModal, showToast } from "@/state/ui";
 import {
@@ -185,6 +189,7 @@ function GuideControls({ overlay, onUpload }: { overlay: Overlay; onUpload: () =
         onClick={() => openModal(<SaveTagsModal updating={updating} />)}
       />
       <IconChip name="share" label={t("Share to Room")} onClick={shareToRoom} />
+      <IconChip name="send" label={t("Share to apps")} onClick={shareToApps} />
       <IconChip name="upload" label={t("Upload New Photo")} onClick={onUpload} />
       {FLIPPABLE_OVERLAYS.includes(overlay.type) && <IconChip name="swap" label={t("Flip")} onClick={flipOverlay} />}
     </div>
@@ -194,6 +199,30 @@ function GuideControls({ overlay, onUpload }: { overlay: Overlay; onUpload: () =
 function shareToRoom(): void {
   navigate("share");
   showToast(t("Upload this photo to share it with your room."));
+}
+
+/** The open photo to other apps: as it is, with the guide drawn on, or as the breakdown sheet. */
+function shareToApps(): void {
+  const { frame, exif, overlay } = useAnalysis.getState();
+  if (!frame) return;
+  const choices: ShareChoice[] = [
+    { key: "photo", label: t("Photo"), icon: "image-plus", build: () => photoFile(frame.image) },
+  ];
+  if (overlay.type !== "none") {
+    choices.push({ key: "guide", label: t("With guide"), icon: "grid", build: () => photoWithGuideFile(frame.image, overlay) });
+  }
+  choices.push({
+    key: "breakdown",
+    label: t("Breakdown"),
+    icon: "palette",
+    build: () => renderBreakdownSheet({
+      image: frame.image,
+      colors: frame.palette.map((c) => rgbToHex(c.r, c.g, c.b)),
+      bins: frame.hist.bins,
+      exif,
+    }),
+  });
+  openModal(<ShareImageModal choices={choices} />);
 }
 
 function IconChip({ name, label, className, disabled, onClick }: {

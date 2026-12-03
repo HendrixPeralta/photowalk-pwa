@@ -75,6 +75,13 @@ export const LIMITS = {
   /** A 900px JPEG is far below this; it bounds what a client can make the server store. */
   photoBytes: 1_500_000,
   photoSide: 1000,
+  /** A custom theme holds up to 30 mini-challenges. */
+  challengesPerWalk: 30,
+  challengeText: 200,
+  walkTitle: 80,
+  walkBrief: 400,
+  /** The longest guided walk is an hour; this leaves room for longer ones later. */
+  walkMinutes: 180,
 } as const;
 
 /** A room closes this long after its last photo, note or comment. */
@@ -95,6 +102,27 @@ export interface RoomComment {
   ts: number;
 }
 
+/**
+ * A photo's stars, as one person sees them: the totals, never who gave what,
+ * and their own rating (null when they haven't rated it, or it's theirs).
+ */
+export interface RoomRating {
+  /** Mean of everyone's stars, 0 when nobody has rated it. */
+  average: number;
+  count: number;
+  mine: number | null;
+}
+
+/** A photo's hearts: how many, and whether one of them is mine. */
+export interface RoomLikes {
+  count: number;
+  mine: boolean;
+}
+
+export const MAX_STARS = 5;
+export const isStars = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_STARS;
+
 export interface RoomPhoto {
   id: string;
   userId: string;
@@ -105,6 +133,10 @@ export interface RoomPhoto {
   exif: Exif | null;
   themeId: string | null;
   comments: RoomComment[];
+  /** Missing from rooms cached before ratings existed. */
+  rating?: RoomRating;
+  /** Missing from rooms cached before likes existed. */
+  likes?: RoomLikes;
 }
 
 export interface RoomNote {
@@ -114,6 +146,74 @@ export interface RoomNote {
   tags: CritiqueTag[];
   ts: number;
 }
+
+/* ---------- Group walks ---------- */
+
+/**
+ * What a group walk hands everyone who joins: one theme, one list of
+ * mini-challenges, one length. Built-in themes send their English text and
+ * each challenge's place in the theme (picks), so everyone reads them in
+ * their own language; custom themes send the starter's own words and no picks.
+ */
+export interface GroupWalkPlan {
+  themeId: string;
+  title: string;
+  brief: string;
+  challenges: string[];
+  picks: number[];
+  durationMin: number;
+}
+
+export interface GroupWalkTicks {
+  userId: string;
+  /** In step with the walk's challenges. */
+  done: boolean[];
+}
+
+export interface RoomGroupWalk extends GroupWalkPlan {
+  id: string;
+  starterId: string;
+  /** The shared clock: every walk that joins runs from this to endsAt. */
+  startedAt: number;
+  endsAt: number;
+  /** When the starter finished early; nobody can join after it. */
+  closedAt: number | null;
+  /** Current members who joined, in the order they joined. */
+  ticks: GroupWalkTicks[];
+}
+
+/** Whether a group walk can still be joined. */
+export const groupWalkOpen = (walk: Pick<RoomGroupWalk, "closedAt" | "endsAt">, now: number): boolean =>
+  walk.closedAt === null && now < walk.endsAt;
+
+const isText = (value: unknown, max: number, { allowEmpty = false } = {}): value is string =>
+  typeof value === "string" && (allowEmpty || value.trim().length > 0) && value.length <= max;
+
+/** A group walk plan from a request, within the limits, or null when it isn't one. */
+export function parseGroupWalkPlan(raw: unknown): GroupWalkPlan | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as Record<string, unknown>;
+  const { challenges, picks, durationMin } = p;
+  if (!isText(p.themeId, LIMITS.themeId) || !isText(p.title, LIMITS.walkTitle)) return null;
+  if (!isText(p.brief, LIMITS.walkBrief, { allowEmpty: true })) return null;
+  if (!Array.isArray(challenges) || !challenges.length || challenges.length > LIMITS.challengesPerWalk) return null;
+  if (!challenges.every((c) => isText(c, LIMITS.challengeText))) return null;
+  if (!Array.isArray(picks) || (picks.length !== 0 && picks.length !== challenges.length)) return null;
+  if (!picks.every((i) => Number.isInteger(i) && i >= 0 && i < 100)) return null;
+  if (!Number.isInteger(durationMin) || (durationMin as number) < 1 || (durationMin as number) > LIMITS.walkMinutes) return null;
+  return {
+    themeId: p.themeId as string,
+    title: (p.title as string).trim(),
+    brief: (p.brief as string).trim(),
+    challenges: (challenges as string[]).map((c) => c.trim()),
+    picks: [...(picks as number[])],
+    durationMin: durationMin as number,
+  };
+}
+
+/** Ticks from a request: booleans, as many as the walk has challenges. */
+export const isTicks = (done: unknown, count: number): done is boolean[] =>
+  Array.isArray(done) && done.length === count && done.every((d) => typeof d === "boolean");
 
 export interface RoomSnapshot {
   code: string;
@@ -132,6 +232,11 @@ export interface RoomSnapshot {
   photos: RoomPhoto[];
   /** Oldest first. */
   notes: RoomNote[];
+  /**
+   * The room's latest group walk, open or not, or null. Missing from rooms
+   * cached before group walks existed.
+   */
+  groupWalk?: RoomGroupWalk | null;
 }
 
 /** One line per room in "Active rooms". */
@@ -143,6 +248,8 @@ export interface RoomSummary {
   memberCount: number;
   lastActivityAt: number;
   expiresAt: number;
+  /** A group walk is open to join. Missing from servers before group walks. */
+  walkOpen?: boolean;
 }
 
 /** Photos that still fit: in the room (of photosPerRoom), and mine today (of photosPerUserPerDay). */
@@ -166,6 +273,7 @@ export const ROOM_ERRORS = [
   "signed_out", "not_configured", "invalid", "invalid_code", "room_not_found", "not_member",
   "removed", "host_only", "host_cannot_leave", "room_full", "too_many_rooms", "too_many_photos",
   "too_many_posts", "photo_too_large", "upload_budget", "busy", "not_found", "forbidden",
+  "walk_open", "walk_closed",
 ] as const;
 export type RoomError = (typeof ROOM_ERRORS)[number];
 

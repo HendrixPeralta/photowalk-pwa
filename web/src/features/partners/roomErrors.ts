@@ -20,6 +20,8 @@ export function roomErrorMessage(error: RoomsFailure): string {
     case "signed_out": return t("Your session ended. Sign in again.");
     case "not_configured": return t("Rooms aren't set up on this server yet.");
     case "offline": return t("You're offline. Connect to use the room.");
+    case "walk_open": return t("A group walk is already going in this room. Join it instead.");
+    case "walk_closed": return t("That group walk has ended.");
     case "invalid":
     case "not_found":
     case "forbidden":

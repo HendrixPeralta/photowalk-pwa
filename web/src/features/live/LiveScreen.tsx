@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icons/Icon";
 import { useThumbUrl } from "@/components/useImageUrl";
+import { openGroupRoom } from "@/features/partners/groupWalk";
 import { WalkPartnersCard } from "@/features/partners/WalkPartnersCard";
 import { ChallengeList } from "@/features/walks/ChallengeList";
 import { launchIfRequested, launchWalk, openWalkThemePicker } from "@/features/walks/actions";
@@ -100,24 +101,34 @@ function MissionCard({ walk }: { walk: ActiveWalk }) {
     <details open className="mission-card">
       <summary className="mission-summary">
         <h2 className="mission-title">{theme ? theme.title : t("Walk in progress")}</h2>
-        <button
-          type="button"
-          className="mission-change"
-          aria-label={t("Change Theme")}
-          title={t("Change Theme")}
-          onClick={(e) => {
-            // Inside the <summary>, so the tap must not also fold the card.
-            e.preventDefault();
-            e.stopPropagation();
-            openWalkThemePicker();
-          }}
-        >
-          <Icon name="repeat" />
-        </button>
+        {/* A group walk's theme is everyone's, so it stays. */}
+        {!walk.group?.walkId && (
+          <button
+            type="button"
+            className="mission-change"
+            aria-label={t("Change Theme")}
+            title={t("Change Theme")}
+            onClick={(e) => {
+              // Inside the <summary>, so the tap must not also fold the card.
+              e.preventDefault();
+              e.stopPropagation();
+              openWalkThemePicker();
+            }}
+          >
+            <Icon name="repeat" />
+          </button>
+        )}
         <svg className="collapse-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </summary>
+      {walk.group?.walkId && (
+        <div className="mission-hint mission-group">
+          <Icon name="user" />
+          <p>{t("Group walk in room {code}. See who has done what.", { code: walk.group.code })}</p>
+          <button type="button" className="room-enter" onClick={() => void openGroupRoom(walk.group!.code)}>{t("Enter room")}</button>
+        </div>
+      )}
       <div className="mission-hint">
         <Icon name="bulb" />
         <p>{theme ? theme.brief : t("Pick a subject and keep shooting it from new angles.")}</p>

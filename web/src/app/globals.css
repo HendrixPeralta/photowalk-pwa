@@ -216,6 +216,22 @@ button, input, select {
   margin: 22px 0 8px;
 }
 .section-title:first-child { margin-top: 4px; }
+/* A section heading with something small on its right, such as a sort. */
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 22px 0 8px; }
+.section-head .section-title { margin: 0; }
+.sort-filters { display: flex; gap: 14px; }
+.sort-filter {
+  padding: 2px 0;
+  border: none;
+  border-bottom: 1px solid transparent;
+  background: none;
+  color: var(--text-dim);
+  font-family: var(--font-data);
+  font-size: 11px;
+  cursor: pointer;
+}
+.sort-filter:hover { color: var(--text); }
+.sort-filter.active { color: var(--accent-strong); border-bottom-color: var(--accent); }
 
 .subsection-title {
   font-family: var(--font-display);
@@ -733,7 +749,8 @@ p.market-challenges { padding-left: 0; }
 
 .challenges-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .challenge-item { display: flex; align-items: flex-start; gap: 10px; font-size: 0.88rem; cursor: pointer; }
-.challenge-item input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--accent); }
+/* flex-shrink: 0, or a challenge that wraps to two lines squeezes its box smaller than the rest. */
+.challenge-item input { flex-shrink: 0; margin-top: 3px; width: 16px; height: 16px; accent-color: var(--accent); }
 
 /* The theme builder page: own challenges first, then the filterable picklist. */
 .theme-editor-back { margin-top: 12px; }
@@ -1273,29 +1290,38 @@ input[type="file"].text-input { padding: 8px; }
 }
 .room-qr-btn:hover { border-color: var(--accent); }
 .room-qr-btn svg { width: 20px; height: 20px; }
-/* The count, + and QR on the right of the title row, evenly spaced. */
+/* Photos, group walk and QR on the right of the title row, evenly spaced. */
 .room-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
-/* How many photos the room has, just left of the +. Boxed like the buttons beside it. */
-.room-photo-count {
-  flex: 0 0 auto;
+.room-qr-btn:disabled { opacity: 0.5; cursor: default; }
+/* The room's photo count and the way to add more, in one amber button. A badge counts photos waiting from the share sheet. */
+.room-add-btn {
+  position: relative;
+  width: auto;
   display: inline-flex;
-  align-items: center;
   gap: 6px;
+  padding: 0 9px;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+.room-add-total { font-family: var(--font-data); font-size: 14px; font-weight: 700; line-height: 1; }
+/* The group walk button, worded so it reads at a glance; amber when there's one going to join. */
+.room-walk-btn {
+  flex: 0 0 auto;
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   background: var(--surface-4);
-  font-family: var(--font-data);
-  font-size: 14.4px;
-  font-weight: 700;
-  line-height: 1;
   color: var(--accent-strong);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
 }
-.room-photo-count svg { width: 20px; height: 20px; }
-.room-qr-btn:disabled { opacity: 0.5; cursor: default; }
-/* The + for sharing shots, beside the QR. A count shows photos waiting from the share sheet. */
-.room-add-btn { position: relative; background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+.room-walk-btn:hover { border-color: var(--accent); }
+.room-walk-btn.live { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
 .room-add-btn:hover { border-color: var(--accent-strong); background: var(--accent-strong); }
 .room-add-count {
   position: absolute;
@@ -2247,6 +2273,11 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
 .share-mode .segment svg { width: 15px; height: 15px; }
 .share-hint { margin: 0 0 12px; }
 
+/* One photo to other apps: a preview of exactly what goes out. */
+.share-preview { min-height: 120px; display: grid; place-items: center; margin-bottom: 12px; }
+.share-preview .detail-image { max-height: 52dvh; width: auto; max-width: 100%; object-fit: contain; margin-bottom: 0; }
+.share-send svg { width: 16px; height: 16px; }
+
 .share-rooms { margin-bottom: 12px; }
 .share-search { min-height: 38px; padding: 8px 12px; font-size: 0.85rem; }
 .room-chips {
@@ -2593,6 +2624,153 @@ details[open] > .harmony-row .collapse-chevron { transform: rotate(180deg); }
   color: var(--text-dim);
 }
 .split-pane-exif b { color: var(--cyan); font-weight: 500; }
+.split-pane-exif:has(.split-pane-rating) { display: flex; justify-content: space-between; gap: 6px; }
+.split-pane-rating { color: var(--accent-strong); white-space: nowrap; }
+.split-pane-rating-count { color: var(--text-dim); }
+
+/* --- Partners: the room's group walk ------------------------------------ */
+.group-walk { margin-top: 4px; }
+.group-walk-head { display: flex; align-items: center; gap: 10px; }
+.group-walk-who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.theme-card .group-walk-title { margin: 0; }
+.group-walk-meta { font-size: 12px; line-height: 17px; }
+.group-walk-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.group-walk-list li { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 18px; color: var(--text-dim); }
+.group-walk-list li.done { color: var(--text); }
+.group-walk-challenge { flex: 1; min-width: 0; }
+.group-walk-done { display: flex; flex-shrink: 0; }
+.group-walk-done .profile-avatar { width: 24px; height: 24px; font-size: 11px; border: 2px solid var(--surface-1); }
+.group-walk-done .profile-avatar + .profile-avatar { margin-left: -8px; }
+.walk-brief-group { margin: 8px 0 0; }
+/* A hint row, like the theme tip under it, with the Active rooms way in. */
+.mission-group { align-items: center; }
+.mission-group p { flex: 1; min-width: 0; }
+
+/* --- Partners: one shared shot, laid out like a post ------------------- */
+/* The comments sheet slides over the post, so the post scrolls inside its
+   own box (as tall as it needs, up to the screen) instead of the pop-up
+   scrolling as a whole. */
+.room-photo { display: flex; flex-direction: column; max-height: calc(100dvh - 80px); }
+.room-photo-stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.room-photo-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* The pop-up's close button stays above the photo and the sheet. */
+.modal-card:has(.room-photo) .modal-close {
+  z-index: 5; top: 26px; right: 26px; width: 32px; height: 32px; border-radius: 50%;
+  background: rgba(12, 14, 19, 0.6); color: #fff; font-size: 1.3rem;
+}
+/* With the comments over the whole post, their chevron is the way back. */
+.modal-card:has(.room-comment-sheet.is-full) .modal-close { display: none; }
+.room-photo-frame { position: relative; touch-action: manipulation; user-select: none; }
+.room-photo-frame .detail-image { max-height: 52dvh; object-fit: contain; background: var(--surface-0); margin-bottom: 0; }
+
+@keyframes room-like-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  15% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.15); }
+  30% { transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+}
+.room-like-burst {
+  position: absolute; left: 50%; top: 50%;
+  width: 96px; height: 96px; color: #fff; pointer-events: none;
+  filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.45));
+  animation: room-like-pop 900ms ease-out forwards;
+}
+.room-like-burst svg { width: 100%; height: 100%; fill: currentColor; stroke: none; }
+@media (prefers-reduced-motion: reduce) { .room-like-burst { animation-duration: 1ms; } }
+
+.room-photo-head { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; font-size: 0.9rem; }
+.room-photo-head .profile-avatar { width: 28px; height: 28px; background: var(--surface-3); }
+.room-photo-head .profile-initial { font-size: 0.75rem; }
+.room-photo-head .muted { font-size: 0.8rem; }
+
+/* Like, Comments and Analyze side by side. */
+.room-photo-actions { display: flex; align-items: center; gap: 4px; margin: 2px -8px 0; }
+.room-action-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 44px; padding: 0 8px;
+  background: none; border: none; color: var(--text); font: inherit; font-size: 0.85rem; cursor: pointer;
+}
+.room-action-btn svg { width: 26px; height: 26px; }
+.room-like-btn svg { fill: none; transition: transform 120ms ease, color 120ms ease; }
+.room-like-btn.on { color: #ff3b5c; }
+.room-like-btn.on svg { fill: currentColor; animation: room-like-tap 220ms ease-out; }
+.room-like-btn.is-static { color: var(--text-dim); cursor: default; }
+@keyframes room-like-tap { 50% { transform: scale(1.2); } }
+@media (prefers-reduced-motion: reduce) { .room-like-btn.on svg { animation: none; } }
+.room-like-count { margin: 0 0 4px; font-size: 0.85rem; font-weight: 600; }
+.room-photo-note { margin: 0 0 6px; font-size: 0.85rem; }
+
+.room-rating { margin: 2px 0 8px; }
+.room-rating-stars { margin: 6px 0 4px; }
+.room-rating-totals { margin: 0; }
+
+.room-comment-preview { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.room-comment-more { align-self: flex-start; padding: 2px 0; background: none; border: none; color: var(--text-dim); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.room-comment-empty { font-size: 0.85rem; margin: 4px 0 8px; }
+
+/* The comments sheet: tucked below the stage when closed, half way up, or
+   over the whole photo (to the pop-up's top edge, over its padding). */
+.room-comment-sheet {
+  position: absolute; left: -20px; right: -20px; bottom: 0; top: 42%;
+  display: flex; flex-direction: column;
+  background: var(--surface-1);
+  border-top: 1px solid var(--border-strong);
+  border-radius: 14px 14px 0 0;
+  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.45);
+  z-index: 2;
+  transition: top 220ms ease, transform 220ms ease, opacity 160ms ease;
+}
+.room-comment-sheet.is-full { top: -20px; }
+.room-comment-sheet.is-closed { transform: translateY(100%); opacity: 0; pointer-events: none; }
+.room-comment-sheet.is-dragging { transition: none; }
+@media (prefers-reduced-motion: reduce) { .room-comment-sheet { transition: none; } }
+.room-comment-sheet-head {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  padding: 18px 16px 10px; border-bottom: 1px solid var(--border);
+}
+.room-comment-sheet-head h3 { margin: 0; font-size: 0.95rem; }
+.room-comment-handle {
+  position: absolute; left: 0; right: 0; top: 0; height: 44px;
+  display: flex; justify-content: center; padding-top: 7px;
+  background: none; border: none; cursor: grab; touch-action: none;
+}
+.room-comment-handle span { width: 40px; height: 4px; border-radius: 2px; background: var(--border-strong); }
+.room-comment-close {
+  position: absolute; left: 10px; top: 10px; z-index: 1;
+  width: 40px; height: 40px; display: grid; place-items: center;
+  background: none; border: none; color: var(--text-dim); cursor: pointer;
+}
+.room-comment-close svg { width: 22px; height: 22px; }
+.room-comment-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 12px; }
+.room-comment { display: flex; gap: 10px; padding: 8px 0; }
+.room-comment .profile-avatar { flex: none; width: 32px; height: 32px; background: var(--surface-3); }
+.room-comment .profile-initial { font-size: 0.8rem; }
+.room-comment-meta { margin: 0; font-size: 0.8rem; }
+.room-comment-meta span { color: var(--text-dim); margin-left: 4px; }
+.room-comment-text { margin: 2px 0 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+
+/* The comment box along the bottom: quick reactions, then the box with Post
+   inside it and the trash beside it. */
+.room-composer { position: relative; z-index: 3; background: var(--surface-1); border-top: 1px solid var(--border); margin: 0 -20px -20px; padding: 6px 16px 14px; }
+.room-emoji-row { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.room-emoji { width: 38px; height: 38px; padding: 0; background: none; border: none; font-size: 1.35rem; line-height: 1; cursor: pointer; }
+.room-composer-row { display: flex; align-items: center; gap: 8px; }
+.room-comment-form {
+  flex: 1; min-width: 0; display: flex; align-items: center;
+  background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 999px;
+  padding: 0 4px 0 14px;
+}
+.room-comment-form:focus-within { border-color: var(--accent); }
+.room-comment-form input { flex: 1; min-width: 0; height: 42px; background: none; border: none; outline: none; color: var(--text); font: inherit; font-size: 0.9rem; }
+.room-comment-post { padding: 0 10px; height: 36px; background: none; border: none; color: var(--accent-strong); font: inherit; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+.room-comment-post:disabled { opacity: 0.4; cursor: default; }
+.room-trash-btn {
+  flex: none; width: 44px; height: 44px; display: grid; place-items: center;
+  background: none; border: 1px solid var(--border-strong); border-radius: 50%; color: var(--danger); cursor: pointer;
+}
+.room-trash-btn svg { width: 22px; height: 22px; }
+.room-composer-confirm p { margin: 4px 0 8px; font-weight: 600; }
 
 .action-stack { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 

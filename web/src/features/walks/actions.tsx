@@ -21,7 +21,7 @@ import { ConfirmCompleteModal, ConfirmHoursModal } from "./modals/FinishModals";
 import { ThemePickerModal } from "./modals/ThemePicker";
 import { WalkBriefModal } from "./modals/WalkBrief";
 import { WalkSummaryModal } from "./modals/WalkSummary";
-import { challengesFor, pickChallenges, useWalkUi, walkTheme } from "./walkUi";
+import { challengesFor, pickChallenges, useWalkUi, walkTheme, walkThemes } from "./walkUi";
 
 /* ---------- Mode and theme ---------- */
 
@@ -139,7 +139,7 @@ export function restoreActiveWalk(): void {
   const data = getData();
   const w = data.activeWalk;
   if (!w) return;
-  if (!themeById(w.themeId, data.customThemes)) {
+  if (!themeById(w.themeId, walkThemes(data.customThemes, w))) {
     update((d) => { d.activeWalk = null; });
     return;
   }
@@ -172,8 +172,9 @@ export function openThemePicker(): void {
   openModal(<ThemePickerModal />);
 }
 
-/** Change Theme from the Live screen, which swaps the running walk's theme. */
+/** Change Theme from the Live screen, which swaps the running walk's theme. A group walk's theme is everyone's. */
 export function openWalkThemePicker(): void {
+  if (getData().activeWalk?.group?.walkId) { showToast(t("Everyone on a group walk has the same theme, so it can't be changed.")); return; }
   openModal(<ThemePickerModal midWalk />);
 }
 
@@ -201,15 +202,21 @@ export function isRunningWalkTheme(id: string): boolean {
 
 /* ---------- While the walk runs ---------- */
 
-/** Starts the clock once "Start shooting" is tapped in the brief, and heads to Live Walk. */
-export function beginShooting(): void {
+/**
+ * Starts the clock once "Start shooting" is tapped in the brief, and heads to
+ * Live Walk. A group walk passes the clock the server set, and its id.
+ */
+export function beginShooting(startedAt = Date.now(), walkId: string | null = null): void {
   const w = getData().activeWalk;
   if (!w || w.startedAt) return;
-  const now = Date.now();
   update((d) => {
     const walk = d.activeWalk!;
-    walk.startedAt = now;
-    if (walk.mode === "guided" && walk.durationMin) walk.nudges = nudgePlan(now, walk.durationMin);
+    walk.startedAt = startedAt;
+    if (walk.mode === "guided" && walk.durationMin) walk.nudges = nudgePlan(startedAt, walk.durationMin);
+    if (walk.group && walkId) {
+      walk.group.walkId = walkId;
+      walk.group.joinedAt = startedAt;
+    }
   });
   navigate("hud");
 }
@@ -232,6 +239,7 @@ export function setGuidedDuration(minutes: number): void {
 export function pauseWalk(): void {
   const w = getData().activeWalk;
   if (!w?.startedAt || w.pausedAt) return;
+  if (w.group?.walkId) { showToast(t("A group walk keeps one clock for everyone, so it can't be paused.")); return; }
   const now = Date.now();
   update((d) => { d.activeWalk!.pausedAt = now; });
   showToast(t("Walk paused. The timer is stopped."));

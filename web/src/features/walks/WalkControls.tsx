@@ -13,7 +13,8 @@ export function WalkControls({ walk, className = "" }: { walk: ActiveWalk; class
       <button
         type="button"
         className="btn btn-primary hud-pause"
-        disabled={!walk.startedAt}
+        // A group walk keeps one clock for everyone.
+        disabled={!walk.startedAt || Boolean(walk.group?.walkId)}
         aria-label={paused ? t("Resume Walk") : t("Pause Walk")}
         title={paused ? t("Resume Walk") : t("Pause Walk")}
         onClick={paused ? resumeWalk : pauseWalk}

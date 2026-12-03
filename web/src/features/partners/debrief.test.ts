@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RoomPhoto, RoomSnapshot } from "@/lib/rooms/protocol";
-import { critiqueTagLabel, personName, settingsOf } from "./debrief";
+import { critiqueTagLabel, personName, ratingOf, settingsOf, sortPhotos } from "./debrief";
 
 const photo = (userId: string, ts: number, exif: RoomPhoto["exif"] = null): RoomPhoto => ({
   id: `${userId}-${ts}`, userId, note: "", ts, width: 900, height: 600, comments: [], exif, themeId: null,
@@ -24,5 +24,15 @@ describe("group review", () => {
 
   it("shows critique tags in the reader's language", () => {
     expect(critiqueTagLabel("#LowAngle")).toBe("#LowAngle");
+  });
+
+  it("sorts newest first, or by average stars, then how many rated, then newest", () => {
+    const rated = (id: string, ts: number, average: number, count: number): RoomPhoto =>
+      ({ ...photo("ana", ts), id, rating: { average, count, mine: null } });
+    const shots = [rated("a", 1, 4, 3), rated("b", 2, 4.5, 1), rated("c", 3, 0, 0), rated("d", 4, 4, 3), photo("ken", 5)];
+    expect(sortPhotos(shots, "new").map((p) => p.id)).toEqual(["ken-5", "d", "c", "b", "a"]);
+    expect(sortPhotos(shots, "top").map((p) => p.id)).toEqual(["b", "d", "a", "ken-5", "c"]);
+    // A room cached before ratings existed reads as unrated.
+    expect(ratingOf(photo("ken", 6))).toEqual({ average: 0, count: 0, mine: null });
   });
 });

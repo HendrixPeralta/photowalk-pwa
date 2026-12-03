@@ -6,6 +6,7 @@ import { apiCall, postJson } from "./apiCall";
 import { accountsEnabled } from "./authApi";
 import {
   isRoomError, type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomError, type RoomPhoto, type RoomSnapshot, type RoomSummary,
+  type GroupWalkPlan,
 } from "./rooms/protocol";
 
 export type RoomsFailure = RoomError | "offline" | "server";
@@ -39,8 +40,15 @@ export const roomsApi = {
   },
   deletePhoto: (photoId: string) => call<{ room: RoomSnapshot }>(`/api/rooms/photos/?id=${q(photoId)}`, { method: "DELETE" }),
   comment: (photoId: string, text: string) => call<{ room: RoomSnapshot }>("/api/rooms/comments/", post({ photoId, text })),
+  /** 1 to 5 stars on someone else's photo; null takes your rating back. */
+  rate: (photoId: string, stars: number | null) => call<{ room: RoomSnapshot }>("/api/rooms/ratings/", post({ photoId, stars })),
+  like: (photoId: string, liked: boolean) => call<{ room: RoomSnapshot }>("/api/rooms/likes/", post({ photoId, liked })),
   note: (code: string, text: string, tags: readonly CritiqueTag[]) =>
     call<{ room: RoomSnapshot }>("/api/rooms/notes/", post({ code, text, tags })),
+  startWalk: (code: string, plan: GroupWalkPlan) => call<{ room: RoomSnapshot }>(`/api/rooms/walks/?code=${q(code)}`, post(plan)),
+  joinWalk: (walkId: string) => call<{ room: RoomSnapshot }>("/api/rooms/walks/join/", post({ walkId })),
+  tickWalk: (walkId: string, done: readonly boolean[]) => call<{ room: RoomSnapshot }>("/api/rooms/walks/ticks/", post({ walkId, done })),
+  closeWalk: (walkId: string) => call<{ room: RoomSnapshot }>("/api/rooms/walks/close/", post({ walkId })),
 
   /** A room photo's picture. */
   async photo(photoId: string): Promise<RoomsResult<Blob>> {
