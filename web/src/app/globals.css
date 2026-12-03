@@ -2273,6 +2273,11 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
 .share-mode .segment svg { width: 15px; height: 15px; }
 .share-hint { margin: 0 0 12px; }
 
+/* One photo to other apps: a preview of exactly what goes out. */
+.share-preview { min-height: 120px; display: grid; place-items: center; margin-bottom: 12px; }
+.share-preview .detail-image { max-height: 52dvh; width: auto; max-width: 100%; object-fit: contain; margin-bottom: 0; }
+.share-send svg { width: 16px; height: 16px; }
+
 .share-rooms { margin-bottom: 12px; }
 .share-search { min-height: 38px; padding: 8px 12px; font-size: 0.85rem; }
 .room-chips {

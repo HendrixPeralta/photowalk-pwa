@@ -9,6 +9,7 @@ import { joinRoom, shareFramesToRoom } from "@/features/partners/rooms";
 import { handleRoomFailure } from "@/features/partners/roomStore";
 import { getImage } from "@/lib/db";
 import { t } from "@/lib/i18n/core";
+import { canShareFiles } from "@/lib/share";
 import { LIMITS, normalizeRoomCode, type PhotoQuota, type RoomSummary } from "@/lib/rooms/protocol";
 import { roomsApi, roomsEnabled } from "@/lib/roomsApi";
 import { useAppStore } from "@/state/appStore";
@@ -47,16 +48,6 @@ function limitLine(quota: PhotoQuota): string {
 }
 
 type Mode = "album" | "room" | "apps";
-
-/** Whether this browser can hand photos to other apps (Instagram, Messages…) through its share sheet. */
-export function canShareFiles(): boolean {
-  if (typeof navigator === "undefined" || typeof navigator.canShare !== "function") return false;
-  try {
-    return navigator.canShare({ files: [new File([""], "photo.jpg", { type: "image/jpeg" })] });
-  } catch {
-    return false;
-  }
-}
 
 /** A walk photo as a file other apps accept, or null if it's no longer on this phone. */
 async function frameFile(frame: Frame): Promise<File | null> {

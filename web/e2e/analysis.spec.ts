@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./fixtures";
+import { cancelNextShare, sharedSoFar, stubShareSheet } from "./shareSheet";
 
 const PHOTOS = join(process.cwd(), "public/photos");
 const dialog = (page: Page) => page.getByRole("dialog");
@@ -154,4 +155,81 @@ test("the summary downloads, and Share to Room goes to Partners", async ({ page 
   await page.getByRole("button", { name: "Share to Room" }).click();
   await expect(page).toHaveURL(/\/partners\/$/);
   await expect(toast(page, "Upload this photo to share it with your room.")).toBeVisible();
+});
+
+test("the photo goes to other apps as it is, with its guide drawn on, or as the breakdown", async ({ page }) => {
+  await stubShareSheet(page);
+  await openSample(page);
+  const share = dialog(page).getByRole("button", { name: "Share", exact: true });
+  const openShare = async (as: string) => {
+    await page.getByRole("button", { name: "Share to apps" }).click();
+    await dialog(page).getByRole("button", { name: as, exact: true }).click();
+    await expect(dialog(page).getByRole("img", { name: "What will be shared" })).toBeVisible();
+  };
+
+  // Closing the share sheet without picking an app keeps this open, with no error.
+  await openShare("Photo");
+  await cancelNextShare(page);
+  await share.click();
+  await expect(dialog(page).getByRole("heading", { name: "Share to apps" })).toBeVisible();
+  await expect(toast(page, "Couldn't")).toHaveCount(0);
+  await share.click();
+  await expect(dialog(page)).toBeHidden();
+
+  await openShare("With guide");
+  await share.click();
+  await expect(dialog(page)).toBeHidden();
+  await openShare("Breakdown");
+  await share.click();
+  await expect(dialog(page)).toBeHidden();
+
+  const shared = await sharedSoFar(page);
+  expect(shared.map((files) => files.map((f) => f.type))).toEqual([["image/jpeg"], ["image/jpeg"], ["image/jpeg"]]);
+  expect(shared[0][0].name).toMatch(/^photoeye_\d{8}_\d{6}\.jpg$/);
+  expect(shared[1][0].name).toMatch(/^photoeye_guide_\d{8}_\d{6}\.jpg$/);
+  expect(shared[2][0].name).toMatch(/^photoeye_breakdown_\d{8}_\d{6}\.jpg$/);
+
+  // The guide version is the same photo, with the rule-of-thirds line drawn down its first third.
+  const compared = await page.evaluate(async () => {
+    const [[photo], [guide]] = (window as unknown as { sharedFiles: File[][] }).sharedFiles;
+    const pixels = async (file: File) => {
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(bitmap, 0, 0);
+      return { w: bitmap.width, h: bitmap.height, data: ctx.getImageData(0, 0, bitmap.width, bitmap.height).data };
+    };
+    const a = await pixels(photo), b = await pixels(guide);
+    const changedDown = (x: number) => {
+      let n = 0;
+      for (let y = 0; y < a.h; y++) {
+        const i = (y * a.w + x) * 4;
+        if (Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) > 60) n++;
+      }
+      return n / a.h;
+    };
+    return { same: a.w === b.w && a.h === b.h, onLine: changedDown(Math.round(a.w / 3)), offLine: changedDown(Math.round(a.w / 6)) };
+  });
+  expect(compared.same).toBe(true);
+  // Most of the column, not all: where the photo is already near white, a white line barely changes it.
+  expect(compared.onLine).toBeGreaterThan(0.5);
+  expect(compared.offLine).toBeLessThan(0.1);
+});
+
+test("with no guide picked there is no guide version, and without a share sheet the photo downloads", async ({ page }) => {
+  await openSample(page);
+  await page.locator("#overlaySelect").selectOption("none");
+  await page.getByRole("button", { name: "Share to apps" }).click();
+  await expect(dialog(page).getByRole("button", { name: "Photo", exact: true })).toBeVisible();
+  await expect(dialog(page).getByRole("button", { name: "With guide", exact: true })).toHaveCount(0);
+  await expect(dialog(page).getByText("This browser can't share to apps, so the photo is downloaded instead.")).toBeVisible();
+
+  await expect(dialog(page).getByRole("img", { name: "What will be shared" })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await dialog(page).getByRole("button", { name: "Download", exact: true }).click();
+  expect((await download).suggestedFilename()).toMatch(/^photoeye_\d{8}_\d{6}\.jpg$/);
+  await expect(toast(page, "Saved to your downloads.")).toBeVisible();
+  await expect(dialog(page)).toBeHidden();
 });
