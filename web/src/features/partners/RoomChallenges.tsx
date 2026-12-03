@@ -10,42 +10,55 @@ import { personName } from "./debrief";
 import { joinGroupWalk, startGroupWalk } from "./groupWalk";
 
 /**
- * The room's group walk: start one, join the one going, and see who has done
- * which mini-challenge. Built-in challenges arrive in English, so each is
- * shown translated.
+ * The room's group walk, while there is one to show: who started it, the
+ * time left, and each mini-challenge with the faces of who has done it.
+ * Built-in challenges arrive in English, so each is shown translated.
+ * Starting and joining are on the room's title row (GroupWalkButton).
  */
 export function RoomChallenges({ room }: { room: RoomSnapshot }) {
   const gw = room.groupWalk ?? null;
   const now = useNow(15_000);
-  const open = gw ? groupWalkOpen(gw, now) : false;
-
+  if (!gw) return null;
   // A card like the ones on the Walks screen: a caps label, then what's in it.
   return (
     <div className="theme-card group-walk">
       <div className="your-rooms-head">
         <span className="label-caps">{t("Group walk")}</span>
       </div>
-      {gw ? <GroupWalk room={room} gw={gw} now={now} /> : (
-        <p className="muted card-text group-walk-intro">
-          {t("Walk together: everyone who joins gets the same theme, mini-challenges and clock.")}
-        </p>
-      )}
-      {/* Shown during a walk too: tapping it then says to finish that walk first. */}
-      {!open && (
-        <button type="button" className="btn btn-ghost btn-sm group-walk-start" onClick={() => startGroupWalk(room.code)}>
-          {t("Start a group walk")}
-        </button>
-      )}
+      <GroupWalk room={room} gw={gw} now={now} />
     </div>
+  );
+}
+
+/**
+ * The group walk button on the room's title row: starts one, joins the one
+ * going (marked with a dot), or goes back to Live Walk when I'm on it.
+ */
+export function GroupWalkButton({ room }: { room: RoomSnapshot }) {
+  const gw = room.groupWalk ?? null;
+  const now = useNow(15_000);
+  const myWalkId = useAppStore((s) => s.activeWalk?.group?.walkId ?? null);
+  const open = gw ? groupWalkOpen(gw, now) : false;
+  const inIt = Boolean(gw && myWalkId === gw.id && gw.endsAt > now);
+  // Each label says "group walk", the words on the button.
+  const label = inIt ? t("Back to the group walk") : open ? t("Join the group walk") : t("Start a group walk");
+  return (
+    <button
+      type="button"
+      className={`room-walk-btn${open && !inIt ? " live" : ""}`}
+      aria-label={label}
+      title={label}
+      onClick={() => (gw && (inIt || open) ? void joinGroupWalk(gw, room.code) : startGroupWalk(room.code))}
+    >
+      {t("Group walk")}
+    </button>
   );
 }
 
 function GroupWalk({ room, gw, now }: { room: RoomSnapshot; gw: RoomGroupWalk; now: number }) {
   const me = useAccount((s) => s.user?.id);
-  const myWalkId = useAppStore((s) => s.activeWalk?.group?.walkId ?? null);
   const open = groupWalkOpen(gw, now);
   const timeLeft = gw.endsAt > now;
-  const inIt = myWalkId === gw.id;
   const starter = personName(room, gw.starterId);
   const minutes = Math.max(1, Math.ceil((gw.endsAt - now) / 60_000));
 
@@ -64,15 +77,6 @@ function GroupWalk({ room, gw, now }: { room: RoomSnapshot; gw: RoomGroupWalk; n
             {gw.starterId === me ? t("Started by you") : t("Started by {name}", { name: starter })} · {status}
           </span>
         </div>
-        {inIt && timeLeft ? (
-          <button type="button" className="room-enter" onClick={() => void joinGroupWalk(gw, room.code)}>
-            {t("Go to Live Walk")}
-          </button>
-        ) : open ? (
-          <button type="button" className="room-enter" onClick={() => void joinGroupWalk(gw, room.code)}>
-            {t("Join")}
-          </button>
-        ) : null}
       </div>
       <ul className="group-walk-list">
         {gw.challenges.map((text, i) => {
