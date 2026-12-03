@@ -148,49 +148,62 @@ test("members rate each other's shots, and the room sorts by top rated", async (
   await expect(dialog(ken)).toContainText("No ratings yet.");
 });
 
-test("the room follows each member's Challenge Walk as they tick it off, and after it ends", async ({ page: aki, openAs }) => {
+test("a member starts a group walk from the room, others join with the same challenges and clock, and the room shows who did what", async ({ page: aki, openAs }) => {
   const errors: string[] = [];
   aki.on("pageerror", (err) => errors.push(err.message));
   const code = await createRoom(aki);
-  // Nobody is walking yet, so there's nothing to show.
-  await expect(aki.getByRole("heading", { name: "Mini-challenges" })).toHaveCount(0);
-
-  // Ken joins, then starts a Challenge Walk on his phone with one box ticked.
   const ken = await openAs(PARTNER);
   ken.on("pageerror", (err) => errors.push(err.message));
   await ken.goto(`/partners/?room=${code}`);
   await expect(ken.locator(".debrief-title")).toHaveText(code);
-  await ken.goto("/");
-  await ken.getByRole("button", { name: /Start Photo Walk/ }).click();
-  await ken.getByRole("button", { name: "Challenge Walk" }).click();
-  await dialog(ken).locator(".challenge-check").first().check();
-  await dialog(ken).getByRole("button", { name: "Start shooting" }).click();
+
+  // Aki starts it from the room: a Challenge Walk's brief, then the room has it.
+  await aki.getByRole("button", { name: "Start a group walk" }).click();
+  await expect(dialog(aki)).toContainText(`Group walk for room ${code}`);
+  await dialog(aki).getByRole("button", { name: "Start group walk" }).click();
+  await expect(aki).toHaveURL(/\/live\/$/);
+  await expect(toast(aki, "Group walk started.")).toBeVisible();
+  const akiChallenges = await aki.locator(".mission-card .challenge-item").allTextContents();
+  const theme = await aki.locator(".mission-title").textContent();
+  // One clock for everyone: no pausing, no swapping the theme.
+  await expect(aki.getByRole("button", { name: "Pause Walk" })).toBeDisabled();
+  await expect(aki.getByRole("button", { name: "Change Theme" })).toHaveCount(0);
+
+  // Ken sees it in the room and joins: same theme, same challenges, same countdown.
+  await expect(ken.getByRole("button", { name: "Join", exact: true })).toBeVisible(POLL);
+  await expect(ken.locator(".group-walk")).toContainText(`Started by ${TEST_USER.name}`);
+  await ken.getByRole("button", { name: "Join", exact: true }).click();
   await expect(ken).toHaveURL(/\/live\/$/);
-  const total = await ken.locator(".mission-card .challenge-check").count();
+  await expect(ken.locator(".mission-title")).toHaveText(theme!);
+  expect(await ken.locator(".mission-card .challenge-item").allTextContents()).toEqual(akiChallenges);
+  const clock = (page: Page) => page.getByRole("timer").textContent();
+  expect(Math.abs(toSeconds(await clock(ken)) - toSeconds(await clock(aki)))).toBeLessThanOrEqual(2);
 
-  // Aki's room shows Ken walking, with what he's done.
-  const card = aki.locator(".room-progress").filter({ hasText: PARTNER.name });
-  await expect(card).toContainText(`1/${total}`, POLL);
-  await expect(card.locator(".chip")).toHaveText("Walking");
-  await card.locator("summary").click();
-  await expect(card.locator(".room-progress-list li.done")).toHaveCount(1);
-  const firstChallenge = (await ken.locator(".mission-card .challenge-item").first().textContent())!;
-  await expect(card.locator(".room-progress-list li").first()).toContainText(firstChallenge.trim());
-
-  // A second tick on the Live screen follows.
+  // Ken ticks the second challenge; Aki ticks the first. Each shows up in the room against the right one.
   await ken.locator(".mission-card .challenge-check").nth(1).check();
-  await expect(card).toContainText(`2/${total}`, POLL);
+  await aki.locator(".mission-card .challenge-check").first().check();
+  await ken.locator(".mission-group").getByRole("button", { name: "Enter room" }).click();
+  await expect(ken).toHaveURL(/\/partners\/$/);
+  const rows = ken.locator(".group-walk-list li");
+  await expect(rows.nth(0).getByRole("img", { name: `Done by ${TEST_USER.name}` })).toBeVisible(POLL);
+  await expect(rows.nth(1).getByRole("img", { name: `Done by ${PARTNER.name}` })).toBeVisible();
+  await expect(ken.getByRole("button", { name: "Go to Live Walk" })).toBeVisible();
 
-  // Ken finishes: his walk stays in the room, marked finished.
-  await ken.getByRole("link", { name: "Walks", exact: true }).click();
-  await ken.getByRole("button", { name: "Finish Walk" }).click();
-  await dialog(ken).getByRole("button", { name: "Complete Walk" }).click();
-  await expect(dialog(ken).getByRole("heading", { name: "Walk complete!" })).toBeVisible();
-  await expect(card.locator(".chip")).toHaveText("Finished", POLL);
-  await expect(card).toContainText(`2/${total}`);
+  // Aki finishes early: nobody new can join, but Ken's walk carries on.
+  await aki.getByRole("link", { name: "Walks", exact: true }).click();
+  await aki.getByRole("button", { name: "Finish Walk" }).click();
+  await dialog(aki).getByRole("button", { name: "Complete Walk" }).click();
+  await expect(dialog(aki).getByRole("heading", { name: "Walk complete!" })).toBeVisible();
+  await expect(ken.locator(".group-walk")).toContainText("Others can keep going", POLL);
+  await expect(ken.getByRole("button", { name: "Go to Live Walk" })).toBeVisible();
 
   expect(errors).toEqual([]);
 });
+
+/** "12:34" or "1:02:03" as seconds. */
+function toSeconds(text: string | null): number {
+  return (text ?? "").trim().split(":").reduce((total, part) => total * 60 + Number(part), 0);
+}
 
 test("the host removes someone, who can't come back", async ({ page: aki, openAs }) => {
   const code = await createRoom(aki);
