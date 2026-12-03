@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { expect, PARTNER, test, type Page } from "./fixtures";
+import { cancelNextShare, sharedSoFar, stubShareSheet } from "./shareSheet";
 
 const PHOTOS = join(process.cwd(), "public/photos");
 const dialog = (page: Page) => page.getByRole("dialog");
@@ -151,22 +152,8 @@ test("walk photos can go to the album instead, or to another room found by searc
 });
 
 test("walk photos go to other apps through the phone's share sheet", async ({ page }) => {
-  // Headless Chromium has no share sheet: stand one in that records what it was handed.
-  await page.addInitScript(() => {
-    const w = window as unknown as { shared: { names: string[]; types: string[] }[]; cancelNext: boolean };
-    w.shared = [];
-    w.cancelNext = false;
-    navigator.canShare = (data?: ShareData) => Boolean(data?.files?.length);
-    navigator.share = async (data?: ShareData) => {
-      if (w.cancelNext) {
-        w.cancelNext = false;
-        throw new DOMException("Share canceled", "AbortError");
-      }
-      const files = data?.files ?? [];
-      w.shared.push({ names: files.map((f) => f.name), types: files.map((f) => f.type) });
-    };
-  });
-  const shared = () => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared);
+  await stubShareSheet(page);
+  const shared = async () => (await sharedSoFar(page)).map((files) => ({ names: files.map((f) => f.name), types: files.map((f) => f.type) }));
 
   await startWalk(page);
   await page.getByRole("main").locator("input[type=file]").setInputFiles(["a_33.jpg", "a_1.jpg", "a_49.jpg"].map((f) => join(PHOTOS, f)));
@@ -176,7 +163,7 @@ test("walk photos go to other apps through the phone's share sheet", async ({ pa
   await page.locator(".capture-actions-row").getByRole("button", { name: "Share or save" }).click();
   await dialog(page).getByRole("button", { name: "Apps", exact: true }).click();
   await expect(dialog(page).locator(".share-thumb[aria-pressed=true]")).toHaveCount(3);
-  await page.evaluate(() => { (window as unknown as { cancelNext: boolean }).cancelNext = true; });
+  await cancelNextShare(page);
   await dialog(page).getByRole("button", { name: "Share 3 photos" }).click();
   await expect(dialog(page).getByRole("heading", { name: "Share or save photos" })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Couldn't" })).toHaveCount(0);
