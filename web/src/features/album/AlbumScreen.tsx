@@ -3,9 +3,12 @@
 import { Icon } from "@/components/icons/Icon";
 import { useImageUrl, useThumbUrl } from "@/components/useImageUrl";
 import { openAnalysis } from "@/features/analysis/request";
+import { ShareImageModal, type ShareChoice } from "@/features/share/ShareImageModal";
 import { byLightness } from "@/lib/color";
 import { themeById } from "@/lib/content/themes";
+import { getImage } from "@/lib/db";
 import { t } from "@/lib/i18n/core";
+import { storedPhotoFile, storedPhotoWithGuideFile } from "@/lib/shareImages";
 import { formatDate } from "@/lib/util";
 import { useAppStore } from "@/state/appStore";
 import type { AlbumItem } from "@/state/types";
@@ -48,6 +51,23 @@ function AlbumThumb({ item }: { item: AlbumItem }) {
       <span className="album-thumb-tag">{t(item.aspectLabel)}</span>
     </button>
   );
+}
+
+/** A saved reference to other apps: the photo as stored, or with its saved guide drawn on. */
+function shareReference(item: AlbumItem): void {
+  const stored = async () => {
+    const blob = await getImage(item.imageId);
+    if (!blob) throw new Error("photo missing from storage");
+    return blob;
+  };
+  const choices: ShareChoice[] = [
+    { key: "photo", label: t("Photo"), icon: "image-plus", build: async () => storedPhotoFile(await stored()) },
+  ];
+  const overlay = item.overlay;
+  if (overlay && overlay.type !== "none") {
+    choices.push({ key: "guide", label: t("With guide"), icon: "grid", build: async () => storedPhotoWithGuideFile(await stored(), overlay) });
+  }
+  openModal(<ShareImageModal choices={choices} back={() => openModal(<ReferenceDetail id={item.id} />)} />);
 }
 
 /** One reference: the photo, its labels and colors, tags, notes and camera data. */
@@ -105,6 +125,17 @@ function ReferenceDetail({ id }: { id: string }) {
             }}
           >
             {t("Analyze this shot")}
+          </button>
+        )}
+        {url && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon-only"
+            aria-label={t("Share to apps")}
+            title={t("Share to apps")}
+            onClick={() => shareReference(item)}
+          >
+            <Icon name="send" />
           </button>
         )}
         <button
