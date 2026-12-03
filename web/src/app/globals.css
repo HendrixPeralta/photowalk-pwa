@@ -216,6 +216,22 @@ button, input, select {
   margin: 22px 0 8px;
 }
 .section-title:first-child { margin-top: 4px; }
+/* A section heading with something small on its right, such as a sort. */
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 22px 0 8px; }
+.section-head .section-title { margin: 0; }
+.sort-filters { display: flex; gap: 14px; }
+.sort-filter {
+  padding: 2px 0;
+  border: none;
+  border-bottom: 1px solid transparent;
+  background: none;
+  color: var(--text-dim);
+  font-family: var(--font-data);
+  font-size: 11px;
+  cursor: pointer;
+}
+.sort-filter:hover { color: var(--text); }
+.sort-filter.active { color: var(--accent-strong); border-bottom-color: var(--accent); }
 
 .subsection-title {
   font-family: var(--font-display);
@@ -733,7 +749,8 @@ p.market-challenges { padding-left: 0; }
 
 .challenges-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .challenge-item { display: flex; align-items: flex-start; gap: 10px; font-size: 0.88rem; cursor: pointer; }
-.challenge-item input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--accent); }
+/* flex-shrink: 0, or a challenge that wraps to two lines squeezes its box smaller than the rest. */
+.challenge-item input { flex-shrink: 0; margin-top: 3px; width: 16px; height: 16px; accent-color: var(--accent); }
 
 /* The theme builder page: own challenges first, then the filterable picklist. */
 .theme-editor-back { margin-top: 12px; }
@@ -1273,29 +1290,38 @@ input[type="file"].text-input { padding: 8px; }
 }
 .room-qr-btn:hover { border-color: var(--accent); }
 .room-qr-btn svg { width: 20px; height: 20px; }
-/* The count, + and QR on the right of the title row, evenly spaced. */
+/* Photos, group walk and QR on the right of the title row, evenly spaced. */
 .room-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
-/* How many photos the room has, just left of the +. Boxed like the buttons beside it. */
-.room-photo-count {
-  flex: 0 0 auto;
+.room-qr-btn:disabled { opacity: 0.5; cursor: default; }
+/* The room's photo count and the way to add more, in one amber button. A badge counts photos waiting from the share sheet. */
+.room-add-btn {
+  position: relative;
+  width: auto;
   display: inline-flex;
-  align-items: center;
   gap: 6px;
+  padding: 0 9px;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+.room-add-total { font-family: var(--font-data); font-size: 14px; font-weight: 700; line-height: 1; }
+/* The group walk button, worded so it reads at a glance; amber when there's one going to join. */
+.room-walk-btn {
+  flex: 0 0 auto;
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   background: var(--surface-4);
-  font-family: var(--font-data);
-  font-size: 14.4px;
-  font-weight: 700;
-  line-height: 1;
   color: var(--accent-strong);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
 }
-.room-photo-count svg { width: 20px; height: 20px; }
-.room-qr-btn:disabled { opacity: 0.5; cursor: default; }
-/* The + for sharing shots, beside the QR. A count shows photos waiting from the share sheet. */
-.room-add-btn { position: relative; background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+.room-walk-btn:hover { border-color: var(--accent); }
+.room-walk-btn.live { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
 .room-add-btn:hover { border-color: var(--accent-strong); background: var(--accent-strong); }
 .room-add-count {
   position: absolute;
@@ -2596,6 +2622,24 @@ details[open] > .harmony-row .collapse-chevron { transform: rotate(180deg); }
 .split-pane-exif:has(.split-pane-rating) { display: flex; justify-content: space-between; gap: 6px; }
 .split-pane-rating { color: var(--accent-strong); white-space: nowrap; }
 .split-pane-rating-count { color: var(--text-dim); }
+
+/* --- Partners: the room's group walk ------------------------------------ */
+.group-walk { margin-top: 4px; }
+.group-walk-head { display: flex; align-items: center; gap: 10px; }
+.group-walk-who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.theme-card .group-walk-title { margin: 0; }
+.group-walk-meta { font-size: 12px; line-height: 17px; }
+.group-walk-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.group-walk-list li { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 18px; color: var(--text-dim); }
+.group-walk-list li.done { color: var(--text); }
+.group-walk-challenge { flex: 1; min-width: 0; }
+.group-walk-done { display: flex; flex-shrink: 0; }
+.group-walk-done .profile-avatar { width: 24px; height: 24px; font-size: 11px; border: 2px solid var(--surface-1); }
+.group-walk-done .profile-avatar + .profile-avatar { margin-left: -8px; }
+.walk-brief-group { margin: 8px 0 0; }
+/* A hint row, like the theme tip under it, with the Active rooms way in. */
+.mission-group { align-items: center; }
+.mission-group p { flex: 1; min-width: 0; }
 
 /* --- Partners: one shared shot, laid out like a post ------------------- */
 /* The comments sheet slides over the post, so the post scrolls inside its

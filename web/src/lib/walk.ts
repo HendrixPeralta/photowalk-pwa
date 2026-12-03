@@ -104,7 +104,8 @@ export function walkClock(walk: ActiveWalk, now: number): WalkClock {
 }
 
 /**
- * Hours a finished walk banks. Capped at the guided length, or at
+ * Hours a finished walk banks, from when I joined if it's a group walk I
+ * joined late. Capped at the guided length, or at
  * CASUAL_MAX_HOURS for a casual walk. Finishing from a paused walk banks the
  * time up to the pause, not the wall-clock time since, or a walk left paused
  * overnight logs the night.
@@ -113,7 +114,10 @@ export function computeElapsedHours(walk: ActiveWalk, now: number): number {
   if (!walk.startedAt) return 0;
   const capMs = walk.mode === "guided" && walk.durationMin ? walk.durationMin * 60000 : CASUAL_MAX_HOURS * 3600000;
   const until = walk.pausedAt || now;
-  return Math.max(0, Math.min(until - walk.startedAt, capMs)) / 3600000;
+  // Joining a group walk late: the clock is the group's, the hours are mine.
+  const from = Math.max(walk.startedAt, walk.group?.joinedAt ?? 0);
+  const capped = Math.min(until - walk.startedAt, capMs) - (from - walk.startedAt);
+  return Math.max(0, capped) / 3600000;
 }
 
 /**

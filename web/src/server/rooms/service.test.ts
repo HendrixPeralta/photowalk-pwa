@@ -3,7 +3,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { LIMITS, ROOM_LIFETIME_MS, type PhotoMeta } from "@/lib/rooms/protocol";
+import { LIMITS, ROOM_LIFETIME_MS, type GroupWalkPlan, type PhotoMeta } from "@/lib/rooms/protocol";
 import { memoryBlobStore, type BlobStore } from "../blob";
 import type { Db } from "../db";
 import { user } from "../db/auth-schema";
@@ -288,6 +288,89 @@ describe("posting", () => {
     expect(await rooms.roomState(as("ken"), room.code, first.room.version)).toEqual({ changed: false, version: first.room.version });
     await rooms.addNote(as("ana"), room.code, "Meet at the bridge", []);
     expect((await rooms.roomState(as("ken"), room.code, first.room.version)).changed).toBe(true);
+  });
+});
+
+describe("group walks", () => {
+  const PLAN: GroupWalkPlan = {
+    themeId: "reflections", title: "Reflections", brief: "Puddles and glass.",
+    challenges: ["Find a puddle", "Shoot a window", "Catch a mirror"], picks: [0, 3, 4], durationMin: 30,
+  };
+  const MIN = 60_000;
+
+  it("starts one clock for the room with the starter in it, and counts as activity", async () => {
+    const room = await roomWith("ken");
+    const started = await rooms.startGroupWalk(as("ken", later(MIN)), room.code, PLAN);
+    expect(started.groupWalk).toMatchObject({
+      ...PLAN, starterId: "ken", startedAt: later(MIN).getTime(), endsAt: later(31 * MIN).getTime(), closedAt: null,
+      ticks: [{ userId: "ken", done: [false, false, false] }],
+    });
+    expect(started.lastActivityAt).toBe(later(MIN).getTime());
+    expect((await rooms.listMyRooms(as("ana", later(2 * MIN)))).map((r) => r.walkOpen)).toEqual([true]);
+    expect((await rooms.listMyRooms(as("ana", later(32 * MIN)))).map((r) => r.walkOpen)).toEqual([false]);
+  });
+
+  it("lets members join and tick, and shows everyone who did what", async () => {
+    const room = await roomWith("ken", "mia");
+    const { groupWalk } = await rooms.startGroupWalk(as("ana"), room.code, PLAN);
+    const id = groupWalk!.id;
+    await rooms.joinGroupWalk(as("ken", later(MIN)), id);
+    await rooms.tickGroupWalk(as("ken", later(2 * MIN)), id, [true, false, true]);
+    // Joining again keeps the ticks.
+    await rooms.joinGroupWalk(as("ken", later(3 * MIN)), id);
+    const seen = await rooms.roomState(as("mia"), room.code, null);
+    if (!seen.changed) throw new Error("expected the room");
+    expect(seen.room.groupWalk?.ticks).toEqual([
+      { userId: "ana", done: [false, false, false] },
+      { userId: "ken", done: [true, false, true] },
+    ]);
+    // Mia hasn't joined, so has nothing to tick.
+    await expect(rooms.tickGroupWalk(as("mia"), id, [true, true, true])).rejects.toMatchObject({ status: 403, code: "forbidden" });
+    await expect(rooms.tickGroupWalk(as("ken"), id, [true])).rejects.toMatchObject({ status: 400, code: "invalid" });
+  });
+
+  it("allows one open group walk at a time, and a new one once it's over", async () => {
+    const room = await roomWith("ken");
+    const first = await rooms.startGroupWalk(as("ana"), room.code, PLAN);
+    await expect(rooms.startGroupWalk(as("ken", later(MIN)), room.code, PLAN)).rejects.toMatchObject({ status: 409, code: "walk_open" });
+    const next = await rooms.startGroupWalk(as("ken", later(31 * MIN)), room.code, { ...PLAN, durationMin: 15 });
+    expect(next.groupWalk?.id).not.toBe(first.groupWalk?.id);
+    expect(next.groupWalk?.ticks.map((tk) => tk.userId)).toEqual(["ken"]);
+  });
+
+  it("closes to newcomers when the starter finishes, while those walking keep ticking", async () => {
+    const room = await roomWith("ken", "mia");
+    const { groupWalk } = await rooms.startGroupWalk(as("ana"), room.code, PLAN);
+    const id = groupWalk!.id;
+    await rooms.joinGroupWalk(as("ken"), id);
+    await expect(rooms.closeGroupWalk(as("ken", later(MIN)), id)).rejects.toMatchObject({ status: 403, code: "forbidden" });
+    const closed = await rooms.closeGroupWalk(as("ana", later(5 * MIN)), id);
+    expect(closed.groupWalk?.closedAt).toBe(later(5 * MIN).getTime());
+    await expect(rooms.joinGroupWalk(as("mia", later(6 * MIN)), id)).rejects.toMatchObject({ status: 409, code: "walk_closed" });
+    const ticked = await rooms.tickGroupWalk(as("ken", later(7 * MIN)), id, [true, true, false]);
+    expect(ticked.groupWalk?.ticks.find((tk) => tk.userId === "ken")?.done).toEqual([true, true, false]);
+    // A new walk can start once it's closed.
+    await rooms.startGroupWalk(as("mia", later(8 * MIN)), room.code, PLAN);
+  });
+
+  it("shows only current members' ticks, and refuses outsiders and odd plans", async () => {
+    const room = await roomWith("ken");
+    const { groupWalk } = await rooms.startGroupWalk(as("ana"), room.code, PLAN);
+    await rooms.joinGroupWalk(as("ken"), groupWalk!.id);
+    const after = await rooms.removeMember(as("ana"), room.code, "ken");
+    expect(after?.groupWalk?.ticks.map((tk) => tk.userId)).toEqual(["ana"]);
+    await expect(rooms.joinGroupWalk(as("zoe"), groupWalk!.id)).rejects.toMatchObject({ status: 403, code: "not_member" });
+    const other = await roomWith();
+    for (const bad of [
+      { ...PLAN, picks: [0] },
+      { ...PLAN, challenges: [], picks: [] },
+      { ...PLAN, challenges: ["x".repeat(LIMITS.challengeText + 1), "b", "c"] },
+      { ...PLAN, durationMin: 0 },
+      { ...PLAN, title: " " },
+      null,
+    ]) {
+      await expect(rooms.startGroupWalk(as("ana"), other.code, bad)).rejects.toMatchObject({ status: 400, code: "invalid" });
+    }
   });
 });
 

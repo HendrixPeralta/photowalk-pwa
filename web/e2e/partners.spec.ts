@@ -43,7 +43,7 @@ test("two people share a room from their own phones: photos with their camera se
   await ken.goto(link);
   await expect(ken.locator(".debrief-title")).toHaveText(code);
   await expect(ken).toHaveURL(/\/partners\/$/);
-  await expect(ken.getByRole("img", { name: "1 photo", exact: true })).toBeVisible();
+  await expect(ken.getByRole("button", { name: /, 1 photo$/ })).toBeVisible();
   await expect(ken.locator(".room-person")).toHaveCount(2);
   await expect(ken.getByRole("button", { name: "Aki Tanaka (host)" })).toBeVisible();
   await expect(ken.getByRole("button", { name: "Ken Ito", exact: true })).toBeVisible();
@@ -94,7 +94,7 @@ test("a shared shot takes comments, opens in Analysis, and its poster can take i
   await page.locator(".split-pane-photo").first().click();
   await dialog(page).getByRole("button", { name: "Take down this photo" }).click();
   await dialog(page).getByRole("button", { name: "Delete for everyone" }).click();
-  await expect(page.getByRole("img", { name: "1 photo", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /, 1 photo$/ })).toBeVisible();
 });
 
 test("members rate each other's shots, and the room sorts by top rated", async ({ page: aki, openAs }) => {
@@ -146,6 +146,99 @@ test("members rate each other's shots, and the room sorts by top rated", async (
   await ken.locator(".split-pane-photo").first().click();
   await stars.getByRole("radio", { name: "4 stars" }).click();
   await expect(dialog(ken)).toContainText("No ratings yet.");
+});
+
+test("a member starts a group walk from the room, others join with the same challenges and clock, and the room shows who did what", async ({ page: aki, openAs }) => {
+  const errors: string[] = [];
+  aki.on("pageerror", (err) => errors.push(err.message));
+  const code = await createRoom(aki);
+  const ken = await openAs(PARTNER);
+  ken.on("pageerror", (err) => errors.push(err.message));
+  await ken.goto(`/partners/?room=${code}`);
+  await expect(ken.locator(".debrief-title")).toHaveText(code);
+
+  // Aki starts it from the room: a Challenge Walk's brief, then the room has it.
+  await aki.getByRole("button", { name: "Start a group walk" }).click();
+  await expect(dialog(aki)).toContainText(`Group walk for room ${code}`);
+  await dialog(aki).getByRole("button", { name: "Start group walk" }).click();
+  await expect(aki).toHaveURL(/\/live\/$/);
+  await expect(toast(aki, "Group walk started.")).toBeVisible();
+  const akiChallenges = await aki.locator(".mission-card .challenge-item").allTextContents();
+  const theme = await aki.locator(".mission-title").textContent();
+  // One clock for everyone: no pausing, no swapping the theme.
+  await expect(aki.getByRole("button", { name: "Pause Walk" })).toBeDisabled();
+  await expect(aki.getByRole("button", { name: "Change Theme" })).toHaveCount(0);
+
+  // Ken sees it in the room and joins: same theme, same challenges, same countdown.
+  await expect(ken.getByRole("button", { name: "Join the group walk" })).toBeVisible(POLL);
+  await expect(ken.locator(".group-walk")).toContainText(`Started by ${TEST_USER.name}`);
+  await ken.getByRole("button", { name: "Join the group walk" }).click();
+  await expect(ken).toHaveURL(/\/live\/$/);
+  await expect(ken.locator(".mission-title")).toHaveText(theme!);
+  expect(await ken.locator(".mission-card .challenge-item").allTextContents()).toEqual(akiChallenges);
+  const clock = (page: Page) => page.getByRole("timer").textContent();
+  expect(Math.abs(toSeconds(await clock(ken)) - toSeconds(await clock(aki)))).toBeLessThanOrEqual(2);
+
+  // Ken ticks the second challenge; Aki ticks the first. Each shows up in the room against the right one.
+  await ken.locator(".mission-card .challenge-check").nth(1).check();
+  await aki.locator(".mission-card .challenge-check").first().check();
+  await ken.locator(".mission-group").getByRole("button", { name: "Enter room" }).click();
+  await expect(ken).toHaveURL(/\/partners\/$/);
+  const rows = ken.locator(".group-walk-list li");
+  await expect(rows.nth(0).getByRole("img", { name: `Done by ${TEST_USER.name}` })).toBeVisible(POLL);
+  await expect(rows.nth(1).getByRole("img", { name: `Done by ${PARTNER.name}` })).toBeVisible();
+  await expect(ken.getByRole("button", { name: "Back to the group walk" })).toBeVisible();
+
+  // Aki finishes early: nobody new can join, but Ken's walk carries on.
+  await aki.getByRole("link", { name: "Walks", exact: true }).click();
+  await aki.getByRole("button", { name: "Finish Walk" }).click();
+  await dialog(aki).getByRole("button", { name: "Complete Walk" }).click();
+  await expect(dialog(aki).getByRole("heading", { name: "Walk complete!" })).toBeVisible();
+  await expect(ken.locator(".group-walk")).toContainText("Others can keep going", POLL);
+  await expect(ken.getByRole("button", { name: "Back to the group walk" })).toBeVisible();
+
+  expect(errors).toEqual([]);
+});
+
+/** "12:34" or "1:02:03" as seconds. */
+function toSeconds(text: string | null): number {
+  return (text ?? "").trim().split(":").reduce((total, part) => total * 60 + Number(part), 0);
+}
+
+test("the + on Walks starts a group walk after asking which room, or makes one", async ({ page: aki, openAs }) => {
+  // No rooms yet: the picker makes one, and the walk is for it.
+  await aki.goto("/");
+  await aki.getByRole("button", { name: /Start Photo Walk/ }).click();
+  await aki.locator(".walk-fab-menu").getByRole("button", { name: "Group Walk" }).click();
+  await expect(dialog(aki).getByRole("heading", { name: "Which room?" })).toBeVisible();
+  await dialog(aki).getByRole("button", { name: "Create Room" }).click();
+  await expect(dialog(aki)).toContainText(/Group walk for room [A-Z2-9]{6}/);
+  const code = (await dialog(aki).locator(".walk-brief-group").textContent())!.match(/room ([A-Z2-9]{6})/)![1];
+  await dialog(aki).getByRole("button", { name: "Start group walk" }).click();
+  await expect(aki).toHaveURL(/\/live\/$/);
+
+  // Ken is in that room; his picker says its walk is on, and takes him in to join.
+  const ken = await openAs(PARTNER);
+  await ken.goto(`/partners/?room=${code}`);
+  await expect(ken.locator(".debrief-title")).toHaveText(code);
+  await ken.goto("/");
+  await ken.getByRole("button", { name: /Start Photo Walk/ }).click();
+  await ken.locator(".walk-fab-menu").getByRole("button", { name: "Group Walk" }).click();
+  const row = dialog(ken).locator(".your-room").filter({ hasText: code });
+  await row.getByRole("button", { name: "Join its walk" }).click();
+  await expect(ken).toHaveURL(/\/partners\/$/);
+  await ken.getByRole("button", { name: "Join the group walk" }).click();
+  await expect(ken).toHaveURL(/\/live\/$/);
+
+  // With the walk over, the same room is offered for a new one.
+  await aki.getByRole("link", { name: "Walks", exact: true }).click();
+  await aki.getByRole("button", { name: "Finish Walk" }).click();
+  await dialog(aki).getByRole("button", { name: "Complete Walk" }).click();
+  await dialog(aki).getByRole("button", { name: "Done" }).click();
+  await aki.getByRole("button", { name: /Start Photo Walk/ }).click();
+  await aki.locator(".walk-fab-menu").getByRole("button", { name: "Group Walk" }).click();
+  await dialog(aki).locator(".your-room").filter({ hasText: code }).getByRole("button", { name: "Use this room" }).click();
+  await expect(dialog(aki)).toContainText(`Group walk for room ${code}`);
 });
 
 test("the host removes someone, who can't come back", async ({ page: aki, openAs }) => {
@@ -201,7 +294,7 @@ test("the + button makes a room, and offers the same choices once you're in one"
   await page.goto("/");
   await page.getByRole("button", { name: /Start Photo Walk/ }).click();
   const menu = page.locator(".walk-fab-menu");
-  await expect(menu.getByRole("button")).toHaveText(["Create Room", "Join Room", "Challenge Walk", "Casual Walk"]);
+  await expect(menu.getByRole("button")).toHaveText(["Create Room", "Join Room", "Challenge Walk", "Casual Walk", "Group Walk"]);
 });
 
 test("the + button joins someone else's room by its code", async ({ page: aki, openAs }) => {

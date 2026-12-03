@@ -15,6 +15,7 @@ import { useShareInbox } from "./inbox";
 import { InviteModal } from "./InviteModal";
 import { useRoomThumbUrl } from "./roomImages";
 import { ratingLabel, RoomPhotoSheet } from "./RoomPhotoSheet";
+import { GroupWalkButton, RoomChallenges } from "./RoomChallenges";
 import { leaveRoom, removeMember, uploadToRoom } from "./rooms";
 import { nudgeRoomSync, startRoomSync, useCurrentRoom, useRoom } from "./roomStore";
 
@@ -87,15 +88,8 @@ function RoomView({ room }: { room: RoomSnapshot }) {
         <h2 className="debrief-title">{room.code}</h2>
         <People room={room} isHost={isHost} />
         <div className="room-actions">
-          <span
-            className="room-photo-count"
-            role="img"
-            aria-label={photos.length === 1 ? t("{n} photo", { n: 1 }) : t("{n} photos", { n: photos.length })}
-          >
-            {photos.length}
-            <Icon name="camera" />
-          </span>
-          <AddPhotos onProgress={setProgress} />
+          <AddPhotos count={photos.length} onProgress={setProgress} />
+          <GroupWalkButton room={room} />
           <button
             type="button"
             className="room-qr-btn"
@@ -114,6 +108,8 @@ function RoomView({ room }: { room: RoomSnapshot }) {
             : t("Uploading…")}
         </p>
       )}
+
+      <RoomChallenges room={room} />
 
       <PhotoGrid room={room} />
 
@@ -138,7 +134,7 @@ function PhotoGrid({ room }: { room: RoomSnapshot }) {
   const sortChip = (value: PhotoSort, label: string) => (
     <button
       type="button"
-      className={`chip-btn${sort === value ? " active" : ""}`}
+      className={`sort-filter${sort === value ? " active" : ""}`}
       aria-pressed={sort === value}
       onClick={() => setSort(value)}
     >
@@ -147,13 +143,16 @@ function PhotoGrid({ room }: { room: RoomSnapshot }) {
   );
   return (
     <>
-      <h2 className="section-title">{t("Shared photos")}</h2>
-      {photos.length > 1 && (
-        <div className="theme-filter-chips" role="group" aria-label={t("Sort by")}>
-          {sortChip("new", t("Newest"))}
-          {sortChip("top", t("Top rated"))}
-        </div>
-      )}
+      {/* The sort sits quietly on the heading's line, at the right. */}
+      <div className="section-head">
+        <h2 className="section-title">{t("Shared photos")}</h2>
+        {photos.length > 1 && (
+          <div className="sort-filters" role="group" aria-label={t("Sort by")}>
+            {sortChip("new", t("Newest"))}
+            {sortChip("top", t("Top rated"))}
+          </div>
+        )}
+      </div>
       {photos.length ? (
         <div className="split-grid">{photos.map((p) => <SplitPane key={p.id} room={room} photo={p} />)}</div>
       ) : (
@@ -190,8 +189,11 @@ function SplitPane({ room, photo }: { room: RoomSnapshot; photo: RoomPhoto }) {
 
 /* ---------- Sharing ---------- */
 
-/** The + beside the QR: posts what the share sheet sent, or opens the photo picker and posts what's picked. */
-function AddPhotos({ onProgress }: { onProgress: (p: Progress | null) => void }) {
+/**
+ * How many photos the room has, and the way to add more, in one button:
+ * posts what the share sheet sent, or opens the photo picker and posts what's picked.
+ */
+function AddPhotos({ count, onProgress }: { count: number; onProgress: (p: Progress | null) => void }) {
   const inbox = useShareInbox((s) => s.files);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -228,12 +230,13 @@ function AddPhotos({ onProgress }: { onProgress: (p: Progress | null) => void })
       <button
         type="button"
         className="room-qr-btn room-add-btn"
-        aria-label={inbox.length ? t("Post the shared photos") : t("Share photos")}
+        aria-label={`${inbox.length ? t("Post the shared photos") : t("Share photos")}, ${count === 1 ? t("{n} photo", { n: 1 }) : t("{n} photos", { n: count })}`}
         title={inbox.length ? t("Post the shared photos") : t("Share photos")}
         disabled={busy}
         onClick={() => (inbox.length ? void upload(inbox) : fileRef.current?.click())}
       >
-        <Icon name="plus" />
+        <span className="room-add-total">{count}</span>
+        <Icon name="image-plus" />
         {inbox.length > 0 && <span className="room-add-count">{inbox.length}</span>}
       </button>
     </>

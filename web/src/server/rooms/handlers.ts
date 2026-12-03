@@ -17,6 +17,10 @@
 //   POST   /api/rooms/ratings/  { photoId, stars }   rate (null: unrate)  { room }
 //   POST   /api/rooms/likes/    { photoId, liked }   like or unlike       { room }
 //   POST   /api/rooms/notes/  { code, text, tags }             { room }
+//   POST   /api/rooms/walks/?code= GroupWalkPlan  start a group walk  201 { room }
+//   POST   /api/rooms/walks/join/  { walkId }       join it              { room }
+//   POST   /api/rooms/walks/ticks/ { walkId, done } my ticks            { room }
+//   POST   /api/rooms/walks/close/ { walkId }       the starter finished { room }
 
 import type { Exif } from "@/lib/exif";
 import { isStars, LIMITS, type PhotoMeta } from "@/lib/rooms/protocol";
@@ -96,6 +100,20 @@ export async function handleRoomsRequest(req: Request, deps: () => Promise<RoomD
       const tags = body.tags ?? [];
       if (!Array.isArray(tags)) throw new HttpError(400, "invalid");
       return Response.json({ room: await service.addNote(await deps(), stringField(body, "code"), stringField(body, "text"), tags) });
+    }
+    case "POST /api/rooms/walks":
+      return Response.json({ room: await service.startGroupWalk(await deps(), q("code"), await jsonBody(req)) }, { status: 201 });
+    case "POST /api/rooms/walks/join": {
+      const body = await jsonBody(req);
+      return Response.json({ room: await service.joinGroupWalk(await deps(), stringField(body, "walkId")) });
+    }
+    case "POST /api/rooms/walks/ticks": {
+      const body = await jsonBody(req);
+      return Response.json({ room: await service.tickGroupWalk(await deps(), stringField(body, "walkId"), body.done) });
+    }
+    case "POST /api/rooms/walks/close": {
+      const body = await jsonBody(req);
+      return Response.json({ room: await service.closeGroupWalk(await deps(), stringField(body, "walkId")) });
     }
     default:
       throw new HttpError(404, "not_found");
