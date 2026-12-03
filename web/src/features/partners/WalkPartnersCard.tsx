@@ -149,6 +149,7 @@ export function WalkPartnersCard() {
                   <>
                     {r.photoCount === 1 ? t("{n} photo", { n: 1 }) : t("{n} photos", { n: r.photoCount })}
                     {r.isHost ? ` · ${t("Host")}` : ""}
+                    {r.walkOpen ? ` · ${t("Group walk on")}` : ""}
                   </>
                 )}
               </span>
