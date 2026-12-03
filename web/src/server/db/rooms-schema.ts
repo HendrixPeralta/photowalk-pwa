@@ -1,11 +1,12 @@
 // Walk Partners rooms: who is in each room, the photos posted to it (the
 // pictures themselves are in private Vercel Blob, under blob_pathname), and
-// the comments, likes, star ratings and critique notes on them. A room is deleted 30 days after
+// the comments, likes, star ratings and critique notes on them, and each
+// member's Challenge Walk progress. A room is deleted 30 days after
 // its last activity, or when its host closes it; everything in it goes with
 // it (on delete cascade), and its pictures are queued in blob_trash.
 
 import { sql } from "drizzle-orm";
-import { check, index, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 import type { Exif } from "@/lib/exif";
 import type { CritiqueTag } from "@/lib/rooms/protocol";
 import { user } from "./auth-schema";
@@ -82,6 +83,28 @@ export const roomLikes = pgTable("room_likes", {
 }, (table) => [
   primaryKey({ columns: [table.photoId, table.userId] }),
   index("room_likes_user_idx").on(table.userId),
+]);
+
+/**
+ * Each member's latest Challenge Walk, as they shared it with the room: its
+ * mini-challenges and which are ticked. One row per person per room; their
+ * next walk replaces it. Built-in challenges are stored as their English
+ * text, so everyone reads them in their own language.
+ */
+export const roomProgress = pgTable("room_progress", {
+  roomId: text("room_id").notNull().references(() => rooms.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  themeId: text("theme_id").notNull(),
+  title: text("title").notNull(),
+  challenges: text("challenges").array().notNull(),
+  done: boolean("done").array().notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  /** Null while the walk is still going. */
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  primaryKey({ columns: [table.roomId, table.userId] }),
+  index("room_progress_user_idx").on(table.userId),
 ]);
 
 export const roomNotes = pgTable("room_notes", {

@@ -18,7 +18,7 @@ describe("migrations", () => {
     );
     expect(rows.map((r) => r.table_name)).toEqual([
       "account", "blob_trash", "blob_usage", "room_comments", "room_likes", "room_members", "room_notes",
-      "room_photos", "room_ratings", "rooms", "session", "shared_themes", "theme_adds", "theme_reports", "user", "verification",
+      "room_photos", "room_progress", "room_ratings", "rooms", "session", "shared_themes", "theme_adds", "theme_reports", "user", "verification",
     ]);
   });
 
@@ -45,12 +45,14 @@ describe("migrations", () => {
       insert into room_ratings (photo_id, user_id, stars) values ('p1', 'host', 5);
       insert into room_likes (photo_id, user_id) values ('p1', 'host');
       insert into room_notes (id, room_id, user_id, text, tags) values ('n1', 'r1', 'ken', 'Low angle', '{"#LowAngle"}');
+      insert into room_progress (room_id, user_id, theme_id, title, challenges, done, started_at) values ('r1', 'ken', 'reflections', 'Reflections', '{"Find a puddle"}', '{true}', now());
       delete from rooms where id = 'r1';
     `);
     const { rows } = await client.query<{ n: number }>(`
       select (select count(*) from room_members)::int + (select count(*) from room_photos)::int
         + (select count(*) from room_comments)::int + (select count(*) from room_notes)::int
-        + (select count(*) from room_ratings)::int + (select count(*) from room_likes)::int as n
+        + (select count(*) from room_ratings)::int + (select count(*) from room_likes)::int
+        + (select count(*) from room_progress)::int as n
     `);
     expect(rows[0].n).toBe(0);
   });

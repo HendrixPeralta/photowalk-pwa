@@ -10,13 +10,14 @@
 
 import { and, asc, count, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import {
-  isCritiqueTag, isStars, LIMITS, newRoomCode, normalizeRoomCode, ROOM_LIFETIME_MS,
-  type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomPerson, type RoomPhoto, type RoomLikes, type RoomRating, type RoomSnapshot, type RoomSummary,
+  isCritiqueTag, isStars, LIMITS, newRoomCode, normalizeRoomCode, parseWalkProgress, ROOM_LIFETIME_MS,
+  type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomPerson, type RoomPhoto, type RoomLikes, type RoomProgress, type RoomRating,
+  type RoomSnapshot, type RoomSummary, type WalkProgress,
 } from "@/lib/rooms/protocol";
 import type { BlobStore, StoredBlob } from "../blob";
 import type { Db } from "../db";
 import { user as users } from "../db/auth-schema";
-import { blobTrash, blobUsage, roomComments, roomMembers, roomNotes, roomLikes, roomPhotos, roomRatings, rooms } from "../db/rooms-schema";
+import { blobTrash, blobUsage, roomComments, roomMembers, roomNotes, roomLikes, roomPhotos, roomProgress, roomRatings, rooms } from "../db/rooms-schema";
 import { HttpError } from "../http";
 import type { SessionUser } from "../session";
 
@@ -147,6 +148,8 @@ export async function removeMember(deps: RoomDeps, rawCode: string, targetId: st
   const target = await memberRow(db, room.id, targetId);
   if (!target || target.removedAt) throw new HttpError(404, "not_found");
   return db.transaction(async (tx) => {
+    // Their walk progress goes with them either way; their posts stay.
+    await tx.delete(roomProgress).where(and(eq(roomProgress.roomId, room.id), eq(roomProgress.userId, targetId)));
     if (isSelf) {
       await tx.delete(roomMembers).where(and(eq(roomMembers.roomId, room.id), eq(roomMembers.userId, targetId)));
       await bump(tx, room.id);
@@ -289,6 +292,35 @@ export async function likePhoto(deps: RoomDeps, photoId: string, liked: boolean)
     return snapshot(tx, await bump(tx, room.id), user.id);
   });
 }
+
+/**
+ * Shares my Challenge Walk with the room: its mini-challenges and which are
+ * ticked. Replaces whatever I shared before, so a new walk takes over from
+ * the last one. Like a rating it isn't a post: the version moves so the
+ * others see it, but the room's closing date doesn't.
+ */
+export async function shareProgress(deps: RoomDeps, rawCode: string, raw: unknown): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  const progress = parseWalkProgress(raw);
+  if (!progress) throw new HttpError(400, "invalid");
+  const room = await liveRoom(db, rawCode, now);
+  await requireMember(db, room.id, user.id);
+  const values = progressRow(progress);
+  return db.transaction(async (tx) => {
+    await tx.insert(roomProgress).values({ roomId: room.id, userId: user.id, ...values, updatedAt: now })
+      .onConflictDoUpdate({ target: [roomProgress.roomId, roomProgress.userId], set: { ...values, updatedAt: now } });
+    return snapshot(tx, await bump(tx, room.id), user.id);
+  });
+}
+
+const progressRow = (p: WalkProgress) => ({
+  themeId: p.themeId,
+  title: p.title,
+  challenges: p.challenges,
+  done: p.done,
+  startedAt: new Date(p.startedAt),
+  finishedAt: p.finishedAt === null ? null : new Date(p.finishedAt),
+});
 
 export async function addNote(deps: RoomDeps, rawCode: string, text: string, tags: readonly unknown[]): Promise<RoomSnapshot> {
   const { db, user, now } = deps;
@@ -435,6 +467,7 @@ async function snapshot(db: Q, room: RoomRow, viewerId: string): Promise<RoomSna
     ? await db.select({ photoId: roomLikes.photoId, userId: roomLikes.userId })
       .from(roomLikes).where(inArray(roomLikes.photoId, photos.map((p) => p.id)))
     : [];
+  const progressRows = await db.select().from(roomProgress).where(eq(roomProgress.roomId, room.id));
   const likesOf = (photoId: string): RoomLikes => {
     const own = likes.filter((l) => l.photoId === photoId);
     return { count: own.length, mine: own.some((l) => l.userId === viewerId) };
@@ -482,5 +515,18 @@ async function snapshot(db: Q, room: RoomRow, viewerId: string): Promise<RoomSna
       likes: likesOf(p.id),
     })),
     notes: notes.map((n) => ({ id: n.id, userId: n.userId, text: n.text, tags: n.tags, ts: n.createdAt.getTime() })),
+    progress: memberIds.flatMap((id): RoomProgress[] => {
+      const p = progressRows.find((r) => r.userId === id);
+      return p ? [{
+        userId: p.userId,
+        themeId: p.themeId,
+        title: p.title,
+        challenges: p.challenges,
+        done: p.done,
+        startedAt: p.startedAt.getTime(),
+        finishedAt: p.finishedAt?.getTime() ?? null,
+        ts: p.updatedAt.getTime(),
+      }] : [];
+    }),
   };
 }

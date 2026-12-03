@@ -3,7 +3,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { LIMITS, ROOM_LIFETIME_MS, type PhotoMeta } from "@/lib/rooms/protocol";
+import { LIMITS, ROOM_LIFETIME_MS, type PhotoMeta, type WalkProgress } from "@/lib/rooms/protocol";
 import { memoryBlobStore, type BlobStore } from "../blob";
 import type { Db } from "../db";
 import { user } from "../db/auth-schema";
@@ -288,6 +288,69 @@ describe("posting", () => {
     expect(await rooms.roomState(as("ken"), room.code, first.room.version)).toEqual({ changed: false, version: first.room.version });
     await rooms.addNote(as("ana"), room.code, "Meet at the bridge", []);
     expect((await rooms.roomState(as("ken"), room.code, first.room.version)).changed).toBe(true);
+  });
+});
+
+describe("walk progress", () => {
+  const WALK: WalkProgress = {
+    themeId: "reflections", title: "Reflections",
+    challenges: ["Find a puddle", "Shoot a window", "Catch a mirror"],
+    done: [true, false, false], startedAt: T0.getTime(), finishedAt: null,
+  };
+
+  it("shows each member's latest walk to the whole room, without keeping the room open longer", async () => {
+    const room = await roomWith("ken", "mia");
+    const before = await rooms.roomState(as("mia"), room.code, null);
+    if (!before.changed) throw new Error("expected the room");
+    expect(before.room.progress).toEqual([]);
+
+    await rooms.shareProgress(as("ken", later(60_000)), room.code, WALK);
+    await rooms.shareProgress(as("ana", later(90_000)), room.code, { ...WALK, themeId: "mine", title: "My theme", challenges: ["Red door"], done: [false] });
+    const seen = await rooms.roomState(as("mia"), room.code, before.room.version);
+    if (!seen.changed) throw new Error("expected the room");
+    // Member order: the host first.
+    expect(seen.room.progress?.map((p) => p.userId)).toEqual(["ana", "ken"]);
+    expect(seen.room.progress?.[1]).toEqual({ ...WALK, userId: "ken", ts: later(60_000).getTime() });
+    expect(seen.room.lastActivityAt).toBe(before.room.lastActivityAt);
+  });
+
+  it("replaces a member's walk with each update, and keeps it once finished", async () => {
+    const room = await roomWith("ken");
+    await rooms.shareProgress(as("ken"), room.code, WALK);
+    await rooms.shareProgress(as("ken"), room.code, { ...WALK, done: [true, true, false] });
+    const finished = await rooms.shareProgress(as("ken"), room.code, { ...WALK, done: [true, true, true], finishedAt: later(3_600_000).getTime() });
+    expect(finished.progress).toHaveLength(1);
+    expect(finished.progress?.[0]).toMatchObject({ done: [true, true, true], finishedAt: later(3_600_000).getTime() });
+    // The next walk takes over.
+    const next = await rooms.shareProgress(as("ken"), room.code, { ...WALK, startedAt: later(DAYS(1)).getTime(), done: [false, false, false] });
+    expect(next.progress?.[0]).toMatchObject({ startedAt: later(DAYS(1)).getTime(), finishedAt: null, done: [false, false, false] });
+  });
+
+  it("drops a member's walk when they leave or are removed", async () => {
+    const room = await roomWith("ken", "mia");
+    await rooms.shareProgress(as("ken"), room.code, WALK);
+    await rooms.shareProgress(as("mia"), room.code, WALK);
+    await rooms.removeMember(as("ken"), room.code, "ken");
+    const afterRemove = await rooms.removeMember(as("ana"), room.code, "mia");
+    expect(afterRemove?.progress).toEqual([]);
+    // Coming back starts with nothing shared.
+    const back = await rooms.joinRoom(as("ken"), room.code);
+    expect(back.progress).toEqual([]);
+  });
+
+  it("refuses outsiders and walks that don't add up", async () => {
+    const room = await roomWith("ken");
+    await expect(rooms.shareProgress(as("zoe"), room.code, WALK)).rejects.toMatchObject({ status: 403, code: "not_member" });
+    for (const bad of [
+      { ...WALK, done: [true] },
+      { ...WALK, challenges: [], done: [] },
+      { ...WALK, challenges: ["x".repeat(LIMITS.challengeText + 1), "b", "c"] },
+      { ...WALK, finishedAt: WALK.startedAt - 1 },
+      { ...WALK, title: " " },
+      null,
+    ]) {
+      await expect(rooms.shareProgress(as("ken"), room.code, bad)).rejects.toMatchObject({ status: 400, code: "invalid" });
+    }
   });
 });
 

@@ -6,6 +6,7 @@ import { apiCall, postJson } from "./apiCall";
 import { accountsEnabled } from "./authApi";
 import {
   isRoomError, type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomError, type RoomPhoto, type RoomSnapshot, type RoomSummary,
+  type WalkProgress,
 } from "./rooms/protocol";
 
 export type RoomsFailure = RoomError | "offline" | "server";
@@ -44,6 +45,9 @@ export const roomsApi = {
   like: (photoId: string, liked: boolean) => call<{ room: RoomSnapshot }>("/api/rooms/likes/", post({ photoId, liked })),
   note: (code: string, text: string, tags: readonly CritiqueTag[]) =>
     call<{ room: RoomSnapshot }>("/api/rooms/notes/", post({ code, text, tags })),
+  /** Shares my Challenge Walk with the room, replacing what I shared before. */
+  progress: (code: string, progress: WalkProgress) =>
+    call<{ room: RoomSnapshot }>(`/api/rooms/progress/?code=${q(code)}`, post(progress)),
 
   /** A room photo's picture. */
   async photo(photoId: string): Promise<RoomsResult<Blob>> {

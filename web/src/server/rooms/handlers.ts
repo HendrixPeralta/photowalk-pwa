@@ -17,6 +17,7 @@
 //   POST   /api/rooms/ratings/  { photoId, stars }   rate (null: unrate)  { room }
 //   POST   /api/rooms/likes/    { photoId, liked }   like or unlike       { room }
 //   POST   /api/rooms/notes/  { code, text, tags }             { room }
+//   POST   /api/rooms/progress/?code= WalkProgress  share my walk  { room }
 
 import type { Exif } from "@/lib/exif";
 import { isStars, LIMITS, type PhotoMeta } from "@/lib/rooms/protocol";
@@ -97,6 +98,8 @@ export async function handleRoomsRequest(req: Request, deps: () => Promise<RoomD
       if (!Array.isArray(tags)) throw new HttpError(400, "invalid");
       return Response.json({ room: await service.addNote(await deps(), stringField(body, "code"), stringField(body, "text"), tags) });
     }
+    case "POST /api/rooms/progress":
+      return Response.json({ room: await service.shareProgress(await deps(), q("code"), await jsonBody(req)) });
     default:
       throw new HttpError(404, "not_found");
   }

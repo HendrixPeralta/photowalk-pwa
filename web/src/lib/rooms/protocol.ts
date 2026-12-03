@@ -75,6 +75,10 @@ export const LIMITS = {
   /** A 900px JPEG is far below this; it bounds what a client can make the server store. */
   photoBytes: 1_500_000,
   photoSide: 1000,
+  /** A custom theme holds up to 30 mini-challenges. */
+  challengesPerWalk: 30,
+  challengeText: 200,
+  walkTitle: 80,
 } as const;
 
 /** A room closes this long after its last photo, note or comment. */
@@ -140,6 +144,53 @@ export interface RoomNote {
   ts: number;
 }
 
+/**
+ * A member's Challenge Walk as they shared it: the theme, its mini-challenges
+ * and which are ticked. Built-in themes send their English text, which each
+ * person reads translated; custom themes send the owner's own words.
+ */
+export interface WalkProgress {
+  themeId: string;
+  title: string;
+  challenges: string[];
+  /** In step with challenges. */
+  done: boolean[];
+  startedAt: number;
+  /** Null while the walk is going. */
+  finishedAt: number | null;
+}
+
+const isTime = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0;
+const isText = (value: unknown, max: number): value is string =>
+  typeof value === "string" && value.trim().length > 0 && value.length <= max;
+
+/** Walk progress from a request, within the limits, or null when it isn't any. */
+export function parseWalkProgress(raw: unknown): WalkProgress | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as Record<string, unknown>;
+  const { challenges, done, startedAt, finishedAt } = p;
+  if (!isText(p.themeId, LIMITS.themeId) || !isText(p.title, LIMITS.walkTitle)) return null;
+  if (!Array.isArray(challenges) || !challenges.length || challenges.length > LIMITS.challengesPerWalk) return null;
+  if (!challenges.every((c) => isText(c, LIMITS.challengeText))) return null;
+  if (!Array.isArray(done) || done.length !== challenges.length || !done.every((d) => typeof d === "boolean")) return null;
+  if (!isTime(startedAt)) return null;
+  if (finishedAt !== null && !(isTime(finishedAt) && finishedAt >= startedAt)) return null;
+  return {
+    themeId: p.themeId as string,
+    title: (p.title as string).trim(),
+    challenges: (challenges as string[]).map((c) => c.trim()),
+    done: [...(done as boolean[])],
+    startedAt,
+    finishedAt,
+  };
+}
+
+export interface RoomProgress extends WalkProgress {
+  userId: string;
+  /** When they last ticked, unticked, started or finished. */
+  ts: number;
+}
+
 export interface RoomSnapshot {
   code: string;
   theme: string;
@@ -157,6 +208,11 @@ export interface RoomSnapshot {
   photos: RoomPhoto[];
   /** Oldest first. */
   notes: RoomNote[];
+  /**
+   * Each current member's latest Challenge Walk, in member order. Missing
+   * from rooms cached before walk progress was shared.
+   */
+  progress?: RoomProgress[];
 }
 
 /** One line per room in "Active rooms". */
