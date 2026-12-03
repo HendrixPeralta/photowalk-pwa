@@ -5,10 +5,11 @@ import type { RoomGroupWalk, RoomSnapshot } from "@/lib/rooms/protocol";
 import { roomsApi } from "@/lib/roomsApi";
 import { computeElapsedHours } from "@/lib/walk";
 import { useAccount } from "@/state/account";
-import { update, useAppStore } from "@/state/appStore";
+import { getData, update, useAppStore } from "@/state/appStore";
 import { defaultState } from "@/state/defaults";
 import type { ActiveWalk } from "@/state/types";
-import { joinedWalk, planOf, resetGroupWalkSync, startGroupWalkSync } from "./groupWalk";
+import { useToasts } from "@/state/ui";
+import { joinedWalk, planOf, resetGroupWalkSync, startGroupWalk, startGroupWalkSync } from "./groupWalk";
 import { useRoom } from "./roomStore";
 
 vi.mock("./roomImages", () => ({ pruneRoomImages: vi.fn(async () => {}) }));
@@ -44,6 +45,17 @@ describe("the plan a group walk hands out", () => {
     const custom = { id: "mine", title: "赤いもの", brief: "赤を探す", concepts: [], challenges: ["赤いドア", "赤い傘"] };
     expect(planOf(walk({ themeId: "mine", challengePicks: [0, 1], challengesChecked: [false, false] }), custom))
       .toMatchObject({ title: "赤いもの", challenges: ["赤いドア", "赤い傘"], picks: [] });
+  });
+});
+
+describe("starting a group walk", () => {
+  it("asks to finish the walk already running first, and leaves it be", () => {
+    useAppStore.setState(defaultState(), true);
+    useToasts.setState({ toasts: [] });
+    update((d) => { d.activeWalk = walk({ startedAt: 1_000 }); });
+    startGroupWalk("ABC234");
+    expect(useToasts.getState().toasts.map((toast) => toast.message)).toEqual(["Finish your current walk first."]);
+    expect(getData().activeWalk?.group).toBeUndefined();
   });
 });
 

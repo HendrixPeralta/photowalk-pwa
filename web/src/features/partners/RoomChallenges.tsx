@@ -18,7 +18,6 @@ export function RoomChallenges({ room }: { room: RoomSnapshot }) {
   const gw = room.groupWalk ?? null;
   const now = useNow(15_000);
   const open = gw ? groupWalkOpen(gw, now) : false;
-  const walking = useAppStore((s) => Boolean(s.activeWalk?.startedAt));
 
   // A card like the ones on the Walks screen: a caps label, then what's in it.
   return (
@@ -31,7 +30,8 @@ export function RoomChallenges({ room }: { room: RoomSnapshot }) {
           {t("Walk together: everyone who joins gets the same theme, mini-challenges and clock.")}
         </p>
       )}
-      {!open && !walking && (
+      {/* Shown during a walk too: tapping it then says to finish that walk first. */}
+      {!open && (
         <button type="button" className="btn btn-ghost btn-sm group-walk-start" onClick={() => startGroupWalk(room.code)}>
           {t("Start a group walk")}
         </button>
