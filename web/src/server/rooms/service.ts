@@ -10,14 +10,14 @@
 
 import { and, asc, count, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import {
-  isCritiqueTag, isStars, LIMITS, newRoomCode, normalizeRoomCode, parseWalkProgress, ROOM_LIFETIME_MS,
-  type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomPerson, type RoomPhoto, type RoomLikes, type RoomProgress, type RoomRating,
-  type RoomSnapshot, type RoomSummary, type WalkProgress,
+  groupWalkOpen, isCritiqueTag, isStars, isTicks, LIMITS, newRoomCode, normalizeRoomCode, parseGroupWalkPlan, ROOM_LIFETIME_MS,
+  type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomGroupWalk, type RoomPerson, type RoomPhoto, type RoomLikes, type RoomRating,
+  type RoomSnapshot, type RoomSummary,
 } from "@/lib/rooms/protocol";
 import type { BlobStore, StoredBlob } from "../blob";
 import type { Db } from "../db";
 import { user as users } from "../db/auth-schema";
-import { blobTrash, blobUsage, roomComments, roomMembers, roomNotes, roomLikes, roomPhotos, roomProgress, roomRatings, rooms } from "../db/rooms-schema";
+import { blobTrash, blobUsage, roomComments, roomMembers, roomNotes, roomLikes, roomPhotos, roomRatings, rooms, roomWalks, roomWalkTicks } from "../db/rooms-schema";
 import { HttpError } from "../http";
 import type { SessionUser } from "../session";
 
@@ -60,6 +60,9 @@ export async function listMyRooms({ db, user, now }: RoomDeps): Promise<RoomSumm
     .where(inArray(roomPhotos.roomId, ids)).groupBy(roomPhotos.roomId);
   const memberCounts = await db.select({ roomId: roomMembers.roomId, n: count() }).from(roomMembers)
     .where(and(inArray(roomMembers.roomId, ids), isNull(roomMembers.removedAt))).groupBy(roomMembers.roomId);
+  const walks = await db.select({ roomId: roomWalks.roomId, closedAt: roomWalks.closedAt, endsAt: roomWalks.endsAt })
+    .from(roomWalks).where(inArray(roomWalks.roomId, ids));
+  const walkOpenIn = new Set(walks.filter((w) => w.closedAt === null && w.endsAt > now).map((w) => w.roomId));
   const photosIn = new Map(photoCounts.map((r) => [r.roomId, r.n]));
   const membersIn = new Map(memberCounts.map((r) => [r.roomId, r.n]));
   return mine.map(({ room }) => ({
@@ -70,6 +73,7 @@ export async function listMyRooms({ db, user, now }: RoomDeps): Promise<RoomSumm
     memberCount: membersIn.get(room.id) ?? 0,
     lastActivityAt: room.lastActivityAt.getTime(),
     expiresAt: room.lastActivityAt.getTime() + ROOM_LIFETIME_MS,
+    walkOpen: walkOpenIn.has(room.id),
   }));
 }
 
@@ -148,8 +152,6 @@ export async function removeMember(deps: RoomDeps, rawCode: string, targetId: st
   const target = await memberRow(db, room.id, targetId);
   if (!target || target.removedAt) throw new HttpError(404, "not_found");
   return db.transaction(async (tx) => {
-    // Their walk progress goes with them either way; their posts stay.
-    await tx.delete(roomProgress).where(and(eq(roomProgress.roomId, room.id), eq(roomProgress.userId, targetId)));
     if (isSelf) {
       await tx.delete(roomMembers).where(and(eq(roomMembers.roomId, room.id), eq(roomMembers.userId, targetId)));
       await bump(tx, room.id);
@@ -293,34 +295,78 @@ export async function likePhoto(deps: RoomDeps, photoId: string, liked: boolean)
   });
 }
 
+/* ---------- Group walks ---------- */
+
 /**
- * Shares my Challenge Walk with the room: its mini-challenges and which are
- * ticked. Replaces whatever I shared before, so a new walk takes over from
- * the last one. Like a rating it isn't a post: the version moves so the
- * others see it, but the room's closing date doesn't.
+ * Starts the room's group walk now, with me in it: one theme, one list of
+ * mini-challenges and one clock for everyone who joins. Replaces the last
+ * one once it's over; while one is still open, join that instead. It counts
+ * as activity, like a post.
  */
-export async function shareProgress(deps: RoomDeps, rawCode: string, raw: unknown): Promise<RoomSnapshot> {
+export async function startGroupWalk(deps: RoomDeps, rawCode: string, raw: unknown): Promise<RoomSnapshot> {
   const { db, user, now } = deps;
-  const progress = parseWalkProgress(raw);
-  if (!progress) throw new HttpError(400, "invalid");
+  const plan = parseGroupWalkPlan(raw);
+  if (!plan) throw new HttpError(400, "invalid");
   const room = await liveRoom(db, rawCode, now);
   await requireMember(db, room.id, user.id);
-  const values = progressRow(progress);
   return db.transaction(async (tx) => {
-    await tx.insert(roomProgress).values({ roomId: room.id, userId: user.id, ...values, updatedAt: now })
-      .onConflictDoUpdate({ target: [roomProgress.roomId, roomProgress.userId], set: { ...values, updatedAt: now } });
+    const [current] = await tx.select().from(roomWalks).where(eq(roomWalks.roomId, room.id));
+    if (current && current.closedAt === null && current.endsAt > now) throw new HttpError(409, "walk_open");
+    if (current) await tx.delete(roomWalks).where(eq(roomWalks.id, current.id));
+    const id = newId();
+    await tx.insert(roomWalks).values({
+      id, roomId: room.id, starterId: user.id, ...plan,
+      startedAt: now, endsAt: new Date(now.getTime() + plan.durationMin * 60_000),
+    });
+    await tx.insert(roomWalkTicks).values({ walkId: id, userId: user.id, done: plan.challenges.map(() => false), joinedAt: now, updatedAt: now });
+    return snapshot(tx, await bump(tx, room.id, now), user.id);
+  });
+}
+
+/** Joins the room's open group walk. Joining again keeps what I've ticked. */
+export async function joinGroupWalk(deps: RoomDeps, walkId: string): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  const { walk, room } = await liveWalk(db, walkId, now);
+  await requireMember(db, room.id, user.id);
+  if (!groupWalkOpen({ closedAt: walk.closedAt?.getTime() ?? null, endsAt: walk.endsAt.getTime() }, now.getTime())) {
+    throw new HttpError(409, "walk_closed");
+  }
+  return db.transaction(async (tx) => {
+    await tx.insert(roomWalkTicks).values({ walkId: walk.id, userId: user.id, done: walk.challenges.map(() => false), joinedAt: now, updatedAt: now })
+      .onConflictDoNothing();
     return snapshot(tx, await bump(tx, room.id), user.id);
   });
 }
 
-const progressRow = (p: WalkProgress) => ({
-  themeId: p.themeId,
-  title: p.title,
-  challenges: p.challenges,
-  done: p.done,
-  startedAt: new Date(p.startedAt),
-  finishedAt: p.finishedAt === null ? null : new Date(p.finishedAt),
-});
+/**
+ * Which of the group walk's mini-challenges I've done. Only for people who
+ * joined, and still taken after it ends, so a tick sent late isn't lost.
+ */
+export async function tickGroupWalk(deps: RoomDeps, walkId: string, done: unknown): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  const { walk, room } = await liveWalk(db, walkId, now);
+  await requireMember(db, room.id, user.id);
+  if (!isTicks(done, walk.challenges.length)) throw new HttpError(400, "invalid");
+  return db.transaction(async (tx) => {
+    const updated = await tx.update(roomWalkTicks).set({ done, updatedAt: now })
+      .where(and(eq(roomWalkTicks.walkId, walk.id), eq(roomWalkTicks.userId, user.id)))
+      .returning({ userId: roomWalkTicks.userId });
+    if (!updated.length) throw new HttpError(403, "forbidden");
+    return snapshot(tx, await bump(tx, room.id), user.id);
+  });
+}
+
+/** The starter finished: nobody else can join. Those already walking carry on to the end. */
+export async function closeGroupWalk(deps: RoomDeps, walkId: string): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  const { walk, room } = await liveWalk(db, walkId, now);
+  await requireMember(db, room.id, user.id);
+  if (walk.starterId !== user.id) throw new HttpError(403, "forbidden");
+  return db.transaction(async (tx) => {
+    if (walk.closedAt === null) await tx.update(roomWalks).set({ closedAt: now }).where(eq(roomWalks.id, walk.id));
+    return snapshot(tx, await bump(tx, room.id), user.id);
+  });
+}
 
 export async function addNote(deps: RoomDeps, rawCode: string, text: string, tags: readonly unknown[]): Promise<RoomSnapshot> {
   const { db, user, now } = deps;
@@ -402,6 +448,14 @@ async function livePhoto(db: Q, photoId: string, now: Date) {
   return found;
 }
 
+async function liveWalk(db: Q, walkId: string, now: Date) {
+  const [found] = await db.select({ walk: roomWalks, room: rooms }).from(roomWalks)
+    .innerJoin(rooms, eq(rooms.id, roomWalks.roomId))
+    .where(and(eq(roomWalks.id, walkId), gt(rooms.lastActivityAt, cutoff(now))));
+  if (!found) throw new HttpError(404, "not_found");
+  return found;
+}
+
 async function memberRow(db: Q, roomId: string, userId: string) {
   const [row] = await db.select().from(roomMembers).where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.userId, userId)));
   return row ?? null;
@@ -467,7 +521,10 @@ async function snapshot(db: Q, room: RoomRow, viewerId: string): Promise<RoomSna
     ? await db.select({ photoId: roomLikes.photoId, userId: roomLikes.userId })
       .from(roomLikes).where(inArray(roomLikes.photoId, photos.map((p) => p.id)))
     : [];
-  const progressRows = await db.select().from(roomProgress).where(eq(roomProgress.roomId, room.id));
+  const [walk] = await db.select().from(roomWalks).where(eq(roomWalks.roomId, room.id));
+  const ticks = walk
+    ? await db.select().from(roomWalkTicks).where(eq(roomWalkTicks.walkId, walk.id)).orderBy(asc(roomWalkTicks.joinedAt))
+    : [];
   const likesOf = (photoId: string): RoomLikes => {
     const own = likes.filter((l) => l.photoId === photoId);
     return { count: own.length, mine: own.some((l) => l.userId === viewerId) };
@@ -484,7 +541,7 @@ async function snapshot(db: Q, room: RoomRow, viewerId: string): Promise<RoomSna
 
   const active = members.map((m) => m.userId);
   const memberIds = active.includes(room.hostId) ? [room.hostId, ...active.filter((id) => id !== room.hostId)] : active;
-  const peopleIds = [...new Set([...memberIds, ...photos.map((p) => p.userId), ...comments.map((c) => c.userId), ...notes.map((n) => n.userId)])];
+  const peopleIds = [...new Set([...memberIds, ...(walk ? [walk.starterId] : []), ...photos.map((p) => p.userId), ...comments.map((c) => c.userId), ...notes.map((n) => n.userId)])];
   const peopleRows = peopleIds.length
     ? await db.select({ id: users.id, name: users.name, image: users.image }).from(users).where(inArray(users.id, peopleIds))
     : [];
@@ -515,18 +572,23 @@ async function snapshot(db: Q, room: RoomRow, viewerId: string): Promise<RoomSna
       likes: likesOf(p.id),
     })),
     notes: notes.map((n) => ({ id: n.id, userId: n.userId, text: n.text, tags: n.tags, ts: n.createdAt.getTime() })),
-    progress: memberIds.flatMap((id): RoomProgress[] => {
-      const p = progressRows.find((r) => r.userId === id);
-      return p ? [{
-        userId: p.userId,
-        themeId: p.themeId,
-        title: p.title,
-        challenges: p.challenges,
-        done: p.done,
-        startedAt: p.startedAt.getTime(),
-        finishedAt: p.finishedAt?.getTime() ?? null,
-        ts: p.updatedAt.getTime(),
-      }] : [];
-    }),
+    groupWalk: walk ? groupWalkOf(walk, ticks.filter((tk) => memberIds.includes(tk.userId))) : null,
+  };
+}
+
+function groupWalkOf(walk: typeof roomWalks.$inferSelect, ticks: (typeof roomWalkTicks.$inferSelect)[]): RoomGroupWalk {
+  return {
+    id: walk.id,
+    starterId: walk.starterId,
+    themeId: walk.themeId,
+    title: walk.title,
+    brief: walk.brief,
+    challenges: walk.challenges,
+    picks: walk.picks,
+    durationMin: walk.durationMin,
+    startedAt: walk.startedAt.getTime(),
+    endsAt: walk.endsAt.getTime(),
+    closedAt: walk.closedAt?.getTime() ?? null,
+    ticks: ticks.map((tk) => ({ userId: tk.userId, done: tk.done })),
   };
 }

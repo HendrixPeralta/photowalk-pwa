@@ -1,7 +1,7 @@
 // Walk Partners rooms: who is in each room, the photos posted to it (the
 // pictures themselves are in private Vercel Blob, under blob_pathname), and
-// the comments, likes, star ratings and critique notes on them, and each
-// member's Challenge Walk progress. A room is deleted 30 days after
+// the comments, likes, star ratings and critique notes on them, and the
+// room's group walk with each member's ticks. A room is deleted 30 days after
 // its last activity, or when its host closes it; everything in it goes with
 // it (on delete cascade), and its pictures are queued in blob_trash.
 
@@ -86,25 +86,40 @@ export const roomLikes = pgTable("room_likes", {
 ]);
 
 /**
- * Each member's latest Challenge Walk, as they shared it with the room: its
- * mini-challenges and which are ticked. One row per person per room; their
- * next walk replaces it. Built-in challenges are stored as their English
- * text, so everyone reads them in their own language.
+ * The room's group walk: one theme, one list of mini-challenges and one clock
+ * for everyone who joins. A room has at most one; starting the next replaces
+ * the last (and its ticks). Built-in challenges are stored as their English
+ * text plus their place in the theme, so everyone reads them in their own
+ * language. Joining stays open until the starter finishes or time is up.
  */
-export const roomProgress = pgTable("room_progress", {
-  roomId: text("room_id").notNull().references(() => rooms.id, { onDelete: "cascade" }),
-  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+export const roomWalks = pgTable("room_walks", {
+  id: text("id").primaryKey(),
+  roomId: text("room_id").notNull().unique().references(() => rooms.id, { onDelete: "cascade" }),
+  starterId: text("starter_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   themeId: text("theme_id").notNull(),
   title: text("title").notNull(),
+  brief: text("brief").notNull().default(""),
   challenges: text("challenges").array().notNull(),
-  done: boolean("done").array().notNull(),
+  /** Each challenge's place in a built-in theme's list; empty for a custom theme. */
+  picks: integer("picks").array().notNull(),
+  durationMin: integer("duration_min").notNull(),
   startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
-  /** Null while the walk is still going. */
-  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  /** Set when the starter finishes early: nobody else can join after that. */
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+}, (table) => [index("room_walks_starter_idx").on(table.starterId)]);
+
+/** Who joined a group walk, and which of its mini-challenges they've ticked. */
+export const roomWalkTicks = pgTable("room_walk_ticks", {
+  walkId: text("walk_id").notNull().references(() => roomWalks.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  /** In step with the walk's challenges. */
+  done: boolean("done").array().notNull(),
+  joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
-  primaryKey({ columns: [table.roomId, table.userId] }),
-  index("room_progress_user_idx").on(table.userId),
+  primaryKey({ columns: [table.walkId, table.userId] }),
+  index("room_walk_ticks_user_idx").on(table.userId),
 ]);
 
 export const roomNotes = pgTable("room_notes", {
