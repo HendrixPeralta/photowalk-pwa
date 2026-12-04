@@ -287,8 +287,14 @@ function PersonModal({ userId, isHost }: { userId: string; isHost: boolean }) {
         {userId === room.hostId && <span className="chip chip-muted">{t("Host")}</span>}
       </div>
       {isHost && userId !== room.hostId && (
-        <button type="button" className="btn btn-danger" onClick={() => openModal(<RemoveMemberModal name={name} userId={userId} />)}>
-          {t("Remove from room")}
+        <button
+          type="button"
+          className="btn btn-danger"
+          aria-label={t("Remove from room")}
+          title={t("Remove from room")}
+          onClick={() => openModal(<RemoveMemberModal name={name} userId={userId} />)}
+        >
+          <Icon name="close" />
         </button>
       )}
     </>
