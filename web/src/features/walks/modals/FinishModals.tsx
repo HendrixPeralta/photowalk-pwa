@@ -14,7 +14,7 @@ export function ConfirmCompleteModal({ onConfirm }: { onConfirm: () => void }) {
       <p className="muted">{t("This ends the walk and saves your time. You can't undo this.")}</p>
       <div className="theme-actions theme-actions-row">
         <button type="button" className="btn btn-ghost" onClick={closeModal}>{t("Keep Shooting")}</button>
-        <button type="button" className="btn btn-danger" onClick={onConfirm}>{t("Complete Walk")}</button>
+        <button type="button" className="btn btn-danger-solid" onClick={onConfirm}>{t("Complete Walk")}</button>
       </div>
     </>
   );

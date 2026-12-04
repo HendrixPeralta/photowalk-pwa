@@ -184,13 +184,13 @@ button, input, select {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 50%;
-  background: transparent;
-  color: var(--accent-strong);
+  background: var(--surface-4);
+  color: var(--text-dim);
   cursor: pointer;
 }
 .icon-btn svg { width: 20px; height: 20px; }
@@ -232,6 +232,28 @@ button, input, select {
 }
 .sort-filter:hover { color: var(--text); }
 .sort-filter.active { color: var(--accent-strong); border-bottom-color: var(--accent); }
+/* Every tab and mode switch is a small sort link: segmented controls, the
+   Analysis readout tabs and their sub-tabs all share this one look. */
+.segment, .readout-tab, .sub-tab {
+  flex: 0 0 auto;
+  min-height: 0;
+  padding: 2px 0;
+  margin: 0;
+  border: none;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text-dim);
+  font-family: var(--font-data);
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.segment:hover, .readout-tab:hover, .sub-tab:hover { color: var(--text); }
+.segment.active, .readout-tab.active, .sub-tab.active { background: none; color: var(--accent-strong); border-bottom-color: var(--accent); }
+.segment:disabled { cursor: not-allowed; }
+.segment:focus-visible, .readout-tab:focus-visible, .sub-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .subsection-title {
   font-family: var(--font-display);
@@ -273,13 +295,36 @@ button, input, select {
 .theme-btn-row > .btn { flex: 1; }
 .theme-btn-row > .btn-icon-only { flex: 0 0 auto; }
 
-.btn-primary { background: var(--surface-3); color: var(--text); border-color: var(--border); }
-.btn-primary:hover { border-color: var(--accent); }
 .btn-accent { background: var(--accent); color: var(--accent-contrast); }
 .btn-accent:hover { background: var(--accent-strong); }
-.btn-ghost { background: transparent; color: var(--accent-strong); border-color: var(--border); }
-.btn-ghost:hover { border-color: var(--accent); }
-.btn-danger { background: transparent; color: var(--danger); border-color: var(--danger); width: 100%; margin-top: 6px; }
+/* Every secondary action (alternative, cancel, back, inline, Post) is the one
+   brass compact button, the look the room rows started with. */
+.btn-primary, .btn-ghost {
+  min-height: 32px;
+  padding: 6px 12px;
+  background: var(--surface-4);
+  border-color: var(--border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--accent-strong);
+  font-size: 13px;
+}
+.btn-primary:hover, .btn-ghost:hover { border-color: var(--accent); }
+/* Delete and leave are a round red icon; the button's text moves to its
+   aria-label. Confirming a delete or ending a walk stays the solid red button. */
+.btn-danger {
+  flex: none;
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border-color: var(--border-strong);
+  border-radius: 50%;
+  color: var(--danger);
+  margin-top: 6px;
+}
+.btn-danger svg { width: 22px; height: 22px; }
 .btn-danger-solid { background: var(--danger); color: var(--accent-contrast); border-color: var(--danger); width: 100%; margin-top: 6px; }
 .btn-danger-solid:hover { filter: brightness(0.92); }
 .btn-icon-only { flex: 0 0 auto; width: 44px; padding: 11px; }
@@ -370,10 +415,11 @@ button, input, select {
 .goal-hours-input {
   width: 64px;
   flex-shrink: 0;
+  height: 42px;
   background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 8px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 0 6px;
   font-size: 0.85rem;
   text-align: center;
   color: var(--text);
@@ -511,16 +557,7 @@ p.market-challenges { padding-left: 0; }
 /* Title on its own row, then hours + button: three fields side by side leave the
    name unreadably narrow on a phone. */
 .reward-form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.reward-form .text-input {
-  width: 100%;
-  padding: 10px 12px;
-  min-height: 44px;
-  background: var(--surface-0);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  margin-bottom: 10px;
-}
+.reward-form .text-input { width: 100%; }
 .text-input:focus, select:focus, .btn:focus-visible {
   outline: none;
   border-color: var(--accent);
@@ -670,15 +707,18 @@ p.market-challenges { padding-left: 0; }
   text-align: left;
   background: var(--surface-1);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 14px;
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
+  color: var(--text);
+  font: inherit;
   cursor: pointer;
 }
 
 /* The launcher keeps a clear gap to the card below. */
 #quickStart { margin-bottom: 16px; }
 
-.quick-card strong { font-size: 0.95rem; }
+/* Same card as Learn's tutorial cards: display-face title, dim line under it. */
+.quick-card strong { font-family: var(--font-display); font-size: 1.1rem; }
 .quick-card span { font-size: 0.78rem; color: var(--text-dim); }
 .quick-card-accent { border-color: var(--accent); }
 .quick-card-accent strong { color: var(--accent-strong); }
@@ -696,28 +736,10 @@ p.market-challenges { padding-left: 0; }
 /* Segmented control */
 .segmented {
   display: flex;
-  gap: 2px;
-  padding: 2px;
-  background: var(--surface-0);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  align-items: baseline;
+  gap: 14px;
   margin-bottom: 12px;
 }
-.segment {
-  flex: 1;
-  padding: 9px 8px;
-  min-height: 38px;
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--text-dim);
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.segment.active { background: var(--accent); color: var(--accent-contrast); }
-.segment:disabled { cursor: not-allowed; }
 
 .hint { font-size: 12px; line-height: 16px; color: var(--text-dim); margin: 6px 0 14px; }
 
@@ -728,7 +750,6 @@ p.market-challenges { padding-left: 0; }
   margin-bottom: 14px;
   font-size: 0.88rem;
 }
-.field-row select { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; }
 
 /* Theme card */
 .theme-card {
@@ -868,8 +889,6 @@ p.market-challenges { padding-left: 0; }
   cursor: pointer;
 }
 .chip-btn.active { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); font-weight: 500; }
-/* Analysis rounds off its controls; elsewhere they keep the squarer edge. */
-[data-view="analyze"] :is(.btn, .chip-btn, .chip-select) { border-radius: var(--radius-lg); }
 /* Starts the right-hand utility group: everything after it hugs the edge. */
 .chip-btn-push { margin-left: auto; }
 .chip-btn-icon { display: inline-flex; align-items: center; justify-content: center; width: 34px; padding: 0; }
@@ -903,49 +922,18 @@ p.market-challenges { padding-left: 0; }
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
-.readout-tab-bar { display: flex; border-bottom: 1px solid var(--border); }
-.readout-tab {
-  flex: 1;
-  padding: 12px 8px;
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  color: var(--text-dim);
-  font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.readout-tab.active { color: var(--accent-strong); border-bottom-color: var(--accent); }
-.readout-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.readout-tab-bar { display: flex; gap: 14px; padding: 12px 12px 0; }
 .readout-panel { padding: 14px 12px; }
 .readout-panel > .help-head:first-child { margin-top: 0; }
 /* Advanced's own tabs: a lighter, scrolling row under the main tabs. */
 .sub-tab-bar {
   display: flex;
-  margin: -6px 0 14px;
-  border-bottom: 1px solid var(--border);
+  gap: 14px;
+  margin: -4px 0 14px;
   overflow-x: auto;
   scrollbar-width: none;
 }
 .sub-tab-bar::-webkit-scrollbar { display: none; }
-.sub-tab {
-  flex: 1 0 auto;
-  padding: 8px 5px;
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  color: var(--text-dim);
-  font-family: var(--font-data);
-  font-size: 12px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.sub-tab.active { color: var(--text); border-bottom-color: var(--accent); }
-@media (max-width: 400px) { .sub-tab { padding: 8px 3px; font-size: 11px; } }
-.sub-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* Scopes. Deliberately dark in both themes: a waveform trace is a thin bright
    line, and it disappears on a light background. */
@@ -1054,17 +1042,24 @@ p.market-challenges { padding-left: 0; }
 .exif-list dd { margin: 0; font-weight: 600; }
 .exif-link { color: var(--accent-strong); }
 
-.text-input {
+/* Every field is the pill the room comment box started as. Multi-line text
+   can't sit in a full pill, so a textarea keeps the same look with a softer
+   corner. */
+.text-input, .field-row select, .comment-form input {
   display: block;
   width: 100%;
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 11px 12px;
+  height: 42px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 0 14px;
   margin-bottom: 10px;
+  color: var(--text);
   font-size: 0.9rem;
 }
-input[type="file"].text-input { padding: 8px; }
+textarea.text-input { height: auto; padding: 11px 14px; border-radius: 21px; }
+input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
+.field-row select { width: auto; margin: 0; }
 
 /* Album */
 .album-toolbar { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; }
@@ -1078,10 +1073,10 @@ input[type="file"].text-input { padding: 8px; }
   width: 44px;
   height: 44px;
   padding: 0;
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text-dim);
+  background: var(--surface-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text);
   cursor: pointer;
 }
 .filter-toggle svg { width: 20px; height: 20px; }
@@ -1356,7 +1351,7 @@ input[type="file"].text-input { padding: 8px; }
 .comment-list { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; max-height: 160px; overflow-y: auto; }
 .comment { font-size: 0.85rem; margin: 0; }
 .comment-form { display: flex; flex-direction: column; gap: 8px; }
-.comment-form input { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 10px; }
+.comment-form input { margin: 0; }
 
 /* Bottom nav */
 .bottom-nav {
@@ -1438,15 +1433,27 @@ input[type="file"].text-input { padding: 8px; }
   animation: modal-float-in 180ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) { .modal-card { animation: none; } }
+/* Every close (modal, drawer, toast, comment sheet) is the brass rounded
+   square the room rows use for their small actions. */
+.modal-close, .drawer-close, .toast-close, .room-comment-close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-4);
+  color: var(--accent-strong);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.modal-close:hover, .drawer-close:hover, .toast-close:hover, .room-comment-close:hover { border-color: var(--accent); }
 .modal-close {
   position: absolute;
   top: 10px; right: 14px;
-  background: none;
-  border: none;
-  color: var(--text-dim);
-  font-size: 1.6rem;
-  line-height: 1;
-  cursor: pointer;
 }
 
 /* Profile drawer & settings */
@@ -1483,12 +1490,6 @@ input[type="file"].text-input { padding: 8px; }
   position: absolute;
   top: 12px;
   right: 14px;
-  background: none;
-  border: none;
-  color: var(--text-dim);
-  font-size: 1.6rem;
-  line-height: 1;
-  cursor: pointer;
 }
 
 .drawer-brand {
@@ -1737,19 +1738,6 @@ input[type="file"].text-input { padding: 8px; }
    one never blocks what is underneath it. */
 .toast.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
 .toast-text { flex: 1; padding: 6px 0; }
-.toast-close {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: transparent;
-  color: var(--text-dim);
-  font-size: 20px;
-  line-height: 1;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-.toast-close:hover { color: var(--accent-strong); }
 
 /* Analyze: zoomable canvas, comparison mode, interpretation */
 .canvas-inner {
@@ -2279,7 +2267,6 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
 .share-send svg { width: 16px; height: 16px; }
 
 .share-rooms { margin-bottom: 12px; }
-.share-search { min-height: 38px; padding: 8px 12px; font-size: 0.85rem; }
 .room-chips {
   display: flex;
   gap: 8px;
@@ -2736,12 +2723,8 @@ details[open] > .harmony-row .collapse-chevron { transform: rotate(180deg); }
   background: none; border: none; cursor: grab; touch-action: none;
 }
 .room-comment-handle span { width: 40px; height: 4px; border-radius: 2px; background: var(--border-strong); }
-.room-comment-close {
-  position: absolute; left: 10px; top: 10px; z-index: 1;
-  width: 40px; height: 40px; display: grid; place-items: center;
-  background: none; border: none; color: var(--text-dim); cursor: pointer;
-}
-.room-comment-close svg { width: 22px; height: 22px; }
+.room-comment-close { position: absolute; left: 10px; top: 10px; z-index: 1; }
+.room-comment-close svg { width: 18px; height: 18px; }
 .room-comment-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 12px; }
 .room-comment { display: flex; gap: 10px; padding: 8px 0; }
 .room-comment .profile-avatar { flex: none; width: 32px; height: 32px; background: var(--surface-3); }
@@ -2763,10 +2746,14 @@ details[open] > .harmony-row .collapse-chevron { transform: rotate(180deg); }
 }
 .room-comment-form:focus-within { border-color: var(--accent); }
 .room-comment-form input { flex: 1; min-width: 0; height: 42px; background: none; border: none; outline: none; color: var(--text); font: inherit; font-size: 0.9rem; }
-.room-comment-post { padding: 0 10px; height: 36px; background: none; border: none; color: var(--accent-strong); font: inherit; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+.room-comment-post {
+  flex: none; height: 32px; padding: 0 10px;
+  background: var(--surface-4); border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+  color: var(--accent-strong); font-family: var(--font-display); font-size: 13px; font-weight: 600; cursor: pointer;
+}
 .room-comment-post:disabled { opacity: 0.4; cursor: default; }
 .room-trash-btn {
-  flex: none; width: 44px; height: 44px; display: grid; place-items: center;
+  flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0;
   background: none; border: 1px solid var(--border-strong); border-radius: 50%; color: var(--danger); cursor: pointer;
 }
 .room-trash-btn svg { width: 22px; height: 22px; }
