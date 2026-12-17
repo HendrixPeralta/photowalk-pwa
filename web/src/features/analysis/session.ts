@@ -14,7 +14,7 @@ import { canvasToBlob, drawToCanvas, loadImage, readFileAsDataUrl } from "@/lib/
 import { computeScopes, type Rgb, type Scopes } from "@/lib/scopes/compute";
 import { addFrame } from "@/lib/stats";
 import { ToneCurveModel } from "@/lib/tonecurve/model";
-import { uid } from "@/lib/util";
+import { parseTags, uid } from "@/lib/util";
 import { getData, update, warnIfStorageTight } from "@/state/appStore";
 import type { AlbumItem, Overlay, OverlayType } from "@/state/types";
 import { showToast } from "@/state/ui";
@@ -244,8 +244,6 @@ export function exitCompare(): void {
 }
 
 /* ---------- Saving ---------- */
-
-const parseTags = (text: string) => text.split(",").map((tag) => tag.trim()).filter(Boolean);
 
 /**
  * Saves the photo to the Reference Album at a size worth studying later, with
