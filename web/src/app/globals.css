@@ -328,7 +328,11 @@ button, input, select {
 .btn-danger-solid { background: var(--danger); color: var(--accent-contrast); border-color: var(--danger); width: 100%; margin-top: 6px; }
 .btn-danger-solid:hover { filter: brightness(0.92); }
 .btn-icon-only { flex: 0 0 auto; width: 44px; padding: 11px; }
-.detail-actions { margin-top: 14px; }
+/* Analyze, then edit, share and delete as icons: one line, the icons a fixed
+   44px whatever the label beside them does. */
+.detail-actions { margin-top: 14px; align-items: center; gap: 8px; }
+.detail-actions > .btn-accent { min-width: 0; padding-inline: 12px; white-space: nowrap; }
+.detail-actions > .btn-icon-only { height: 44px; }
 .detail-actions > .btn-danger { margin-top: 0; }
 
 /* Home */
@@ -1698,6 +1702,10 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
 .swatch-row { display: flex; gap: 6px; margin-bottom: 10px; }
 .swatch-sm { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border); }
 .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.detail-note { margin: 0 0 12px; font-size: 0.88rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Editing a reference's tags and note. */
+.edit-info-label { display: block; margin: 4px 0 6px; }
+.edit-info-note { resize: vertical; margin-bottom: 4px; }
 .tag {
   background: var(--surface-0);
   border: 1px solid var(--border);

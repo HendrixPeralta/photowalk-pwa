@@ -144,6 +144,10 @@ test("a picked photo is analyzed and saved to the album", async ({ page }) => {
   const item = state.album[0];
   expect(item.tags).toEqual(["sea", "people"]);
   expect(item.overlay).toEqual({ type: "thirds", flip: false, rotation: 0 });
+
+  // The tags stay after saving (#70), and saving again updates this reference.
+  await page.getByRole("button", { name: "Update Reference" }).click();
+  await expect(dialog(page).getByPlaceholder("Tags, comma separated (e.g. bridge, sunset)")).toHaveValue("sea, people");
 });
 
 test("the summary downloads, and Share to Room goes to Partners", async ({ page }) => {

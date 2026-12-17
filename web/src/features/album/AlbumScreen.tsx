@@ -1,5 +1,6 @@
 "use client";
 
+import { useId, useState } from "react";
 import { Icon } from "@/components/icons/Icon";
 import { useImageUrl, useThumbUrl } from "@/components/useImageUrl";
 import { openAnalysis } from "@/features/analysis/request";
@@ -15,7 +16,7 @@ import type { AlbumItem } from "@/state/types";
 import { closeModal, openModal } from "@/state/ui";
 import { FilterBar } from "./FilterBar";
 import { matchesFilters, useAlbumFilters } from "./filters";
-import { deleteReference } from "./references";
+import { deleteReference, NOTE_MAX, updateReferenceInfo } from "./references";
 
 /** Saved references, filterable by look, lens, settings and place, and searchable. */
 export function AlbumScreen() {
@@ -106,6 +107,7 @@ function ReferenceDetail({ id }: { id: string }) {
       {item.tags.length > 0 && (
         <p className="tag-list">{item.tags.map((tag, i) => <span key={i} className="tag">{tag}</span>)}</p>
       )}
+      {item.note && <p className="detail-note">{item.note}</p>}
       {notes.length > 0 && (
         <>
           <h4 className="subsection-title">{t("Your notes")}</h4>
@@ -127,6 +129,15 @@ function ReferenceDetail({ id }: { id: string }) {
             {t("Analyze this shot")}
           </button>
         )}
+        <button
+          type="button"
+          className="btn btn-ghost btn-icon-only"
+          aria-label={t("Edit tags and note")}
+          title={t("Edit tags and note")}
+          onClick={() => openModal(<EditReferenceInfo id={item.id} />)}
+        >
+          <Icon name="pencil" />
+        </button>
         {url && (
           <button
             type="button"
@@ -152,5 +163,51 @@ function ReferenceDetail({ id }: { id: string }) {
         </button>
       </div>
     </>
+  );
+}
+
+/** A reference's tags and note, edited in place. Save or Back return to its detail view. */
+function EditReferenceInfo({ id }: { id: string }) {
+  const item = useAppStore((s) => s.album.find((i) => i.id === id));
+  const [tags, setTags] = useState(() => item?.tags.join(", ") ?? "");
+  const [note, setNote] = useState(() => item?.note ?? "");
+  const tagsId = useId();
+  const noteId = useId();
+  if (!item) return null;
+
+  const back = () => openModal(<ReferenceDetail id={id} />);
+  const save = () => {
+    updateReferenceInfo(id, { tags, note });
+    back();
+  };
+
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <h3>{t("Edit tags and note")}</h3>
+      <label className="label-caps edit-info-label" htmlFor={tagsId}>{t("Tags")}</label>
+      <input
+        id={tagsId}
+        type="text"
+        className="text-input"
+        placeholder={t("Tags, comma separated (e.g. bridge, sunset)")}
+        value={tags}
+        onChange={(e) => setTags(e.target.value)}
+        autoFocus
+      />
+      <label className="label-caps edit-info-label" htmlFor={noteId}>{t("Note")}</label>
+      <textarea
+        id={noteId}
+        className="text-input edit-info-note"
+        rows={3}
+        maxLength={NOTE_MAX}
+        placeholder={t("What you want to remember about this shot")}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+      />
+      <div className="theme-actions theme-actions-row">
+        <button type="button" className="btn btn-ghost" onClick={back}>{t("Back")}</button>
+        <button type="submit" className="btn btn-primary">{t("Save")}</button>
+      </div>
+    </form>
   );
 }
