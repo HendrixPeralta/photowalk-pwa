@@ -123,7 +123,7 @@ function ReferenceDetail({ id }: { id: string }) {
             className="btn btn-accent"
             onClick={() => {
               closeModal();
-              openAnalysis({ imageId: item.imageId, exif: item.exif, albumItemId: item.id, overlay: item.overlay, tags: item.tags });
+              openAnalysis({ imageId: item.imageId, exif: item.exif, albumItemId: item.id, overlay: item.overlay, tags: item.tags }, "album");
             }}
           >
             {t("Analyze this shot")}

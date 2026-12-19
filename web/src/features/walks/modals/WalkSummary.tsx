@@ -166,7 +166,7 @@ function FrameThumb({ frame }: { frame: Frame }) {
       style={url ? { backgroundImage: `url("${url}")` } : undefined}
       onClick={() => {
         closeModal();
-        openAnalysis({ imageId: frame.imageId, exif: frame.exif });
+        openAnalysis({ imageId: frame.imageId, exif: frame.exif }, "walk");
       }}
     >
       <span className="album-thumb-tag">#{frame.index}</span>
