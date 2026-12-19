@@ -6,7 +6,7 @@ import { getData, update, useAppStore } from "@/state/appStore";
 import { defaultState } from "@/state/defaults";
 import { closeModal, useModal, useToasts } from "@/state/ui";
 import {
-  beginShooting, finishWalk, goLive, launchIfRequested, launchWalk, pauseWalk, putThemeOnHand,
+  beginShooting, finishWalk, launchIfRequested, launchWalk, pauseWalk, putThemeOnHand,
   removeSavedTheme, requestDiscardWalk, restoreActiveWalk, resumeWalk, setChallengeChecked, setGuidedDuration, setMode, tickWalk,
 } from "./actions";
 import { ConfirmCompleteModal, ConfirmDiscardModal, ConfirmHoursModal } from "./modals/FinishModals";
@@ -124,15 +124,11 @@ describe("opening a walk", () => {
     expect(walk().durationMin).toBe(15);
   });
 
-  it("the Live tab starts a walk once the Live screen is showing", () => {
-    goLive(false);
+  it("a walk asked for elsewhere starts once the Live screen is showing", () => {
+    useWalkUi.setState({ launchOnArrival: true });
     expect(getData().activeWalk).toBeNull();
     launchIfRequested();
     expect(getData().activeWalk).not.toBeNull();
-    expect(useWalkUi.getState().launchOnArrival).toBe(false);
-
-    // With a walk already open, the tab just goes there.
-    goLive(false);
     expect(useWalkUi.getState().launchOnArrival).toBe(false);
   });
 });

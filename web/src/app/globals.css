@@ -306,10 +306,6 @@ button, input, select {
 .btn-icon-only { flex: 0 0 auto; width: 44px; padding: 11px; }
 /* Analyze, then edit, share and delete as icons: one line, the icons a fixed
    44px whatever the label beside them does. */
-.detail-actions { margin-top: 14px; align-items: center; gap: 8px; }
-.detail-actions > .btn-accent { min-width: 0; padding-inline: 12px; white-space: nowrap; }
-.detail-actions > .btn-icon-only { height: 44px; }
-.detail-actions > .btn-danger { margin-top: 0; }
 
 /* Home */
 .banner {
@@ -1596,12 +1592,6 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
 .concept-credit { margin: 5px 0 0; font-size: 0.62rem; color: var(--text-dim); }
 
 .detail-image { width: 100%; border-radius: var(--radius-md); display: block; margin-bottom: 12px; }
-/* Clear of the pop-up's close button, which sits in the same top-right corner. */
-.detail-date { display: flex; justify-content: flex-end; margin: 0 28px 8px 0; }
-.detail-strip { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.detail-strip .swatch-row { margin-bottom: 0; }
-.detail-settings { display: flex; gap: 10px; margin: 0; font-family: var(--font-data); font-size: 12px; font-weight: 600; }
-.detail-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .chip {
   background: var(--surface-0);
   border: 1px solid var(--border);
@@ -1611,8 +1601,6 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
   font-size: 11px;
 }
 .chip-muted { color: var(--text-dim); }
-.swatch-row { display: flex; gap: 6px; margin-bottom: 10px; }
-.swatch-sm { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border); }
 .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
 .detail-note { margin: 0 0 12px; font-size: 0.88rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Editing a reference's tags and note. */
@@ -1937,31 +1925,8 @@ body:has(.walk-fab-menu) .toast-root { z-index: 18; }
   .walk-fab-menu { animation: none; }
   .walk-fab svg { transition: none; }
 }
-/* Title bar, then flat full-width rows split by hairlines: the main group
-   first, the "aside" group (rooms) in a darker band below it. */
-.walk-fab-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 12px 12px 12px 16px;
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
-}
-.walk-fab-head h2 { margin: 0; color: var(--text); text-transform: none; }
-.walk-fab-close {
-  width: 40px; height: 40px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  background: var(--surface-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  cursor: pointer;
-  transition: background 0.1s ease-out;
-}
-.walk-fab-close:hover { background: var(--surface-4); }
+/* Flat full-width rows split by hairlines: the main group first, the
+   "aside" group (rooms) in a darker band below it. */
 .walk-fab-group + .walk-fab-group { border-top: 1px solid var(--border); }
 .walk-fab-group.aside { background: var(--surface-0); }
 .walk-fab-option {
@@ -2211,6 +2176,17 @@ body:has(.walk-fab-menu) .toast-root { z-index: 18; }
   cursor: pointer;
 }
 .live-start:hover { background: var(--primary-hover); }
+/* Live with no walk: the two walk modes in a card, rows styled like the + menu's. */
+.view:has(> .live-modes) { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.views:has(> .view > .live-modes) { display: flex; flex-direction: column; }
+.live-modes {
+  width: min(340px, 100%);
+  overflow: hidden;
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+}
+.live-modes-title { margin: 0; padding: 14px 16px; border-bottom: 1px solid var(--md-outline-variant); }
 /* Analysis's empty state: the same square, with what it's for written under the title. */
 .live-start-note { flex-direction: column; gap: 12px; width: min(260px, 70%); }
 .live-start-note small {
@@ -2986,6 +2962,53 @@ body:has(:is(.walk-dock, .analysis-dock, .room-dock)) .toast-root { bottom: calc
 .ds-section.ds-split > .ds-col:first-child { flex: 1 1 auto; }
 .ds-section.ds-split > :last-child { flex-shrink: 0; }
 .ds-main > :is(.walk-fab-wrap, .walk-fab-backdrop) { border-top: 0; }
+
+/* --- Album reference pop-up ------------------------------------------------ */
+.ref-detail-head { padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ref-detail-head .ms { font-size: 18px; }
+.ref-detail-head .ds-dialog-close { width: 36px; height: 36px; }
+.ref-detail-section { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.ref-detail .detail-image {
+  width: 100%;
+  max-height: 52dvh;
+  margin: 0;
+  object-fit: contain;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+  background: var(--md-surface);
+}
+.ref-detail-strip { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ref-detail-settings { display: flex; align-items: center; gap: 6px; margin: 0; }
+/* The palette as one joined strip, darkest to lightest. */
+.ref-detail-palette { display: flex; flex-shrink: 0; margin-left: auto; overflow: hidden; border: 1px solid var(--md-outline-variant); border-radius: 6px; }
+.ref-detail-palette > span { width: 20px; height: 20px; }
+.ref-detail-palette > span + span { border-left: 1px solid var(--md-outline-variant); }
+.ref-detail-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ref-detail .ref-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.ref-detail .ref-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 999px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 16px;
+}
+.ref-detail .ref-chip .ms { font-size: 14px; }
+.ref-chip-action { gap: 4px; color: var(--md-on-surface-variant); cursor: pointer; transition: color 100ms ease-out; }
+.ref-chip-action:hover { color: var(--md-on-surface); }
+.ref-chip-remove { display: inline-grid; place-items: center; margin-right: -4px; padding: 2px; border: 0; border-radius: 999px; background: none; color: var(--md-on-surface-variant); cursor: pointer; }
+.ref-chip-remove:hover { color: var(--md-on-surface); }
+.ref-detail .ref-chip-input { width: 112px; outline: none; }
+.ref-detail .ref-chip-input:focus { border-color: var(--md-primary); }
+.ref-detail .ref-chip-input::placeholder { color: var(--md-on-surface-variant); }
+.ref-detail .detail-note { margin: 0; }
+.ref-detail-actions { padding: 14px 16px; display: flex; align-items: center; gap: 8px; }
 /* The checklist in the design's parts: square amber checks on the grey well. */
 :is(.mission-card, .walk-brief-challenges) .challenges-list { gap: 12px; }
 :is(.mission-card, .walk-brief-challenges) .challenge-item { gap: 12px; font-family: var(--font-body); font-size: 14px; line-height: 20px; color: var(--md-on-surface); }

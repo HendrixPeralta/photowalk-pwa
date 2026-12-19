@@ -27,7 +27,8 @@ export function ModalHost() {
   useEffect(() => {
     if (!open) return;
     const restoreChrome = inertAppChrome();
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeModal(); };
+    // A field inside that uses Escape itself (to cancel an edit) marks it handled.
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) closeModal(); };
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);

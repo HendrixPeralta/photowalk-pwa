@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
-import { Icon } from "@/components/icons/Icon";
+import { Fragment, useId, useRef, useState } from "react";
+import { MsIcon } from "@/components/icons/MsIcon";
 import { useImageUrl, useThumbUrl } from "@/components/useImageUrl";
 import { openAnalysis } from "@/features/analysis/request";
 import { ShareImageModal, type ShareChoice } from "@/features/share/ShareImageModal";
@@ -10,7 +10,7 @@ import { themeById } from "@/lib/content/themes";
 import { getImage } from "@/lib/db";
 import { t } from "@/lib/i18n/core";
 import { storedPhotoFile, storedPhotoWithGuideFile } from "@/lib/shareImages";
-import { formatDate } from "@/lib/util";
+import { formatDate, parseTags } from "@/lib/util";
 import { useAppStore } from "@/state/appStore";
 import type { AlbumItem } from "@/state/types";
 import { closeModal, openModal } from "@/state/ui";
@@ -47,7 +47,7 @@ function AlbumThumb({ item }: { item: AlbumItem }) {
       type="button"
       className="album-thumb"
       style={url ? { backgroundImage: `url("${url}")` } : undefined}
-      onClick={() => openModal(<ReferenceDetail id={item.id} />)}
+      onClick={() => openReference(item.id)}
     >
       <span className="album-thumb-tag">{t(item.aspectLabel)}</span>
     </button>
@@ -68,14 +68,27 @@ function shareReference(item: AlbumItem): void {
   if (overlay && overlay.type !== "none") {
     choices.push({ key: "guide", label: t("With guide"), icon: "grid", build: async () => storedPhotoWithGuideFile(await stored(), overlay) });
   }
-  openModal(<ShareImageModal choices={choices} back={() => openModal(<ReferenceDetail id={item.id} />)} />);
+  openModal(<ShareImageModal choices={choices} back={() => openReference(item.id)} />);
 }
 
-/** One reference: the photo, its labels and colors, tags, notes and camera data. */
+/** Opens a reference's detail pop-up, which brings its own header and close button. */
+function openReference(id: string): void {
+  openModal(<ReferenceDetail id={id} />, { bare: true });
+}
+
+/**
+ * One reference, as one card split by hairlines: the saved date and Close,
+ * the photo with its camera settings and colors, the tags (its own can be
+ * added and removed right here), any note, and the actions.
+ */
 function ReferenceDetail({ id }: { id: string }) {
   const item = useAppStore((s) => s.album.find((i) => i.id === id));
   const customThemes = useAppStore((s) => s.customThemes);
   const url = useImageUrl(item?.imageId);
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState("");
+  // Set by Escape so the blur that follows drops the new tag instead of saving it.
+  const cancelled = useRef(false);
   if (!item) return null;
 
   const theme = themeById(item.themeId, customThemes);
@@ -83,44 +96,120 @@ function ReferenceDetail({ id }: { id: string }) {
     .filter((label): label is NonNullable<typeof label> => Boolean(label));
   const notes = (item.notes ?? []).filter((n) => n?.a);
   const settings = [item.exif?.focalLength, item.exif?.aperture, item.exif?.shutter];
+  const setTags = (tags: string[]) => updateReferenceInfo(item.id, { tags: tags.join(", "), note: item.note ?? "" }, { quiet: true });
+  const commitDraft = () => {
+    if (cancelled.current) {
+      cancelled.current = false;
+      setDraft("");
+      setAdding(false);
+      return;
+    }
+    const added = parseTags(draft).filter((tag) => !item.tags.includes(tag));
+    if (added.length) setTags([...item.tags, ...added]);
+    setDraft("");
+    setAdding(false);
+  };
 
   return (
-    <>
-      <div className="detail-date">
-        <span className="chip chip-muted">{t("Saved {date}", { date: formatDate(item.savedAt) })}</span>
-      </div>
-      {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, nothing to optimize */}
-      {url && <img className="detail-image" src={url} alt={t("Saved reference")} />}
-      {url === null && <p className="muted">{t("This photo is missing from storage.")}</p>}
-      <div className="detail-strip">
-        <div className="swatch-row">
-          {byLightness(item.colors).map((hex, i) => <span key={i} className="swatch-sm" style={{ background: hex }} title={hex} />)}
+    <div className="ds-dialog-body ref-detail">
+      <header className="ref-detail-head">
+        <div className="ds-inline-sm">
+          <MsIcon name="calendar-today" className="c-secondary" />
+          <h2 className="ds-heading t-label-sm t-mono t-num c-on-surface">{t("Saved {date}", { date: formatDate(item.savedAt) })}</h2>
         </div>
-        <p className="detail-settings">
-          {settings.map((value, i) => <span key={i} className={value ? undefined : "muted"}>{value || "--"}</span>)}
-        </p>
-      </div>
-      <div className="detail-meta">
-        {labels.map((label) => <span key={label} className="chip">{t(label)}</span>)}
-        {theme && <span className="chip">{t("Walk: {theme}", { theme: theme.title })}</span>}
-      </div>
-      {item.tags.length > 0 && (
-        <p className="tag-list">{item.tags.map((tag, i) => <span key={i} className="tag">{tag}</span>)}</p>
+        <button type="button" className="ds-btn ds-btn-secondary ds-btn-icon ds-dialog-close" aria-label={t("Close")} onClick={closeModal}>
+          <MsIcon name="close" />
+        </button>
+      </header>
+
+      <section className="ref-detail-section">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, nothing to optimize */}
+        {url && <img className="detail-image" src={url} alt={t("Saved reference")} />}
+        {url === null && <p className="ds-text t-body-md c-variant">{t("This photo is missing from storage.")}</p>}
+        <div className="ref-detail-strip">
+          {settings.some(Boolean) && (
+            <p className="ref-detail-settings t-label-sm t-mono t-num">
+              {settings.map((value, i) => (
+                <Fragment key={i}>
+                  {i > 0 && <span className="c-secondary" aria-hidden="true">&bull;</span>}
+                  <span className={value ? "c-on-surface" : "c-variant"}>{value || "--"}</span>
+                </Fragment>
+              ))}
+            </p>
+          )}
+          {item.colors.length > 0 && (
+            <div className="ref-detail-palette" role="img" aria-label={t("Color palette")}>
+              {byLightness(item.colors).map((hex, i) => <span key={i} style={{ background: hex }} title={hex} />)}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="ref-detail-section ref-detail-tags">
+        <div className="ref-detail-row">
+          <span className="t-label-sm t-caps c-variant">{t("Tags")}</span>
+          {!adding && (
+            <button type="button" className="ref-chip ref-chip-action" onClick={() => setAdding(true)}>
+              <MsIcon name="add" />
+              <span>{t("Add tag")}</span>
+            </button>
+          )}
+        </div>
+        <div className="ref-chips tag-list">
+          {labels.map((label) => <span key={label} className="ref-chip">{t(label)}</span>)}
+          {theme && <span className="ref-chip">{t("Walk: {theme}", { theme: theme.title })}</span>}
+          {item.tags.map((tag) => (
+            <span key={tag} className="ref-chip tag">
+              {tag}
+              <button
+                type="button"
+                className="ref-chip-remove"
+                aria-label={t("Remove tag {tag}", { tag })}
+                onClick={() => setTags(item.tags.filter((other) => other !== tag))}
+              >
+                <MsIcon name="close" />
+              </button>
+            </span>
+          ))}
+          {adding && (
+            <input
+              type="text"
+              className="ref-chip ref-chip-input"
+              placeholder={t("New tag")}
+              aria-label={t("New tag")}
+              value={draft}
+              autoFocus
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={commitDraft}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") { e.preventDefault(); commitDraft(); }
+                // Escape drops the new tag without closing the pop-up.
+                if (e.key === "Escape") { e.preventDefault(); cancelled.current = true; e.currentTarget.blur(); }
+              }}
+            />
+          )}
+        </div>
+      </section>
+
+      {(item.note || notes.length > 0) && (
+        <section className="ref-detail-section">
+          {item.note && <p className="detail-note ds-text t-body-md c-on-surface">{item.note}</p>}
+          {notes.length > 0 && (
+            <>
+              <span className="t-label-sm t-caps c-variant">{t("Your notes")}</span>
+              <dl className="exif-list notes-list">
+                {notes.map((n, i) => [<dt key={`q${i}`}>{n.q}</dt>, <dd key={`a${i}`}>{n.a}</dd>])}
+              </dl>
+            </>
+          )}
+        </section>
       )}
-      {item.note && <p className="detail-note">{item.note}</p>}
-      {notes.length > 0 && (
-        <>
-          <h4 className="subsection-title">{t("Your notes")}</h4>
-          <dl className="exif-list notes-list">
-            {notes.map((n, i) => [<dt key={`q${i}`}>{n.q}</dt>, <dd key={`a${i}`}>{n.a}</dd>])}
-          </dl>
-        </>
-      )}
-      <div className="theme-btn-row detail-actions">
+
+      <footer className="ref-detail-actions">
         {url && (
           <button
             type="button"
-            className="btn btn-accent"
+            className="ds-btn ds-btn-primary ds-grow"
             onClick={() => {
               closeModal();
               openAnalysis({ imageId: item.imageId, exif: item.exif, albumItemId: item.id, overlay: item.overlay, tags: item.tags });
@@ -131,27 +220,27 @@ function ReferenceDetail({ id }: { id: string }) {
         )}
         <button
           type="button"
-          className="btn btn-ghost btn-icon-only"
+          className="ds-btn ds-btn-secondary ds-btn-icon"
           aria-label={t("Edit tags and note")}
           title={t("Edit tags and note")}
           onClick={() => openModal(<EditReferenceInfo id={item.id} />)}
         >
-          <Icon name="pencil" />
+          <MsIcon name="edit" />
         </button>
         {url && (
           <button
             type="button"
-            className="btn btn-ghost btn-icon-only"
+            className="ds-btn ds-btn-secondary ds-btn-icon"
             aria-label={t("Share to apps")}
             title={t("Share to apps")}
             onClick={() => shareReference(item)}
           >
-            <Icon name="send" />
+            <MsIcon name="share" />
           </button>
         )}
         <button
           type="button"
-          className="btn btn-danger btn-icon-only"
+          className="ds-btn ds-btn-danger ds-btn-icon"
           aria-label={t("Delete from Album")}
           title={t("Delete from Album")}
           onClick={() => {
@@ -159,10 +248,10 @@ function ReferenceDetail({ id }: { id: string }) {
             void deleteReference(item.id);
           }}
         >
-          <Icon name="trash" />
+          <MsIcon name="delete" />
         </button>
-      </div>
-    </>
+      </footer>
+    </div>
   );
 }
 
@@ -175,7 +264,7 @@ function EditReferenceInfo({ id }: { id: string }) {
   const noteId = useId();
   if (!item) return null;
 
-  const back = () => openModal(<ReferenceDetail id={id} />);
+  const back = () => openReference(id);
   const save = () => {
     updateReferenceInfo(id, { tags, note });
     back();
