@@ -25,8 +25,8 @@ test("two people share a room from their own phones: photos with their camera se
   const errors: string[] = [];
   aki.on("pageerror", (err) => errors.push(err.message));
   const code = await createRoom(aki);
-  // The QR beside the code opens the invite; tapping the QR copies it as an image.
-  await aki.getByRole("button", { name: "Invite your walk partners" }).click();
+  // Invite in the dock opens the QR code; tapping the QR copies it as an image.
+  await aki.getByRole("button", { name: "Invite", exact: true }).click();
   await expect(dialog(aki).locator(".room-qr svg")).toBeVisible();
   const link = (await dialog(aki).locator(".invite-link").textContent())!;
   expect(link).toMatch(new RegExp(`/partners/\\?room=${code}$`));
@@ -43,7 +43,7 @@ test("two people share a room from their own phones: photos with their camera se
   await ken.goto(link);
   await expect(ken.locator(".debrief-title")).toHaveText(code);
   await expect(ken).toHaveURL(/\/partners\/$/);
-  await expect(ken.getByRole("button", { name: /, 1 photo$/ })).toBeVisible();
+  await expect(ken.locator(".room-photo-count")).toHaveText("1");
   await expect(ken.locator(".room-person")).toHaveCount(2);
   await expect(ken.getByRole("button", { name: "Aki Tanaka (host)" })).toBeVisible();
   await expect(ken.getByRole("button", { name: "Ken Ito", exact: true })).toBeVisible();
@@ -94,7 +94,7 @@ test("a shared shot takes comments, opens in Analysis, and its poster can take i
   await page.locator(".split-pane-photo").first().click();
   await dialog(page).getByRole("button", { name: "Take down this photo" }).click();
   await dialog(page).getByRole("button", { name: "Delete for everyone" }).click();
-  await expect(page.getByRole("button", { name: /, 1 photo$/ })).toBeVisible();
+  await expect(page.locator(".room-photo-count")).toHaveText("1");
 });
 
 test("a member marks up a shared shot, drawn on and cropped, and the copy posts as feedback in its thread", async ({ page: aki, openAs }) => {
@@ -219,7 +219,7 @@ test("members rate each other's shots, and the room sorts by top rated", async (
   await expect(ken.getByRole("img", { name: "Average 4.0 stars from 1 rating" })).toBeVisible();
 
   // Top rated puts it first.
-  await ken.getByRole("button", { name: "Top rated" }).click();
+  await ken.getByRole("tab", { name: "Top rated" }).click();
   await expect(ken.locator(".split-pane").first().locator(".split-pane-rating")).toHaveText("★ 4.0 (1)");
 
   // Aki sees the totals on her own shot, but can't rate it.

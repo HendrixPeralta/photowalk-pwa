@@ -18,7 +18,9 @@ const TABS: { view: View; icon: SymbolName; filled: SymbolName; label: () => str
 
 /** The four tabs; the one showing is filled in on a raised tile. */
 export function BottomNav() {
-  const current = viewForPath(usePathname());
+  // A room belongs to Live Walk, so its tab stays lit there.
+  const screen = viewForPath(usePathname());
+  const current = screen === "share" ? "hud" : screen;
   const walking = useAppStore((s) => Boolean(s.activeWalk?.startedAt));
 
   return (
@@ -29,7 +31,7 @@ export function BottomNav() {
           href={ROUTES[view]}
           className={`nav-btn${current === view ? " active" : ""}`}
           aria-current={current === view ? "page" : undefined}
-          onClick={view === "hud" ? () => goLive(current === "hud") : undefined}
+          onClick={view === "hud" ? () => goLive(screen === "hud") : undefined}
         >
           <MsIcon name={current === view ? filled : icon} />
           {view === "hud" && walking && <span className="nav-live" aria-hidden="true" />}

@@ -7,6 +7,7 @@ import { SignInGate } from "@/features/account/SignInGate";
 import { starterAlbumOnStart } from "@/features/album/references";
 import { installConsoleHooks } from "@/features/devtools/consoleHooks";
 import { handleLaunchIntentOnce } from "@/features/partners/launchIntent";
+import { RoomDock } from "@/features/partners/RoomDock";
 import { listenForInstall } from "@/features/pwa/install";
 import { registerServiceWorker } from "@/features/pwa/serviceWorker";
 import { startReviewSync } from "@/features/review/queue";
@@ -89,6 +90,7 @@ function Shell({ children }: { children: ReactNode }) {
       <footer className="app-footer" data-app-chrome>
         <WalkDock />
         <AnalysisDock />
+        <RoomDock />
         <BottomNav />
       </footer>
       <Drawer />

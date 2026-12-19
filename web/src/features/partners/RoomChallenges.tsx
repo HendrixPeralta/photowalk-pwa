@@ -1,12 +1,11 @@
 "use client";
 
-import { Avatar } from "@/components/Avatar";
 import { t } from "@/lib/i18n/core";
 import { groupWalkOpen, type RoomGroupWalk, type RoomSnapshot } from "@/lib/rooms/protocol";
 import { useNow } from "@/lib/useNow";
 import { useAccount } from "@/state/account";
 import { useAppStore } from "@/state/appStore";
-import { personName } from "./debrief";
+import { initialsOf, personName } from "./debrief";
 import { joinGroupWalk, startGroupWalk } from "./groupWalk";
 
 /**
@@ -19,20 +18,19 @@ export function RoomChallenges({ room }: { room: RoomSnapshot }) {
   const gw = room.groupWalk ?? null;
   const now = useNow(15_000);
   if (!gw) return null;
-  // A card like the ones on the Walks screen: a caps label, then what's in it.
+  // A section like the others on the redesigned screens: a caps label, then what's in it.
   return (
-    <div className="theme-card group-walk">
-      <div className="your-rooms-head">
-        <span className="label-caps">{t("Group walk")}</span>
-      </div>
+    <section className="ds-section group-walk">
+      <h2 className="ds-heading t-label-sm t-caps c-variant">{t("Group walk")}</h2>
       <GroupWalk room={room} gw={gw} now={now} />
-    </div>
+    </section>
   );
 }
 
 /**
- * The group walk button on the room's title row: starts one, joins the one
- * going (marked with a dot), or goes back to Live Walk when I'm on it.
+ * "Group walk" at the end of the summary strip, as the design's small label:
+ * starts one, joins the one going (in amber), or goes back to Live Walk
+ * when I'm on it.
  */
 export function GroupWalkButton({ room }: { room: RoomSnapshot }) {
   const gw = room.groupWalk ?? null;
@@ -45,7 +43,7 @@ export function GroupWalkButton({ room }: { room: RoomSnapshot }) {
   return (
     <button
       type="button"
-      className={`room-walk-btn${open && !inIt ? " live" : ""}`}
+      className={`ds-walk-link t-label-sm${open || inIt ? " live" : ""}`}
       aria-label={label}
       title={label}
       onClick={() => (gw && (inIt || open) ? void joinGroupWalk(gw, room.code) : startGroupWalk(room.code))}
@@ -70,27 +68,27 @@ function GroupWalk({ room, gw, now }: { room: RoomSnapshot; gw: RoomGroupWalk; n
 
   return (
     <>
-      <div className="group-walk-head">
-        <div className="group-walk-who">
-          <h3 className="group-walk-title">{t(gw.title)}</h3>
-          <span className="muted group-walk-meta">
-            {gw.starterId === me ? t("Started by you") : t("Started by {name}", { name: starter })} · {status}
-          </span>
-        </div>
+      <div className="ds-col">
+        <span className="group-walk-title t-title-md c-on-surface">{t(gw.title)}</span>
+        <span className="group-walk-meta t-body-sm c-variant">
+          {gw.starterId === me ? t("Started by you") : t("Started by {name}", { name: starter })} · {status}
+        </span>
       </div>
-      <ul className="group-walk-list">
+      <ul className="ds-rows ds-list-flat group-walk-list">
         {gw.challenges.map((text, i) => {
           const doneBy = gw.ticks.filter((tk) => tk.done[i]).map((tk) => tk.userId);
           const names = doneBy.map((id) => personName(room, id)).join(", ");
           return (
-            <li key={i} className={doneBy.length ? "done" : undefined}>
-              <span className="group-walk-challenge">{t(text)}</span>
+            <li key={i} className={`ds-row ds-row-sm ds-walk-row${doneBy.length ? " done" : ""}`}>
+              <span className="group-walk-challenge t-body-md c-on-surface">{t(text)}</span>
               <span
-                className="group-walk-done"
+                className="ds-avatars group-walk-done"
                 role="img"
                 aria-label={doneBy.length ? t("Done by {names}", { names }) : t("Nobody yet")}
               >
-                {doneBy.map((id) => <Avatar key={id} user={room.people[id]} />)}
+                {doneBy.map((id, n) => (
+                  <span key={id} className={`ds-avatar ds-avatar-${Math.min(n, 2)}`}>{initialsOf(personName(room, id))}</span>
+                ))}
               </span>
             </li>
           );

@@ -1909,7 +1909,6 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
   transition: background 0.15s ease, transform 0.1s ease;
 }
 /* Toasts clear the walk dock above the tabs. */
-body:has(.walk-dock) .toast-root { bottom: calc(84px + 64px); }
 /* Toasts clear the button instead of covering it. */
 body:has(.walk-fab-wrap) .toast-root {
   bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 16px + 56px + 12px);
@@ -2932,7 +2931,7 @@ a.drawer-item { text-decoration: none; }
   background: var(--md-secondary);
   animation: nav-pulse 1.6s ease-in-out infinite;
 }
-body:has(.walk-dock) .toast-root { bottom: calc(84px + 69px); }
+body:has(:is(.walk-dock, .analysis-dock, .room-dock)) .toast-root { bottom: calc(84px + 69px); }
 
 /* The + that starts a walk: a white primary, in the design's rounding. */
 .walk-fab { border-radius: 16px; background: var(--md-primary); color: var(--md-on-primary); }
@@ -3019,6 +3018,7 @@ body:has(.walk-dock) .toast-root { bottom: calc(84px + 69px); }
   background: none;
   cursor: auto;
 }
+
 /* ==========================================================================
    Redesign: Analysis
    ========================================================================== */
@@ -3222,4 +3222,122 @@ body:has(.walk-dock) .toast-root { bottom: calc(84px + 69px); }
 /* In a section's header row, Learn more is a text link the height of the label. */
 .ds-row > .ds-learn { height: 20px; padding: 0; }
 .ds-row > .ds-learn:hover { background: none; }
+
+/* ==========================================================================
+   Redesign: the room (Group Room)
+   ========================================================================== */
+.topbar-lead { min-width: 0; }
+.topbar-lead .topbar-title { min-width: 0; }
+
+/* The photo count: amber container, mono number, icon after. */
+.ds-chip-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.ds-chip-count .ds-chip-icon { font-size: 18px; }
+
+/* Faces in the summary strip are buttons (tap for the person). */
+button.ds-avatar { padding: 0; cursor: pointer; }
+.ds-avatars .room-person + .room-person { margin-left: -8px; }
+
+/* "Group walk": the design's small label, a link; amber while one is going. */
+.ds-walk-link {
+  flex-shrink: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+}
+.ds-walk-link:hover { color: var(--md-on-surface); }
+.ds-walk-link.live { color: var(--md-secondary); }
+
+/* Notices sit in the column like a slim section. */
+.ds-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface-variant);
+}
+
+/* The room's group walk. */
+.ds-section.group-walk { margin-top: 0; }
+.group-walk .group-walk-list { margin: 0; gap: 0; }
+.group-walk .ds-walk-row { padding: 12px 0; }
+.group-walk .ds-walk-row:first-child { padding-top: 0; }
+.group-walk .ds-walk-row:last-child { padding-bottom: 0; }
+.group-walk .group-walk-challenge { min-width: 0; }
+.group-walk .ds-walk-row.done .group-walk-challenge { color: var(--md-on-surface-variant); }
+
+/* Shared Photos: the sort bar, then the hairline grid. */
+.ds-shared { display: flex; flex-direction: column; }
+.ds-sortbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 16px;
+  background: var(--md-surface-container-low);
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.ds-sortbar h2 { padding: 12px 0; }
+.ds-sorts { display: flex; align-items: center; gap: 16px; }
+.ds-sort {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+}
+.ds-sort:hover { color: var(--md-on-surface); }
+.ds-sort.active { color: var(--md-primary); border-bottom-color: var(--md-primary); }
+.ds-photo-grid.split-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--md-outline-variant);
+}
+.ds-photo-grid.ds-photo-grid-1 { grid-template-columns: minmax(0, 1fr); }
+.ds-shot.split-pane { display: flex; flex-direction: column; border: 0; border-radius: 0; background: var(--md-surface); }
+.ds-shot-photo.split-pane-photo { aspect-ratio: 3 / 4; background: var(--md-surface-container-lowest); overflow: hidden; }
+.ds-shot-who.split-pane-who {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 1px solid var(--md-outline-variant);
+  background: rgba(14, 14, 14, 0.85);
+  color: var(--md-primary);
+}
+.ds-shot-meta { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--md-surface); }
+.ds-shot-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-shot .split-pane-exif { border: 0; padding: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-shot .split-pane-rating { flex-shrink: 0; }
+.ds-shot .split-pane-rating-count { color: var(--md-on-surface-variant); }
+
+/* --- Room dock ----------------------------------------------------------- */
+.room-dock {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.room-dock .ds-btn { position: relative; height: 44px; }
+.room-dock .room-add-count { background: var(--md-secondary); color: var(--md-on-primary); }
 
