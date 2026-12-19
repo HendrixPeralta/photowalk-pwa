@@ -1,8 +1,8 @@
 "use client";
 
 import { Fragment, useCallback, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { Icon } from "@/components/icons/Icon";
-import type { IconName } from "@/components/icons/sprite";
+import { MsIcon } from "@/components/icons/MsIcon";
+import type { SymbolName } from "@/components/icons/symbols";
 import { useRedrawOnResize } from "@/components/useRedrawOnResize";
 import { ToolHelpButton } from "@/features/toolhelp/ToolHelp";
 import { DISPLAY_MAX_DIM, FLIPPABLE_OVERLAYS, OVERLAY_TYPES, ROTATABLE_OVERLAYS } from "@/lib/analysis/constants";
@@ -55,15 +55,14 @@ const overlayLabel = (type: OverlayType): string => {
 interface PaneRefs {
   imageRef: RefObject<HTMLCanvasElement | null>;
   overlayRef: RefObject<HTMLCanvasElement | null>;
-  /** Opens the file picker for a different photo. */
-  onUpload: () => void;
 }
 
 /**
- * The guide controls, then your photo with the guide over it and the
- * reference beside it in compare mode.
+ * The toolbar strip (guide picker; save, share, send to room, export), your
+ * photo edge to edge with the guide over it (and the reference beside it in
+ * compare mode), then the exposure strip.
  */
-export function PhotoPanes({ imageRef, overlayRef, onUpload }: PaneRefs) {
+export function PhotoPanes({ imageRef, overlayRef }: PaneRefs) {
   const frame = useAnalysis((s) => s.frame)!;
   const overlay = useAnalysis((s) => s.overlay);
   const exif = useAnalysis((s) => s.exif);
@@ -92,24 +91,26 @@ export function PhotoPanes({ imageRef, overlayRef, onUpload }: PaneRefs) {
   const curved = !toneCurve.isIdentity();
 
   return (
-    <>
-      <GuideControls overlay={overlay} onUpload={onUpload} />
+    <section className="ds-photo">
+      <GuideToolbar overlay={overlay} />
 
-      <div className="compare-strip">
+      {/* Edge to edge, at the photo's own shape: a crop would misplace the guide. */}
+      <div className={`compare-strip${compare ? " ds-compare" : ""}`}>
         <div className="compare-pane">
-          <p className="compare-label">{t("Yours")}</p>
+          {compare && <p className="compare-label t-label-sm t-caps c-variant">{t("Yours")}</p>}
           <div className="canvas-stack" ref={stackRef} style={{ aspectRatio: `${w} / ${h}` }}>
             <div className="canvas-inner" ref={innerRef}>
               <canvas ref={imageRef} style={curved ? { filter: `url(#${TONE_CURVE_FILTER_ID})` } : undefined} />
               <canvas ref={overlayRef} />
             </div>
           </div>
-          {/* The exposure sits with the frame, the way it is engraved on a camera. */}
-          <ShotStrip exif={exif} />
         </div>
         {compare && <ReferencePane image={compare.image} overlay={overlay} />}
       </div>
-    </>
+
+      {/* The exposure sits with the frame, the way it is engraved on a camera. */}
+      <ShotStrip exif={exif} />
+    </section>
   );
 }
 
@@ -129,7 +130,7 @@ function ReferencePane({ image, overlay }: { image: HTMLImageElement; overlay: O
   const { w, h } = displaySize(image);
   return (
     <div className="compare-pane">
-      <p className="compare-label">{t("Reference")}</p>
+      <p className="compare-label t-label-sm t-caps c-variant">{t("Reference")}</p>
       <div className="canvas-stack" style={{ aspectRatio: `${w} / ${h}` }}>
         <canvas ref={imageRef} />
         <canvas ref={overlayRef} />
@@ -139,60 +140,79 @@ function ReferencePane({ image, overlay }: { image: HTMLImageElement; overlay: O
 }
 
 /**
- * Aperture, shutter and ISO, then lens and camera: values only, read as one
- * line. Every slot shows even when the file didn't record it, so the strip
- * keeps its shape, and a missing value reads as "not in this file" (screenshots
- * and messaging apps strip it) rather than as the app having nothing to say.
+ * Aperture, shutter and ISO (amber dots between), then lens and camera, with
+ * Learn more on composition guides on the right. Every slot shows even when
+ * the file didn't record it, so the strip keeps its shape, and a missing value
+ * reads as "not in this file" (screenshots and messaging apps strip it).
  */
 function ShotStrip({ exif }: { exif: Exif | null }) {
   const camera = [exif?.make, exif?.model].filter(Boolean).join(" ") || undefined;
-  const line = (values: (string | undefined)[]) =>
+  const line = (values: (string | undefined)[], dot: string) =>
     values.map((value, i) => (
       <Fragment key={i}>
-        {i > 0 && <i className="shot-sep" aria-hidden="true" />}
+        {i > 0 && <span className={dot} aria-hidden="true"> · </span>}
         {value ? <span>{value}</span> : <span className="shot-missing" title={t("Not recorded in this file")}>--</span>}
       </Fragment>
     ));
 
   return (
-    <div className="shot-strip">
-      <p className="shot-line shot-exposure">
-        {line([exif?.aperture, exif?.shutter, exif?.iso])}
-        <ToolHelpButton tool="composition" label={t("About composition guides")} />
-      </p>
-      <p className="shot-line shot-gear">{line([exif?.focalLength, camera])}</p>
+    <div className="ds-exif">
+      <div className="ds-col">
+        <p className="shot-exposure ds-text t-mono-md c-on-surface t-num">{line([exif?.aperture, exif?.shutter, exif?.iso], "c-secondary")}</p>
+        <p className="shot-gear ds-text t-body-sm c-variant">{line([exif?.focalLength, camera], "")}</p>
+      </div>
+      <ToolHelpButton tool="composition" label={t("About composition guides")} redesign />
     </div>
   );
 }
 
-function GuideControls({ overlay, onUpload }: { overlay: Overlay; onUpload: () => void }) {
+/**
+ * The strip over the photo: the composition guide as a picker (a native
+ * select laid over the label, so phones get their own wheel), Rotate or Flip
+ * when the guide has them, then save, share, send to room and export.
+ */
+function GuideToolbar({ overlay }: { overlay: Overlay }) {
   const updating = useAnalysis((s) => Boolean(s.albumItemId));
 
   return (
-    <div className="overlay-controls guide-controls">
-      <label className="visually-hidden" htmlFor="overlaySelect">{t("Composition guide")}</label>
-      <select
-        id="overlaySelect"
-        className="chip-select"
-        value={overlay.type}
-        onChange={(e) => setOverlayType(e.target.value as OverlayType)}
-      >
-        {OVERLAY_TYPES.map((type) => <option key={type} value={type}>{overlayLabel(type)}</option>)}
-      </select>
-      {ROTATABLE_OVERLAYS.includes(overlay.type) && (
-        <IconChip name="rotate" label={t("Rotate")} onClick={rotateOverlay} />
-      )}
-      <IconChip
-        name="bookmark"
-        label={updating ? t("Update Reference") : t("Save to Reference Album")}
-        className="chip-btn-push"
-        onClick={() => openModal(<SaveTagsModal updating={updating} />)}
-      />
-      <IconChip name="share" label={t("Share to Room")} onClick={shareToRoom} />
-      <IconChip name="send" label={t("Share to apps")} onClick={shareToApps} />
-      <IconChip name="upload" label={t("Upload New Photo")} onClick={onUpload} />
-      {FLIPPABLE_OVERLAYS.includes(overlay.type) && <IconChip name="swap" label={t("Flip")} onClick={flipOverlay} />}
+    <div className="ds-toolbar">
+      <div className="ds-inline ds-toolbar-left">
+        <label className="ds-guide">
+          <MsIcon name="grid-on" className="c-secondary" />
+          <span className="ds-guide-label t-label-lg">{overlayLabel(overlay.type)}</span>
+          <MsIcon name="expand-more" className="c-variant" />
+          <select
+            id="overlaySelect"
+            aria-label={t("Composition guide")}
+            value={overlay.type}
+            onChange={(e) => setOverlayType(e.target.value as OverlayType)}
+          >
+            {OVERLAY_TYPES.map((type) => <option key={type} value={type}>{overlayLabel(type)}</option>)}
+          </select>
+        </label>
+        {ROTATABLE_OVERLAYS.includes(overlay.type) && <ToolIcon name="rotate-right" label={t("Rotate")} onClick={rotateOverlay} />}
+        {FLIPPABLE_OVERLAYS.includes(overlay.type) && <ToolIcon name="swap-horiz" label={t("Flip")} onClick={flipOverlay} />}
+      </div>
+      <div className="ds-inline-tight">
+        <ToolIcon
+          name="bookmark"
+          label={updating ? t("Update Reference") : t("Save to Reference Album")}
+          onClick={() => openModal(<SaveTagsModal updating={updating} />)}
+        />
+        <ToolIcon name="share" label={t("Share to apps")} onClick={() => shareToApps("share")} />
+        <ToolIcon name="near-me" label={t("Share to Room")} onClick={shareToRoom} />
+        <ToolIcon name="ios-share" label={t("Export")} onClick={() => shareToApps("download")} />
+      </div>
     </div>
+  );
+}
+
+/** The toolbar's quiet icon button. */
+function ToolIcon({ name, label, onClick }: { name: SymbolName; label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="ds-btn ds-btn-ghost ds-btn-icon" aria-label={label} title={label} onClick={onClick}>
+      <MsIcon name={name} />
+    </button>
   );
 }
 
@@ -201,8 +221,11 @@ function shareToRoom(): void {
   showToast(t("Upload this photo to share it with your room."));
 }
 
-/** The open photo to other apps: as it is, with the guide drawn on, or as the breakdown sheet. */
-function shareToApps(): void {
+/**
+ * The open photo as it is, with the guide drawn on, or as the breakdown
+ * sheet: to other apps through the share sheet, or (Export) saved to the device.
+ */
+function shareToApps(mode: "share" | "download"): void {
   const { frame, exif, overlay } = useAnalysis.getState();
   if (!frame) return;
   const choices: ShareChoice[] = [
@@ -222,24 +245,7 @@ function shareToApps(): void {
       exif,
     }),
   });
-  openModal(<ShareImageModal choices={choices} />);
-}
-
-function IconChip({ name, label, className, disabled, onClick }: {
-  name: IconName; label: string; className?: string; disabled?: boolean; onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={`chip-btn chip-btn-icon ${className ?? ""}`}
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <Icon name={name} />
-    </button>
-  );
+  openModal(<ShareImageModal choices={choices} mode={mode} />);
 }
 
 /** Asks for tags before the photo goes into the Reference Album. */

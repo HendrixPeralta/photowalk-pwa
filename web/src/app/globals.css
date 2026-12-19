@@ -3019,3 +3019,207 @@ body:has(.walk-dock) .toast-root { bottom: calc(84px + 69px); }
   background: none;
   cursor: auto;
 }
+/* ==========================================================================
+   Redesign: Analysis
+   ========================================================================== */
+.t-mono-md { font-family: var(--font-data); font-size: 15px; line-height: 20px; letter-spacing: 0.5px; font-weight: 600; }
+.ds-gap-0 { gap: 0; }
+.ds-pad { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.ds-inline-tight { display: inline-flex; align-items: center; flex-shrink: 0; }
+
+/* The quiet button: no fill until hovered (the toolbar icons, Learn more). */
+.ds-btn-ghost { background: none; color: var(--md-on-surface-variant); }
+.ds-btn-ghost:hover:not(:disabled) { background: var(--md-surface-container-high); color: var(--md-on-surface); }
+.ds-btn-sm { height: 32px; }
+.ds-btn-sm.ds-btn-icon { width: 32px; }
+.ds-learn { flex-shrink: 0; padding: 0 8px; align-self: flex-start; }
+.ds-learn .ds-learn-icon { font-size: 18px; }
+.ds-scope .ds-learn { margin-left: -8px; }
+
+/* --- Photo: toolbar strip, edge-to-edge canvas, exposure strip ------------- */
+.ds-photo { display: flex; flex-direction: column; }
+.ds-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--md-surface-container-low);
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.ds-toolbar-left { flex: 1 1 auto; min-width: 0; }
+.ds-guide {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 40px;
+  padding-right: 8px;
+  color: var(--md-on-surface);
+  cursor: pointer;
+}
+.ds-guide:hover { color: var(--md-primary); }
+.ds-guide-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The native picker lies over the label, invisible, so a tap opens it. */
+.ds-guide select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.ds-guide:has(select:focus-visible) { outline: 2px solid var(--md-secondary); outline-offset: 2px; border-radius: 6px; }
+.ds-photo .compare-strip { gap: 0; }
+.ds-photo .compare-pane { background: var(--md-surface-container-lowest); }
+.ds-photo .canvas-stack { border-radius: 0; background: var(--md-surface-container-lowest); }
+.ds-photo .ds-compare { grid-template-columns: 1fr 1fr; }
+.ds-photo .ds-compare .compare-label { display: block; margin: 0; padding: 8px 16px 4px; }
+.ds-exif {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+}
+.ds-exif .ds-learn { align-self: center; }
+.ds-exif .shot-missing { color: var(--md-on-surface-variant); }
+
+/* --- Readout tabs ----------------------------------------------------------- */
+.ds-readouts > * + * { border-top: 1px solid var(--md-outline-variant); }
+.ds-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--md-surface-container-low); }
+.ds-tab {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--md-on-surface-variant);
+  text-align: center;
+  cursor: pointer;
+  transition: color 100ms ease-out;
+}
+.ds-tab:hover { color: var(--md-on-surface); }
+.ds-tab.active { color: var(--md-primary); border-bottom-color: var(--md-primary); }
+.ds-readout-panel > * + * { border-top: 1px solid var(--md-outline-variant); }
+
+/* --- Color ------------------------------------------------------------------- */
+.ds-swatches { display: grid; overflow: hidden; }
+.ds-swatch {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 64px;
+  min-width: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+.ds-swatch-hex {
+  padding: 0 4px;
+  border-radius: 6px;
+  background: rgba(14, 14, 14, 0.8);
+  color: var(--md-primary);
+  font-family: var(--font-data);
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A row that opens to explain itself (Color Harmony, the tonal key). */
+.ds-explain-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  list-style: none;
+  cursor: pointer;
+}
+.ds-explain-row::-webkit-details-marker { display: none; }
+.ds-explain-row:hover { background: var(--md-surface-container-low); }
+.ds-explain-row:focus-visible { outline: 2px solid var(--md-secondary); outline-offset: -2px; }
+.ds-explain[open] .ds-explain-chevron { transform: rotate(180deg); }
+.ds-explain > .ds-reading { padding: 0 16px 16px 44px; }
+.ds-reading strong { color: var(--md-on-surface); font-weight: 600; }
+
+/* --- Light and Advanced: the plot well ------------------------------------- */
+.ds-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ds-scope-well { padding: 8px; background: var(--md-surface-container-lowest); }
+.ds-scope-well-square { display: flex; justify-content: center; }
+.ds-scope-canvas.scope-canvas,
+.ds-scope-canvas.histogram-canvas,
+.ds-scope-canvas.curve-canvas {
+  display: block;
+  width: 100%;
+  height: 128px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.ds-scope-well-square .ds-scope-canvas.scope-canvas { width: 128px; }
+.ds-scope-ends { display: flex; justify-content: space-between; margin-top: 4px; }
+.ds-scope { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.ds-scope.hidden { display: none; }
+
+/* The advanced tools strip: five icon + label cells split by hairlines. */
+.ds-tools { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--md-surface-container-lowest); }
+.ds-tools > * + * { border-left: 1px solid var(--md-outline-variant); }
+.ds-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--md-on-surface-variant);
+  font-family: var(--font-display);
+  font-size: 12px;
+  line-height: 14px;
+  letter-spacing: 0.6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ds-tool:hover { color: var(--md-on-surface); background: var(--md-surface-container-low); }
+.ds-tool.active { color: var(--md-primary); background: var(--md-surface-container-high); }
+.ds-tool .ds-tool-icon { font-size: 18px; }
+
+/* Measured / Adjust: the design's two-way switch. */
+.ds-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 10px;
+  background: var(--md-surface-container-low);
+}
+.ds-segmented button {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--md-on-surface-variant);
+  font-family: var(--font-display);
+  font-size: 12px;
+  line-height: 14px;
+  letter-spacing: 0.6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ds-segmented button:hover { color: var(--md-on-surface); }
+.ds-segmented button.active { background: var(--md-surface-container-highest); color: var(--md-primary); }
+
+/* --- Analysis dock ------------------------------------------------------- */
+.analysis-dock {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.analysis-dock .ds-btn { height: 44px; }
+/* In a section's header row, Learn more is a text link the height of the label. */
+.ds-row > .ds-learn { height: 20px; padding: 0; }
+.ds-row > .ds-learn:hover { background: none; }
+
