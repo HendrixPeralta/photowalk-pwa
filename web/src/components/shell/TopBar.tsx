@@ -59,7 +59,7 @@ export function TopBar() {
 
       <div className="topbar-actions">
         {installable && (
-          <button type="button" className="ds-btn ds-btn-secondary" onClick={() => void install()}>{t("Install")}</button>
+          <button type="button" className="ds-btn ds-btn-secondary" data-track="app.install" onClick={() => void install()}>{t("Install")}</button>
         )}
         {onWalk ? (
           <button type="button" className="ds-btn ds-btn-secondary" onClick={() => void invite()}>

@@ -234,6 +234,7 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
             className={`segment${mode === "album" ? " active" : ""}`}
             aria-pressed={mode === "album"}
             disabled={busy}
+            data-track="share-photos.to:album"
             onClick={() => goTo("album", room)}
           >
             <Icon name="library" />
@@ -244,6 +245,7 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
             className={`segment${mode === "room" ? " active" : ""}`}
             aria-pressed={mode === "room"}
             disabled={busy}
+            data-track="share-photos.to:room"
             onClick={() => goTo("room", room)}
           >
             <Icon name="share" />
@@ -255,6 +257,7 @@ export function ShareFramesModal({ frames, back }: { frames: readonly Frame[]; b
               className={`segment${isApps ? " active" : ""}`}
               aria-pressed={isApps}
               disabled={busy}
+              data-track="share-photos.to:apps"
               onClick={() => goTo("apps", room)}
             >
               <Icon name="send" />

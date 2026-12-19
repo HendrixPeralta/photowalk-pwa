@@ -76,7 +76,7 @@ export function RoomPhotoSheet({ photoId, initialSheet = "closed" }: { photoId: 
                 onClick={async () => {
                   await ensureRoomImage(photo.id);
                   closeModal();
-                  openAnalysis({ imageId: roomImageId(photo.id), exif: photo.exif });
+                  openAnalysis({ imageId: roomImageId(photo.id), exif: photo.exif }, "room");
                 }}
               >
                 <Icon name="contrast" />

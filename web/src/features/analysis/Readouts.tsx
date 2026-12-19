@@ -46,6 +46,7 @@ export function MainColors() {
             className="gamut-bar-swatch"
             style={{ background: c.hex, width: `${(c.share * 100).toFixed(2)}%` }}
             title={t("{hex}, {pct}%. Click to copy.", { hex: c.hex, pct: Math.round(c.share * 100) })}
+            data-track="analysis.copy-color"
             onClick={() => copyHex(c.hex)}
           >
             <span className="gamut-bar-hex">{c.hex}</span>
@@ -54,7 +55,7 @@ export function MainColors() {
       </div>
       {relation && (
         <details key={frameId} className="harmony-note">
-          <summary className="collapse-summary harmony-row">
+          <summary className="collapse-summary harmony-row" data-track="analysis.note:harmony">
             <Icon name="compare" />
             <div>
               <span className="label-caps">{t("Color Harmony")}</span>
@@ -117,7 +118,7 @@ export function Brightness() {
 
       {/* Keyed by photo, so a new photo starts with the note folded. */}
       <details key={frameId} className="diag-note">
-        <summary className="collapse-summary diag-note-summary">
+        <summary className="collapse-summary diag-note-summary" data-track="analysis.note:tones">
           <Icon name="contrast" className="diag-note-icon" />
           <div className="diag-note-head">
             <strong>{note.title}</strong>

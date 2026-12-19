@@ -112,6 +112,7 @@ function FilterPill({ filterKey, open, setOpen }: { filterKey: FilterKey; open: 
           aria-checked={v === value}
           className="filter-menu-item"
           autoFocus={v === value}
+          data-track={`album.filter-set:${filterKey}`}
           onClick={() => {
             useAlbumFilters.setState({ [filterKey]: v });
             setOpen(false);
@@ -122,7 +123,7 @@ function FilterPill({ filterKey, open, setOpen }: { filterKey: FilterKey; open: 
         </button>
       ))}
       <hr className="filter-menu-rule" />
-      <button type="button" role="menuitem" className="filter-menu-item filter-menu-remove" onClick={() => removeFilter(filterKey)}>
+      <button type="button" role="menuitem" className="filter-menu-item filter-menu-remove" data-track={`album.filter-remove:${filterKey}`} onClick={() => removeFilter(filterKey)}>
         <Icon name="close" />
         <span>{t("Remove filter")}</span>
       </button>
@@ -150,6 +151,7 @@ export function FilterBar() {
           placeholder={t("Search tags, camera, or settings")}
           aria-label={t("Search tags, camera, or settings")}
           value={search}
+          data-track="album.search"
           onChange={(e) => useAlbumFilters.setState({ search: e.target.value })}
         />
         <Popover
@@ -178,6 +180,7 @@ export function FilterBar() {
               aria-checked={shown.includes(f.key)}
               className="filter-menu-item"
               autoFocus={i === 0}
+              data-track={`album.filter-add:${f.key}`}
               onClick={() => {
                 addFilter(f.key);
                 setOpen(f.key);

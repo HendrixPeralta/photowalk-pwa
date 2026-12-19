@@ -76,6 +76,7 @@ export function AdvancedTools() {
             aria-selected={view === tab.view}
             aria-controls="scope-panel"
             className={`sub-tab${view === tab.view ? " active" : ""}`}
+            data-track={`analysis.scope:${tab.view}`}
             onClick={() => useAnalysis.setState({ scopeView: tab.view })}
           >
             {tab.label()}
@@ -153,10 +154,10 @@ function ToneCurveCell({ shown }: { shown: boolean }) {
   return (
     <figure className={`scope-cell${shown ? "" : " hidden"}`} data-scope="tonecurve">
       <div className="overlay-controls curve-modes">
-        <button type="button" className={`chip-btn${adjusting ? "" : " active"}`} aria-pressed={!adjusting} onClick={() => toneCurve.setMode("measured")}>
+        <button type="button" className={`chip-btn${adjusting ? "" : " active"}`} aria-pressed={!adjusting} data-track="analysis.tone-curve:measured" onClick={() => toneCurve.setMode("measured")}>
           {t("Measured")}
         </button>
-        <button type="button" className={`chip-btn${adjusting ? " active" : ""}`} aria-pressed={adjusting} onClick={() => toneCurve.setMode("adjust")}>
+        <button type="button" className={`chip-btn${adjusting ? " active" : ""}`} aria-pressed={adjusting} data-track="analysis.tone-curve:adjust" onClick={() => toneCurve.setMode("adjust")}>
           {t("Adjust")}
         </button>
         {adjusting && (
@@ -166,6 +167,7 @@ function ToneCurveCell({ shown }: { shown: boolean }) {
             aria-label={t("Reset curve")}
             title={t("Reset curve")}
             disabled={toneCurve.isIdentity()}
+            data-track="analysis.tone-curve:reset"
             onClick={() => toneCurve.reset()}
           >
             <Icon name="reset" />

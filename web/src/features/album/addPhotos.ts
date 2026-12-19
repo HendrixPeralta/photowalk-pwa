@@ -4,6 +4,7 @@ import { getImage, putImage } from "@/lib/db";
 import { isHeif, readExif, type Exif } from "@/lib/exif";
 import { t } from "@/lib/i18n/core";
 import { canvasToBlob, drawToCanvas, loadImage, readFileAsDataUrl } from "@/lib/image";
+import { track } from "@/lib/usage";
 import { uid } from "@/lib/util";
 import { update, warnIfStorageTight } from "@/state/appStore";
 import type { AlbumItem, Frame } from "@/state/types";
@@ -58,6 +59,7 @@ export async function addPhotosToAlbum(files: File[]): Promise<void> {
 
   if (records.length) {
     update((d) => { d.album.unshift(...records.reverse()); });
+    track("album.add-photos", String(records.length));
     showToast(failed
       ? t("Added {n} photos to your Reference Album. {skipped} couldn't be opened.", { n: records.length, skipped: failed })
       : records.length === 1

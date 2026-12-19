@@ -176,22 +176,24 @@ function GuideControls({ overlay, onUpload }: { overlay: Overlay; onUpload: () =
         className="chip-select"
         value={overlay.type}
         onChange={(e) => setOverlayType(e.target.value as OverlayType)}
+        data-track="analysis.guide"
       >
         {OVERLAY_TYPES.map((type) => <option key={type} value={type}>{overlayLabel(type)}</option>)}
       </select>
       {ROTATABLE_OVERLAYS.includes(overlay.type) && (
-        <IconChip name="rotate" label={t("Rotate")} onClick={rotateOverlay} />
+        <IconChip name="rotate" label={t("Rotate")} track="analysis.guide-rotate" onClick={rotateOverlay} />
       )}
       <IconChip
         name="bookmark"
         label={updating ? t("Update Reference") : t("Save to Reference Album")}
         className="chip-btn-push"
+        track={updating ? "analysis.save-reference:update" : "analysis.save-reference"}
         onClick={() => openModal(<SaveTagsModal updating={updating} />)}
       />
-      <IconChip name="share" label={t("Share to Room")} onClick={shareToRoom} />
-      <IconChip name="send" label={t("Share to apps")} onClick={shareToApps} />
-      <IconChip name="upload" label={t("Upload New Photo")} onClick={onUpload} />
-      {FLIPPABLE_OVERLAYS.includes(overlay.type) && <IconChip name="swap" label={t("Flip")} onClick={flipOverlay} />}
+      <IconChip name="share" label={t("Share to Room")} track="analysis.share-room" onClick={shareToRoom} />
+      <IconChip name="send" label={t("Share to apps")} track="analysis.share-apps" onClick={shareToApps} />
+      <IconChip name="upload" label={t("Upload New Photo")} track="analysis.upload" onClick={onUpload} />
+      {FLIPPABLE_OVERLAYS.includes(overlay.type) && <IconChip name="swap" label={t("Flip")} track="analysis.guide-flip" onClick={flipOverlay} />}
     </div>
   );
 }
@@ -225,8 +227,8 @@ function shareToApps(): void {
   openModal(<ShareImageModal choices={choices} />);
 }
 
-function IconChip({ name, label, className, disabled, onClick }: {
-  name: IconName; label: string; className?: string; disabled?: boolean; onClick: () => void;
+function IconChip({ name, label, className, disabled, track, onClick }: {
+  name: IconName; label: string; className?: string; disabled?: boolean; track: string; onClick: () => void;
 }) {
   return (
     <button
@@ -235,6 +237,7 @@ function IconChip({ name, label, className, disabled, onClick }: {
       aria-label={label}
       title={label}
       disabled={disabled}
+      data-track={track}
       onClick={onClick}
     >
       <Icon name={name} />

@@ -63,6 +63,7 @@ export function CommunityScreen() {
       type="button"
       className={`chip-btn${sort === value ? " active" : ""}`}
       aria-pressed={sort === value}
+      data-track={`community.sort:${value}`}
       onClick={() => { if (value === sort) return; setLoading(true); setSort(value); }}
     >
       {label}
@@ -79,6 +80,7 @@ export function CommunityScreen() {
         aria-label={t("Search community themes")}
         maxLength={60}
         value={query}
+        data-track="community.search"
         onChange={(e) => setQuery(e.target.value)}
       />
       <div className="theme-filter-chips" role="group" aria-label={t("Sort by")}>
@@ -148,10 +150,10 @@ function MarketCard({ theme, onGone }: { theme: SharedTheme; onGone: () => void 
           </button>
         ) : (
           <>
-            <button type="button" className="btn btn-accent btn-sm" disabled={busy || haveCopy} onClick={() => void add()}>
+            <button type="button" className="btn btn-accent btn-sm" disabled={busy || haveCopy} data-track="community.add" onClick={() => void add()}>
               {haveCopy ? t("Added") : t("Add")}
             </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => openModal(<ReportModal id={theme.id} title={theme.title} onDone={onGone} />)}>
+            <button type="button" className="btn btn-ghost btn-sm" data-track="community.report" onClick={() => openModal(<ReportModal id={theme.id} title={theme.title} onDone={onGone} />)}>
               {t("Report")}
             </button>
           </>

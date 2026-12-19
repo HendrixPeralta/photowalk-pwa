@@ -31,7 +31,7 @@ export function SettingsScreen() {
           {t("Tried PhotoEYE? Tell us what worked and what got in your way. The star button in the top bar opens the same form from any screen.")}
         </p>
         <div className="theme-btn-row">
-          <button type="button" className="btn btn-accent btn-sm" onClick={openReview}>{t("Write a review")}</button>
+          <button type="button" className="btn btn-accent btn-sm" data-track="feedback.open:settings" onClick={openReview}>{t("Write a review")}</button>
         </div>
       </div>
       <DemoDataCard />
@@ -59,6 +59,7 @@ function LanguageCard() {
             type="button"
             className={`segment${choice === o.code ? " active" : ""}`}
             aria-pressed={choice === o.code}
+            data-track={`settings.language:${o.code}`}
             onClick={() => { if (setLang(o.code)) reloadPage(); }}
           >
             {o.label}
@@ -81,6 +82,7 @@ function ReminderCard() {
             type="checkbox"
             aria-label={t("Walk reminders")}
             checked={reminder.enabled}
+            data-track="settings.reminders"
             onChange={(e) => void setRemindersEnabled(e.target.checked)}
           />
           <span className="slide-switch-track" aria-hidden="true" />
@@ -142,7 +144,7 @@ function DemoDataCard() {
       <label className="collapse-summary reminder-header">
         <span className="collapse-title">{t("Demo data")}</span>
         <span className="slide-switch">
-          <input type="checkbox" aria-label={t("Demo data")} checked={open} onChange={(e) => toggle(e.target.checked)} />
+          <input type="checkbox" aria-label={t("Demo data")} checked={open} data-track="settings.demo-data" onChange={(e) => toggle(e.target.checked)} />
           <span className="slide-switch-track" aria-hidden="true" />
         </span>
       </label>

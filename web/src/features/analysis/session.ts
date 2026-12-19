@@ -15,6 +15,7 @@ import { computeScopes, type Rgb, type Scopes } from "@/lib/scopes/compute";
 import { addFrame } from "@/lib/stats";
 import { ToneCurveModel } from "@/lib/tonecurve/model";
 import { parseTags, uid } from "@/lib/util";
+import { track } from "@/lib/usage";
 import { getData, update, warnIfStorageTight } from "@/state/appStore";
 import type { AlbumItem, Overlay, OverlayType } from "@/state/types";
 import { showToast } from "@/state/ui";
@@ -132,6 +133,7 @@ export async function analyzeFile(file: File): Promise<void> {
   if (seq !== loadSeq) return;
   show(image);
   update((d) => { d.profile.photosAnalyzed += 1; });
+  track("analysis.photo", "device");
 
   const exif = await exifPromise;
   // Another photo may have opened while the EXIF was being read.
@@ -237,6 +239,7 @@ export async function enterCompare(item: AlbumItem): Promise<void> {
   const sample = drawToCanvas(image, MAX_DIM);
   const hist = computeHistogram(sample.getContext("2d")!.getImageData(0, 0, sample.width, sample.height));
   useAnalysis.setState({ compare: { item, image, hist } });
+  track("analysis.compare");
 }
 
 export function exitCompare(): void {
@@ -253,6 +256,7 @@ export async function saveToAlbum(): Promise<void> {
   const { frame, exif, albumItemId, overlay, tags } = useAnalysis.getState();
   if (!frame) return;
   const tagList = parseTags(tags);
+  track("album.save-reference", albumItemId ? "update" : "new");
 
   if (albumItemId) {
     if (getData().album.some((i) => i.id === albumItemId)) {

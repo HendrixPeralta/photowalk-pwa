@@ -10,6 +10,7 @@ import { deleteImage, putImage, revokeImageUrl } from "@/lib/db";
 import { readExif } from "@/lib/exif";
 import { t } from "@/lib/i18n/core";
 import { loadImage } from "@/lib/image";
+import { track } from "@/lib/usage";
 import { parseTags, uid } from "@/lib/util";
 import { getData, update } from "@/state/appStore";
 import type { AlbumItem } from "@/state/types";
@@ -48,6 +49,7 @@ export function updateReferenceInfo(id: string, info: { tags: string; note: stri
     item.tags = tags;
     item.note = note || null;
   });
+  track("album.edit-info-saved");
   showToast(t("Reference updated."));
 }
 

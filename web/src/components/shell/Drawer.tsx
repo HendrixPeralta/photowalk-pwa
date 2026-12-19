@@ -84,6 +84,7 @@ export function Drawer() {
             <button
               type="button"
               className="drawer-item"
+              data-track="feedback.open:menu"
               onClick={() => {
                 closeDrawer();
                 openReview();

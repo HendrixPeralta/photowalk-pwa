@@ -72,6 +72,7 @@ export function ToolHelpButton({ tool, label }: { tool: ToolKey; label: string }
       type="button"
       className="tool-help-btn"
       aria-label={label}
+      data-track={`help.tool:${tool}`}
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();

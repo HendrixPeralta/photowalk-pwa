@@ -22,8 +22,9 @@ export interface FabOption {
  * The floating + button in the corner, as on Walks and My Themes: tapping it
  * opens a titled list of options above it (the + turns into an x), and a tap
  * outside, the close button or Escape folds it again.
+  * `track` names the menu for usage counts: each option is noted as "track:key".
  */
-export function FabMenu({ label, title, options }: { label: string; title: string; options: FabOption[] }) {
+export function FabMenu({ label, title, track, options }: { label: string; title: string; track: string; options: FabOption[] }) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const close = () => setOpen(false);
@@ -63,6 +64,7 @@ export function FabMenu({ label, title, options }: { label: string; title: strin
                       disabled={option.disabled}
                       aria-labelledby={id}
                       aria-describedby={option.hint ? `${id}-hint` : undefined}
+                      data-track={`${track}:${option.key}`}
                       onClick={() => option.onSelect(close)}
                     >
                       <MsIcon name={option.icon} className="walk-fab-option-icon" />

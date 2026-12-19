@@ -4,3 +4,4 @@
 export * from "./auth-schema";
 export * from "./rooms-schema";
 export * from "./themes-schema";
+export * from "./usage-schema";
