@@ -321,11 +321,14 @@ test("the + on Walks starts a group walk after asking which room, or makes one",
   await ken.getByRole("button", { name: "Join the group walk" }).click();
   await expect(ken).toHaveURL(/\/live\/$/);
 
-  // With the walk over, the same room is offered for a new one.
+  // With the walk over, the same room is offered for a new one. The room
+  // hears the walk closed a moment after it ends, so wait for that.
   await aki.getByRole("link", { name: "Walks", exact: true }).click();
+  const closed = aki.waitForResponse((r) => r.url().includes("/api/rooms/walks/close/") && r.ok());
   await aki.getByRole("button", { name: "Finish Walk" }).click();
   await dialog(aki).getByRole("button", { name: "Finish Walk" }).click();
   await dialog(aki).getByRole("button", { name: "Done" }).click();
+  await closed;
   await aki.getByRole("button", { name: /Start Photo Walk/ }).click();
   await aki.locator(".walk-fab-menu").getByRole("button", { name: "Group Walk" }).click();
   await dialog(aki).locator(".your-room").filter({ hasText: code }).getByRole("button", { name: "Use this room" }).click();
