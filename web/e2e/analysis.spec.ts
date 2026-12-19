@@ -44,9 +44,9 @@ test("the sample photo opens with every readout filled in", async ({ page }) => 
   expect(await paintedPixels(page.locator(".canvas-inner canvas").first())).toBeGreaterThan(1000);
   expect(await paintedPixels(page.locator(".histogram-canvas").first())).toBeGreaterThan(1000);
   await expect(page.locator(".gamut-bar-swatch")).toHaveCount(6);
-  await expect(page.locator(".harmony-row")).toContainText("Color Harmony");
+  await expect(page.locator(".ds-harmony")).toContainText("Color Harmony");
   await page.getByRole("tab", { name: "Light" }).click();
-  await expect(page.locator(".diag-note-head strong")).toHaveText(/^Tonal key: /);
+  await expect(page.locator(".ds-tonal strong")).toHaveText(/^Tonal key: /);
   // The sample isn't counted as a photo the user analyzed.
   expect((await saved(page)).profile.photosAnalyzed).toBe(before);
   expect(errors).toEqual([]);
@@ -75,11 +75,11 @@ test("guides change, flip and rotate, and stay put across screens", async ({ pag
   expect(await paintedPixels(guides)).toBeGreaterThan(0);
 });
 
-test("the upload chip opens the picker and analyzes the new photo", async ({ page }) => {
+test("Upload Photo opens the picker and analyzes the new photo", async ({ page }) => {
   await openSample(page);
   const before = (await saved(page)).profile.photosAnalyzed;
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Upload New Photo" }).click();
+  await page.getByRole("button", { name: "Upload Photo" }).click();
   await (await chooser).setFiles(join(PHOTOS, "a_1.jpg"));
   await expect.poll(async () => (await saved(page)).profile.photosAnalyzed).toBe(before + 1);
   await expect(page.getByRole("button", { name: /Compare/ })).toHaveCount(0);
@@ -100,7 +100,7 @@ test("a tool's help links to its tutorial by title", async ({ page }) => {
 test("bending the tone curve previews it on the photo", async ({ page }) => {
   await openSample(page);
   await page.getByRole("tab", { name: "Advanced" }).click();
-  await page.getByRole("tab", { name: "Tone Curve", exact: true }).click();
+  await page.getByRole("tab", { name: "Tone", exact: true }).click();
   const curve = page.locator(".curve-canvas");
   const photo = page.locator(".canvas-inner canvas").first();
   await expect(photo).not.toHaveAttribute("style", /filter/);
@@ -130,8 +130,6 @@ test("a picked photo is analyzed and saved to the album", async ({ page }) => {
   await openSample(page);
 
   const before = (await saved(page)).profile.photosAnalyzed;
-  await page.getByRole("button", { name: "Upload Photo" }).click();
-  await expect(page.getByRole("button", { name: "Choose Photo" })).toBeVisible();
   await page.getByRole("main").locator("input[type=file]").setInputFiles(join(PHOTOS, "a_1.jpg"));
   await expect(page.locator(".canvas-stack")).toBeVisible();
   await expect.poll(async () => (await saved(page)).profile.photosAnalyzed).toBe(before + 1);

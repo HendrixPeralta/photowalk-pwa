@@ -5,8 +5,11 @@ import { MsIcon } from "@/components/icons/MsIcon";
 import type { SymbolName } from "@/components/icons/symbols";
 import { InviteModal } from "@/features/partners/InviteModal";
 import { createRoom } from "@/features/partners/rooms";
+import { RoomPhotoHeader } from "@/features/partners/RoomPhotoView";
+import { useRoomViewer } from "@/features/partners/viewer";
 import { install, useInstallPrompt } from "@/features/pwa/install";
 import { t } from "@/lib/i18n/core";
+import { navigate } from "@/lib/nav";
 import { currentStreak } from "@/lib/walk";
 import { screenTitle, viewForPath, type View } from "@/routes";
 import { getData, useAppStore } from "@/state/appStore";
@@ -19,6 +22,12 @@ const VIEW_ICONS: Partial<Record<View, SymbolName>> = {
   analyze: "grid-view",
   album: "photo-library",
 };
+
+/** Back to where the room was opened from; straight in from a link, back to Live Walk. */
+function goBack() {
+  if (window.history.length > 1) window.history.back();
+  else navigate("hud");
+}
 
 /** Invite: the room on screen (the group walk's, else this device's), made first if there is none. */
 async function invite() {
@@ -44,18 +53,37 @@ export function TopBar() {
   const group = useAppStore((s) => Boolean(s.activeWalk?.group?.walkId));
   const installable = useInstallPrompt((s) => Boolean(s.event));
   const onWalk = view === "hud" && walking;
+  const viewingPhoto = useRoomViewer((s) => Boolean(s.photoId));
 
   let icon = view ? VIEW_ICONS[view] : undefined;
   let title = screenTitle(view);
   if (view === "walks") title = t("Walks & Activity");
+  if (view === "share") { icon = "group"; title = t("Group Room"); }
   if (onWalk && group) { icon = "group"; title = t("Group Walk"); }
+
+  // A room photo open full screen: back, who posted it, and take it down.
+  if (view === "share" && viewingPhoto) {
+    return (
+      <header className="topbar" data-app-chrome>
+        <RoomPhotoHeader />
+      </header>
+    );
+  }
 
   return (
     <header className="topbar" data-app-chrome>
-      <h1 id="screenTitle" className="topbar-title">
-        {icon && <MsIcon name={icon} className="c-secondary" />}
-        <span className="t-label-lg">{title}</span>
-      </h1>
+      <div className="ds-inline-sm topbar-lead">
+        {/* The room opens from Live Walk or a room block, so it gets a way back. */}
+        {view === "share" && (
+          <button type="button" className="ds-btn ds-btn-secondary ds-btn-icon" aria-label={t("Back")} onClick={goBack}>
+            <MsIcon name="arrow-back" />
+          </button>
+        )}
+        <h1 id="screenTitle" className="topbar-title">
+          {icon && <MsIcon name={icon} className="c-secondary" />}
+          <span className="t-label-lg">{title}</span>
+        </h1>
+      </div>
 
       <div className="topbar-actions">
         {installable && (

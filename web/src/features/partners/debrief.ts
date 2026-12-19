@@ -26,6 +26,14 @@ export function personName(room: Pick<RoomSnapshot, "people">, userId: string): 
   return room.people[userId]?.name || t("Someone");
 }
 
+/** Two letters for an avatar: first and last name's initials, or a one-word name's first two. */
+export function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "?";
+  const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : words[0].slice(0, 2);
+  return letters.toUpperCase();
+}
+
 /** Lens, aperture and shutter speed, e.g. "35mm · ƒ/2 · 1/500s", or "" when the file had none. */
 export function settingsOf(photo: RoomPhoto): string {
   const e = photo.exif;

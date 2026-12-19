@@ -28,8 +28,8 @@ import { clamp } from "../util";
 
 export type ToneCurveMode = "measured" | "adjust";
 export interface CurvePoint { x: number; y: number }
-/** Where the square plot box was last drawn, in CSS pixels, for hit-testing. */
-export interface PlotBox { x: number; y: number; size: number }
+/** Where the plot box was last drawn, in CSS pixels, for hit-testing. Square, or as wide as its canvas. */
+export interface PlotBox { x: number; y: number; w: number; h: number }
 
 // Touch slop. A finger on a 430px-wide phone can't hit a 4px dot, so the
 // grab radius is deliberately far larger than the drawn point.
@@ -271,8 +271,8 @@ export class ToneCurveModel {
   private toCurveSpace(px: number, py: number): CurvePoint {
     const plot = this.plot!;
     return {
-      x: clamp((px - plot.x) / plot.size, 0, 1),
-      y: clamp(1 - (py - plot.y) / plot.size, 0, 1),
+      x: clamp((px - plot.x) / plot.w, 0, 1),
+      y: clamp(1 - (py - plot.y) / plot.h, 0, 1),
     };
   }
 
@@ -282,8 +282,8 @@ export class ToneCurveModel {
     let best = -1;
     let bestDist = GRAB_RADIUS;
     this.points.forEach((p, i) => {
-      const cx = plot.x + p.x * plot.size;
-      const cy = plot.y + (1 - p.y) * plot.size;
+      const cx = plot.x + p.x * plot.w;
+      const cy = plot.y + (1 - p.y) * plot.h;
       const d = Math.hypot(px - cx, py - cy);
       if (d < bestDist) { bestDist = d; best = i; }
     });
