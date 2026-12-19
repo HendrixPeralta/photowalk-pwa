@@ -4,19 +4,21 @@
 // post: the picture, who shared it, a row of Like, Comments and Analyze, the
 // stars, and a comment box along the bottom with the trash beside it. The
 // comments slide up over the photo as a sheet, half way or (dragged up) all
-// the way, and back down.
+// the way, and back down. A comment can carry a marked-up copy of the photo
+// (MarkupEditor), shown in the thread and full size on tap.
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/icons/Icon";
 import { openAnalysis } from "@/features/analysis/request";
 import { t } from "@/lib/i18n/core";
-import { LIMITS, MAX_STARS, type RoomPhoto, type RoomRating, type RoomSnapshot } from "@/lib/rooms/protocol";
+import { LIMITS, MAX_STARS, type RoomComment, type RoomPhoto, type RoomRating, type RoomSnapshot } from "@/lib/rooms/protocol";
 import { formatTime } from "@/lib/util";
 import { useAccount } from "@/state/account";
 import { closeModal } from "@/state/ui";
 import { likesOf, personName, ratingOf } from "./debrief";
-import { ensureRoomImage, roomImageId, useRoomPhotoUrl } from "./roomImages";
+import { openMarkupEditor } from "./MarkupEditor";
+import { ensureRoomImage, roomImageId, useMarkupUrl, useRoomPhotoUrl } from "./roomImages";
 import { addComment, deletePhoto, likePhoto, ratePhoto } from "./rooms";
 import { useCurrentRoom } from "./roomStore";
 
@@ -32,12 +34,13 @@ export const ratingLabel = ({ average, count }: RoomRating) =>
     ? t("Average {avg} stars from 1 rating", { avg: average.toFixed(1) })
     : t("Average {avg} stars from {n} ratings", { avg: average.toFixed(1), n: count });
 
-export function RoomPhotoSheet({ photoId }: { photoId: string }) {
+export function RoomPhotoSheet({ photoId, initialSheet = "closed" }: { photoId: string; initialSheet?: SheetState }) {
   const room = useCurrentRoom();
   const me = useAccount((s) => s.user?.id);
   const photo = room?.photos.find((p) => p.id === photoId);
   const url = useRoomPhotoUrl(photo?.id);
-  const [sheet, setSheet] = useState<SheetState>("closed");
+  const [sheet, setSheet] = useState<SheetState>(initialSheet);
+  const [viewing, setViewing] = useState<RoomComment | null>(null);
   if (!room || !photo) return <p className="muted">{t("This photo was taken down.")}</p>;
   const name = personName(room, photo.userId);
   const isMine = photo.userId === me;
@@ -80,14 +83,26 @@ export function RoomPhotoSheet({ photoId }: { photoId: string }) {
                 <span>{t("Analyze")}</span>
               </button>
             )}
+            {url && (
+              <button
+                type="button"
+                className="room-action-btn"
+                aria-label={t("Mark up this shot")}
+                onClick={() => openMarkupEditor(photo.id)}
+              >
+                <Icon name="pencil" />
+                <span>{t("Mark up")}</span>
+              </button>
+            )}
           </div>
           <LikeCount photo={photo} />
           {photo.note && <p className="room-photo-note"><strong>{name}</strong> {photo.note}</p>}
           <PhotoRating photo={photo} isMine={isMine} />
           <CommentPreview room={room} photo={photo} onOpen={() => setSheet("half")} />
         </div>
-        <CommentSheet room={room} photo={photo} state={sheet} onState={setSheet} />
+        <CommentSheet room={room} photo={photo} state={sheet} onState={setSheet} onView={setViewing} />
       </div>
+      {viewing && <MarkupView room={room} comment={viewing} onClose={() => setViewing(null)} />}
       <Composer photo={photo} mayDelete={mayDelete} onPosted={() => setSheet((s) => (s === "closed" ? "half" : s))} />
     </div>
   );
@@ -204,7 +219,14 @@ function CommentPreview({ room, photo, onOpen }: { room: RoomSnapshot; photo: Ro
         <button type="button" className="room-comment-more" onClick={onOpen}>{t("View all {n} comments", { n })}</button>
       )}
       {photo.comments.slice(-2).map((c) => (
-        <p key={c.id} className="comment"><strong>{personName(room, c.userId)}</strong> {c.text}</p>
+        <p key={c.id} className="comment">
+          <strong>{personName(room, c.userId)}</strong> {c.text}
+          {c.image && (
+            <button type="button" className="room-comment-markup-tag" onClick={onOpen}>
+              <Icon name="pencil" /> {t("Marked-up copy")}
+            </button>
+          )}
+        </p>
       ))}
     </div>
   );
@@ -215,8 +237,8 @@ function CommentPreview({ room, photo, onOpen }: { room: RoomSnapshot; photo: Ro
  * whole photo, down to shrink it or put it away; tapping the handle switches
  * between half and full.
  */
-function CommentSheet({ room, photo, state, onState }: {
-  room: RoomSnapshot; photo: RoomPhoto; state: SheetState; onState: (s: SheetState) => void;
+function CommentSheet({ room, photo, state, onState, onView }: {
+  room: RoomSnapshot; photo: RoomPhoto; state: SheetState; onState: (s: SheetState) => void; onView: (c: RoomComment) => void;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; moved: boolean } | null>(null);
@@ -224,9 +246,14 @@ function CommentSheet({ room, photo, state, onState }: {
   const n = photo.comments.length;
 
   // Newest at the bottom, in view, as a comment arrives or the sheet opens.
+  // One taller than the sheet (a marked-up copy) shows from its top, name first.
   useEffect(() => {
     const list = listRef.current;
-    if (state !== "closed" && list) list.scrollTop = list.scrollHeight;
+    if (state === "closed" || !list) return;
+    list.scrollTop = list.scrollHeight;
+    const last = list.lastElementChild;
+    const hidden = last ? list.getBoundingClientRect().top - last.getBoundingClientRect().top : 0;
+    if (hidden > 0) list.scrollTop -= hidden;
   }, [n, state]);
 
   const down = (e: ReactPointerEvent) => {
@@ -280,12 +307,53 @@ function CommentSheet({ room, photo, state, onState }: {
             <Avatar user={room.people[c.userId]} />
             <div>
               <p className="room-comment-meta"><strong>{personName(room, c.userId)}</strong> <span>{formatTime(c.ts)}</span></p>
-              <p className="room-comment-text">{c.text}</p>
+              {c.text && <p className="room-comment-text">{c.text}</p>}
+              {c.image && <CommentImage room={room} comment={c} onOpen={() => onView(c)} />}
             </div>
           </div>
         )) : <p className="muted room-comment-empty">{t("No comments yet. Be the first!")}</p>}
       </div>
     </section>
+  );
+}
+
+/* ---------- Marked-up copies ---------- */
+
+/** A marked-up copy in the thread, at its own shape; a tap opens it full size. */
+function CommentImage({ room, comment, onOpen }: { room: RoomSnapshot; comment: RoomComment; onOpen: () => void }) {
+  const url = useMarkupUrl(comment.id);
+  const { width, height } = comment.image!;
+  const name = personName(room, comment.userId);
+  return (
+    <button
+      type="button"
+      className="room-comment-image"
+      style={{ aspectRatio: `${width} / ${height}` }}
+      aria-label={t("Open {name}'s marked-up copy", { name })}
+      onClick={onOpen}
+      disabled={!url}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, nothing to optimize */}
+      {url ? <img src={url} alt="" /> : <span className="muted">{url === null ? t("Not available offline.") : t("Loading…")}</span>}
+    </button>
+  );
+}
+
+/** A marked-up copy over the whole sheet. A tap anywhere, or Close, puts it away. */
+function MarkupView({ room, comment, onClose }: { room: RoomSnapshot; comment: RoomComment; onClose: () => void }) {
+  const url = useMarkupUrl(comment.id);
+  const name = personName(room, comment.userId);
+  return (
+    <div className="room-markup-view" role="dialog" aria-label={t("{name}'s marked-up copy", { name })} onClick={onClose}>
+      <button type="button" className="room-markup-view-close" aria-label={t("Close")} onClick={onClose}>
+        <Icon name="close" />
+      </button>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, nothing to optimize */}
+      {url && <img src={url} alt={t("{name}'s marked-up copy", { name })} />}
+      <p className="room-markup-view-caption">
+        <strong>{name}</strong> {comment.text}
+      </p>
+    </div>
   );
 }
 

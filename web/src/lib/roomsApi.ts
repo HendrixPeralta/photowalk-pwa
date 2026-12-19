@@ -5,7 +5,7 @@
 import { apiCall, postJson } from "./apiCall";
 import { accountsEnabled } from "./authApi";
 import {
-  isRoomError, type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomError, type RoomPhoto, type RoomSnapshot, type RoomSummary,
+  isRoomError, type CritiqueTag, type MarkupMeta, type PhotoMeta, type PhotoQuota, type RoomError, type RoomPhoto, type RoomSnapshot, type RoomSummary,
   type GroupWalkPlan,
 } from "./rooms/protocol";
 
@@ -20,6 +20,26 @@ const call = <T>(path: string, init: RequestInit = {}, timeoutMs = 10_000): Prom
 const post = postJson;
 const q = encodeURIComponent;
 
+/** A JPEG and its details, as the multipart form the upload routes read. */
+function jpegForm(jpeg: Blob, meta: object): RequestInit {
+  const form = new FormData();
+  form.append("photo", jpeg, "photo.jpg");
+  form.append("meta", JSON.stringify(meta));
+  return { method: "POST", body: form };
+}
+
+/** A stored picture, as a Blob. */
+async function picture(path: string): Promise<RoomsResult<Blob>> {
+  try {
+    const res = await fetch(path, { credentials: "same-origin", signal: AbortSignal.timeout(30_000) });
+    if (res.ok) return { ok: true, data: await res.blob() };
+    const code = ((await res.json().catch(() => null)) as { error?: unknown } | null)?.error;
+    return { ok: false, error: isRoomError(code) ? code : "server" };
+  } catch {
+    return { ok: false, error: "offline" };
+  }
+}
+
 export const roomsApi = {
   list: () => call<{ rooms: RoomSummary[] }>("/api/rooms/"),
   create: (theme: string) => call<{ room: RoomSnapshot }>("/api/rooms/", post({ theme })),
@@ -32,14 +52,13 @@ export const roomsApi = {
   removeMember: (code: string, userId: string) =>
     call<{ room: RoomSnapshot } | undefined>(`/api/rooms/members/?code=${q(code)}&user=${q(userId)}`, { method: "DELETE" }),
   quota: (code: string) => call<PhotoQuota>(`/api/rooms/quota/?code=${q(code)}`),
-  uploadPhoto: (code: string, jpeg: Blob, meta: PhotoMeta) => {
-    const form = new FormData();
-    form.append("photo", jpeg, "photo.jpg");
-    form.append("meta", JSON.stringify(meta));
-    return call<{ photo: RoomPhoto; room: RoomSnapshot }>(`/api/rooms/photos/?code=${q(code)}`, { method: "POST", body: form }, 30_000);
-  },
+  uploadPhoto: (code: string, jpeg: Blob, meta: PhotoMeta) =>
+    call<{ photo: RoomPhoto; room: RoomSnapshot }>(`/api/rooms/photos/?code=${q(code)}`, jpegForm(jpeg, meta), 30_000),
   deletePhoto: (photoId: string) => call<{ room: RoomSnapshot }>(`/api/rooms/photos/?id=${q(photoId)}`, { method: "DELETE" }),
   comment: (photoId: string, text: string) => call<{ room: RoomSnapshot }>("/api/rooms/comments/", post({ photoId, text })),
+  /** A marked-up copy of the photo, posted as a comment on it. */
+  markup: (photoId: string, jpeg: Blob, meta: MarkupMeta) =>
+    call<{ room: RoomSnapshot }>(`/api/rooms/markups/?photoId=${q(photoId)}`, jpegForm(jpeg, meta), 30_000),
   /** 1 to 5 stars on someone else's photo; null takes your rating back. */
   rate: (photoId: string, stars: number | null) => call<{ room: RoomSnapshot }>("/api/rooms/ratings/", post({ photoId, stars })),
   like: (photoId: string, liked: boolean) => call<{ room: RoomSnapshot }>("/api/rooms/likes/", post({ photoId, liked })),
@@ -51,14 +70,7 @@ export const roomsApi = {
   closeWalk: (walkId: string) => call<{ room: RoomSnapshot }>("/api/rooms/walks/close/", post({ walkId })),
 
   /** A room photo's picture. */
-  async photo(photoId: string): Promise<RoomsResult<Blob>> {
-    try {
-      const res = await fetch(`/api/rooms/photos/?id=${q(photoId)}`, { credentials: "same-origin", signal: AbortSignal.timeout(30_000) });
-      if (res.ok) return { ok: true, data: await res.blob() };
-      const code = ((await res.json().catch(() => null)) as { error?: unknown } | null)?.error;
-      return { ok: false, error: isRoomError(code) ? code : "server" };
-    } catch {
-      return { ok: false, error: "offline" };
-    }
-  },
+  photo: (photoId: string) => picture(`/api/rooms/photos/?id=${q(photoId)}`),
+  /** A comment's marked-up picture. */
+  markupImage: (commentId: string) => picture(`/api/rooms/markups/?id=${q(commentId)}`),
 };

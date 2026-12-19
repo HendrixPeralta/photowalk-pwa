@@ -1124,6 +1124,28 @@ const ja: Record<string, string> = {
   "That group walk has ended.": "そのグループウォークは終了しました。",
   "Everyone on a group walk has the same theme, so it can't be changed.": "グループウォークは全員が同じテーマなので、変更できません。",
   "A group walk keeps one clock for everyone, so it can't be paused.": "グループウォークは全員で同じ時間を使うため、一時停止できません。",
+  // Room photo markup (#109)
+  "Mark up": "書き込み",
+  "Mark up this shot": "この写真に書き込む",
+  "Draw on the photo or crop it. A copy is posted as a comment; the photo itself doesn't change.": "写真に描き込んだり、切り抜いたりできます。コピーがコメントとして投稿され、元の写真は変わりません。",
+  "Markup tool": "書き込みツール",
+  "Draw": "描く",
+  "Crop": "切り抜き",
+  "This photo couldn't be loaded. Check your connection and try again.": "写真を読み込めませんでした。接続を確認して、もう一度お試しください。",
+  "The photo, with your markup": "書き込みを加えた写真",
+  "Pen colour": "ペンの色",
+  "Undo": "元に戻す",
+  "Crop shape": "切り抜きの比率",
+  "Free": "自由",
+  "Reset crop": "切り抜きをリセット",
+  "Add a note (optional)": "メモを追加（任意）",
+  "Posting…": "投稿中…",
+  "Post markup": "書き込みを投稿",
+  "Marked-up copy": "書き込みコピー",
+  "Open {name}'s marked-up copy": "{name}さんの書き込みコピーを開く",
+  "{name}'s marked-up copy": "{name}さんの書き込みコピー",
+  "Not available offline.": "オフラインでは表示できません。",
+  "Loading…": "読み込み中…",
 };
 
 export default ja;

@@ -97,6 +97,97 @@ test("a shared shot takes comments, opens in Analysis, and its poster can take i
   await expect(page.getByRole("button", { name: /, 1 photo$/ })).toBeVisible();
 });
 
+test("a member marks up a shared shot, drawn on and cropped, and the copy posts as feedback in its thread", async ({ page: aki, openAs }) => {
+  const errors: string[] = [];
+  aki.on("pageerror", (err) => errors.push(err.message));
+  const code = await createRoom(aki);
+  await upload(aki, ["a_1.jpg"]);
+
+  const ken = await openAs(PARTNER);
+  ken.on("pageerror", (err) => errors.push(err.message));
+  await ken.goto(`/partners/?room=${code}`);
+  await expect(ken.locator(".split-pane")).toHaveCount(1, POLL);
+  await ken.locator(".split-pane-photo").first().click();
+  const original = await dialog(ken).locator(".detail-image").evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]);
+
+  // Cancel goes back to the photo; nothing to post until something changed.
+  await dialog(ken).getByRole("button", { name: "Mark up this shot" }).click();
+  const post = dialog(ken).getByRole("button", { name: "Post markup" });
+  await expect(dialog(ken).locator(".markup-canvas")).toBeVisible();
+  await expect(post).toBeDisabled();
+  await dialog(ken).getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog(ken).getByRole("button", { name: "Mark up this shot" })).toBeVisible();
+
+  // Draw a line, undo it, draw another in yellow.
+  await dialog(ken).getByRole("button", { name: "Mark up this shot" }).click();
+  const stage = dialog(ken).locator(".markup-stage");
+  await expect(stage.locator("canvas")).toBeVisible();
+  const box = (await stage.boundingBox())!;
+  const line = async () => {
+    await ken.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.5);
+    await ken.mouse.down();
+    await ken.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6, { steps: 5 });
+    await ken.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.5, { steps: 5 });
+    await ken.mouse.up();
+  };
+  await line();
+  const undo = dialog(ken).getByRole("button", { name: "Undo" });
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await expect(undo).toBeDisabled();
+  await expect(post).toBeDisabled();
+  await dialog(ken).getByRole("radio", { name: "Yellow" }).click();
+  await line();
+  await expect(post).toBeEnabled();
+
+  // Crop it square, then drag a corner in: it stays square.
+  await dialog(ken).getByRole("button", { name: "Crop", exact: true }).click();
+  await dialog(ken).getByRole("button", { name: "1:1" }).click();
+  const crop = dialog(ken).locator(".markup-crop");
+  const square = (await crop.boundingBox())!;
+  expect(Math.abs(square.width - square.height)).toBeLessThan(2);
+  const corner = (await crop.locator(".markup-handle.is-se").boundingBox())!;
+  await ken.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2);
+  await ken.mouse.down();
+  await ken.mouse.move(corner.x - 40, corner.y - 10, { steps: 5 });
+  await ken.mouse.up();
+  const smaller = (await crop.boundingBox())!;
+  expect(smaller.width).toBeLessThan(square.width - 10);
+  expect(Math.abs(smaller.width - smaller.height)).toBeLessThan(2);
+
+  await dialog(ken).getByLabel("Add a note (optional)").fill("Horizon lower, crop tighter");
+  await post.click();
+
+  // Back on the photo with the comments open: the copy is in the thread, square, with the note.
+  const sheet = dialog(ken).getByRole("region", { name: "Comments" });
+  await expect(sheet).toHaveClass(/is-half/);
+  await expect(sheet.locator(".room-comment")).toContainText(`${PARTNER.name}`);
+  await expect(sheet.locator(".room-comment")).toContainText("Horizon lower, crop tighter");
+  const copy = sheet.locator(".room-comment-image img");
+  await expect(copy).toHaveAttribute("src", /^blob:/);
+  const [w, h] = await copy.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]);
+  expect(Math.abs(w - h)).toBeLessThanOrEqual(1);
+  // The photo itself didn't change.
+  expect(await dialog(ken).locator(".detail-image").evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual(original);
+
+  // A tap opens it full size; another puts it away.
+  await sheet.getByRole("button", { name: `Open ${PARTNER.name}'s marked-up copy` }).click();
+  const view = ken.getByRole("dialog", { name: `${PARTNER.name}'s marked-up copy` });
+  await expect(view.locator("img")).toHaveAttribute("src", /^blob:/);
+  await expect(view).toContainText("Horizon lower, crop tighter");
+  await view.getByRole("button", { name: "Close" }).click();
+  await expect(view).toHaveCount(0);
+
+  // Aki sees it on her phone, downloaded from the room.
+  await expect(aki.locator(".split-pane")).toHaveCount(1);
+  await aki.locator(".split-pane-photo").first().click();
+  await expect(dialog(aki).locator(".comment")).toContainText("Marked-up copy", POLL);
+  await dialog(aki).getByRole("button", { name: "Marked-up copy" }).click();
+  await expect(dialog(aki).getByRole("region", { name: "Comments" }).locator(".room-comment-image img")).toHaveAttribute("src", /^blob:/);
+
+  expect(errors).toEqual([]);
+});
+
 test("members rate each other's shots, and the room sorts by top rated", async ({ page: aki, openAs }) => {
   const code = await createRoom(aki);
   await upload(aki, ["a_1.jpg", "a_33.jpg"]);

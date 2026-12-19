@@ -3,15 +3,18 @@
 // time), so tests run it against an in-memory Postgres and Blob store, and
 // the e2e tests run it inside the browser test.
 //
+// Pictures (photos, and the marked-up copies posted as comments) are in
+// Blob; every row that points at one puts it in blob_trash when it goes.
+//
 // A room is gone once it has gone 30 days without a photo, note or comment:
 // every read treats it as missing straight away, and the daily cleanup
 // deletes it and its pictures later. Every change bumps the room's version,
 // which is what lets the app ask cheaply whether anything is new.
 
-import { and, asc, count, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import {
   groupWalkOpen, isCritiqueTag, isStars, isTicks, LIMITS, newRoomCode, normalizeRoomCode, parseGroupWalkPlan, ROOM_LIFETIME_MS,
-  type CritiqueTag, type PhotoMeta, type PhotoQuota, type RoomGroupWalk, type RoomPerson, type RoomPhoto, type RoomLikes, type RoomRating,
+  type CritiqueTag, type MarkupMeta, type PhotoMeta, type PhotoQuota, type RoomGroupWalk, type RoomPerson, type RoomPhoto, type RoomLikes, type RoomRating,
   type RoomSnapshot, type RoomSummary,
 } from "@/lib/rooms/protocol";
 import type { BlobStore, StoredBlob } from "../blob";
@@ -91,6 +94,19 @@ export async function readPhoto(deps: RoomDeps, photoId: string): Promise<Stored
   const { photo, room } = await livePhoto(deps.db, photoId, deps.now);
   await requireMember(deps.db, room.id, deps.user.id);
   const stored = await deps.blobs().get(photo.blobPathname);
+  if (!stored) throw new HttpError(404, "not_found");
+  return stored;
+}
+
+/** A comment's marked-up picture, for members of its room. */
+export async function readMarkup(deps: RoomDeps, commentId: string): Promise<StoredBlob> {
+  const [found] = await deps.db.select({ comment: roomComments, roomId: rooms.id }).from(roomComments)
+    .innerJoin(roomPhotos, eq(roomPhotos.id, roomComments.photoId))
+    .innerJoin(rooms, eq(rooms.id, roomPhotos.roomId))
+    .where(and(eq(roomComments.id, commentId), gt(rooms.lastActivityAt, cutoff(deps.now))));
+  if (!found?.comment.imagePathname) throw new HttpError(404, "not_found");
+  await requireMember(deps.db, found.roomId, deps.user.id);
+  const stored = await deps.blobs().get(found.comment.imagePathname);
   if (!stored) throw new HttpError(404, "not_found");
   return stored;
 }
@@ -189,17 +205,11 @@ export async function addPhoto(deps: RoomDeps, rawCode: string, picture: Blob, m
   const { roomLeft, todayLeft } = await quotaFor(db, room.id, user.id, now);
   if (roomLeft <= 0) throw new HttpError(409, "too_many_photos");
   if (todayLeft <= 0) throw new HttpError(429, "too_many_photos");
-  const month = now.toISOString().slice(0, 7);
-  const [usage] = await db.select().from(blobUsage).where(eq(blobUsage.month, month));
-  if ((usage?.puts ?? 0) >= MONTHLY_UPLOAD_BUDGET) throw new HttpError(503, "upload_budget");
 
   const id = newId();
   const pathname = `rooms/${room.id}/${id}.jpg`;
   const blobs = deps.blobs();
-  await blobs.put(pathname, picture, "image/jpeg");
-  // Counted only once the upload has really happened.
-  await db.insert(blobUsage).values({ month, puts: 1 })
-    .onConflictDoUpdate({ target: blobUsage.month, set: { puts: sql`${blobUsage.puts} + 1` } });
+  await uploadWithinBudget(db, blobs, pathname, picture, now);
   try {
     return await db.transaction(async (tx) => {
       await tx.insert(roomPhotos).values({
@@ -234,12 +244,15 @@ export async function deletePhoto(deps: RoomDeps, photoId: string): Promise<Room
   const { photo, room } = await livePhoto(db, photoId, now);
   await requireMember(db, room.id, user.id);
   if (photo.userId !== user.id && room.hostId !== user.id) throw new HttpError(403, "forbidden");
-  const snap = await db.transaction(async (tx) => {
-    await tx.insert(blobTrash).values({ pathname: photo.blobPathname, createdAt: now }).onConflictDoNothing();
+  const { snap, paths } = await db.transaction(async (tx) => {
+    const marked = await tx.select({ pathname: roomComments.imagePathname }).from(roomComments)
+      .where(and(eq(roomComments.photoId, photo.id), isNotNull(roomComments.imagePathname)));
+    const paths = [photo.blobPathname, ...marked.map((m) => m.pathname!)];
+    await tx.insert(blobTrash).values(paths.map((pathname) => ({ pathname, createdAt: now }))).onConflictDoNothing();
     await tx.delete(roomPhotos).where(eq(roomPhotos.id, photo.id));
-    return snapshot(tx, await bump(tx, room.id), user.id);
+    return { snap: await snapshot(tx, await bump(tx, room.id), user.id), paths };
   });
-  deps.later(() => drainTrash(db, deps.blobs(), [photo.blobPathname]));
+  deps.later(() => drainTrash(db, deps.blobs(), paths));
   return snap;
 }
 
@@ -254,6 +267,39 @@ export async function addComment(deps: RoomDeps, photoId: string, text: string):
     await tx.insert(roomComments).values({ id: newId(), photoId: photo.id, userId: user.id, text: body, createdAt: now });
     return snapshot(tx, await bump(tx, room.id, now), user.id);
   });
+}
+
+/**
+ * Posts a marked-up copy of a photo (drawn on and/or cropped in the app) as a
+ * comment on it, with optional words. The photo itself is never changed:
+ * the copy is its own picture, and goes when the comment's photo goes.
+ */
+export async function addMarkup(deps: RoomDeps, photoId: string, picture: Blob, meta: MarkupMeta): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  const note = cleanText(meta.note, LIMITS.commentText, { allowEmpty: true });
+  const { photo, room } = await livePhoto(db, photoId, now);
+  await requireMember(db, room.id, user.id);
+  const [{ n, marked }] = await db
+    .select({ n: count(), marked: count(roomComments.imagePathname) })
+    .from(roomComments).where(eq(roomComments.photoId, photo.id));
+  if (n >= LIMITS.commentsPerPhoto || marked >= LIMITS.markupsPerPhoto) throw new HttpError(409, "too_many_posts");
+
+  const id = newId();
+  const pathname = `rooms/${room.id}/markups/${id}.jpg`;
+  const blobs = deps.blobs();
+  await uploadWithinBudget(db, blobs, pathname, picture, now);
+  try {
+    return await db.transaction(async (tx) => {
+      await tx.insert(roomComments).values({
+        id, photoId: photo.id, userId: user.id, text: note,
+        imagePathname: pathname, imageWidth: meta.width, imageHeight: meta.height, createdAt: now,
+      });
+      return snapshot(tx, await bump(tx, room.id, now), user.id);
+    });
+  } catch (err) {
+    await blobs.del([pathname]).catch(() => {});
+    throw err;
+  }
 }
 
 /**
@@ -477,6 +523,19 @@ async function requireMember(db: Q, roomId: string, userId: string): Promise<voi
   if (row.removedAt) throw new HttpError(403, "removed");
 }
 
+/**
+ * Puts a picture in Blob unless this month's upload allowance is used up,
+ * and counts it once the upload has really happened.
+ */
+async function uploadWithinBudget(db: Db, blobs: BlobStore, pathname: string, picture: Blob, now: Date): Promise<void> {
+  const month = now.toISOString().slice(0, 7);
+  const [usage] = await db.select().from(blobUsage).where(eq(blobUsage.month, month));
+  if ((usage?.puts ?? 0) >= MONTHLY_UPLOAD_BUDGET) throw new HttpError(503, "upload_budget");
+  await blobs.put(pathname, picture, "image/jpeg");
+  await db.insert(blobUsage).values({ month, puts: 1 })
+    .onConflictDoUpdate({ target: blobUsage.month, set: { puts: sql`${blobUsage.puts} + 1` } });
+}
+
 /** Marks a change: a new version, and for posts a new last activity. */
 async function bump(tx: Q, roomId: string, activityAt?: Date): Promise<RoomRow> {
   const [row] = await tx.update(rooms)
@@ -486,9 +545,13 @@ async function bump(tx: Q, roomId: string, activityAt?: Date): Promise<RoomRow> 
   return row;
 }
 
+/** Queues every picture in the rooms (photos and marked-up copies) for deletion. */
 async function trashRoomPhotos(tx: Q, roomIds: string[], now: Date): Promise<string[]> {
   const photos = await tx.select({ pathname: roomPhotos.blobPathname }).from(roomPhotos).where(inArray(roomPhotos.roomId, roomIds));
-  const paths = photos.map((p) => p.pathname);
+  const marked = await tx.select({ pathname: roomComments.imagePathname }).from(roomComments)
+    .innerJoin(roomPhotos, eq(roomPhotos.id, roomComments.photoId))
+    .where(and(inArray(roomPhotos.roomId, roomIds), isNotNull(roomComments.imagePathname)));
+  const paths = [...photos.map((p) => p.pathname), ...marked.map((m) => m.pathname!)];
   if (paths.length) {
     await tx.insert(blobTrash).values(paths.map((pathname) => ({ pathname, createdAt: now }))).onConflictDoNothing();
   }
@@ -567,7 +630,10 @@ async function snapshot(db: Q, room: RoomRow, viewerId: string): Promise<RoomSna
       height: p.height,
       exif: p.exif ?? null,
       themeId: p.themeId,
-      comments: comments.filter((c) => c.photoId === p.id).map((c) => ({ id: c.id, userId: c.userId, text: c.text, ts: c.createdAt.getTime() })),
+      comments: comments.filter((c) => c.photoId === p.id).map((c) => ({
+        id: c.id, userId: c.userId, text: c.text, ts: c.createdAt.getTime(),
+        image: c.imagePathname && c.imageWidth && c.imageHeight ? { width: c.imageWidth, height: c.imageHeight } : null,
+      })),
       rating: ratingOf(p.id),
       likes: likesOf(p.id),
     })),

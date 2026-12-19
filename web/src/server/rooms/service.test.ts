@@ -291,6 +291,84 @@ describe("posting", () => {
   });
 });
 
+describe("marked-up copies", () => {
+  const MARKUP = { note: "Horizon lower?", width: 600, height: 600 };
+
+  it("posts a copy as a comment, leaving the photo as it was", async () => {
+    const room = await roomWith("ken");
+    const { photo } = await rooms.addPhoto(as("ken"), room.code, JPEG(), META);
+    const after = await rooms.addMarkup(as("ana", later(1000)), photo.id, JPEG(), { ...MARKUP, note: "  Horizon lower?  " });
+    const [comment] = after.photos[0].comments;
+    expect(comment).toMatchObject({ userId: "ana", text: "Horizon lower?", image: { width: 600, height: 600 } });
+    expect(after.photos[0]).toMatchObject({ id: photo.id, width: 900, height: 600 });
+    expect(after.lastActivityAt).toBe(later(1000).getTime());
+    // Its own picture, next to the photo's, counted against the month's uploads.
+    expect(blobs.files.size).toBe(2);
+    expect([...blobs.files.keys()].filter((k) => k.includes("/markups/"))).toHaveLength(1);
+    expect((await db.select().from(blobUsage))[0].puts).toBe(2);
+    // Text comments carry no picture.
+    const commented = await rooms.addComment(as("ken", later(2000)), photo.id, "Thanks");
+    expect(commented.photos[0].comments[1]).toMatchObject({ text: "Thanks", image: null });
+  });
+
+  it("allows no words, but not too many", async () => {
+    const room = await roomWith();
+    const { photo } = await rooms.addPhoto(as("ana"), room.code, JPEG(), META);
+    const after = await rooms.addMarkup(as("ana"), photo.id, JPEG(), { ...MARKUP, note: "" });
+    expect(after.photos[0].comments[0]).toMatchObject({ text: "", image: { width: 600, height: 600 } });
+    await expect(rooms.addMarkup(as("ana"), photo.id, JPEG(), { ...MARKUP, note: "x".repeat(LIMITS.commentText + 1) }))
+      .rejects.toMatchObject({ status: 400, code: "invalid" });
+  });
+
+  it("hands the copy only to members, and keeps outsiders from posting one", async () => {
+    const room = await roomWith("ken");
+    const { photo } = await rooms.addPhoto(as("ken"), room.code, JPEG(), META);
+    await expect(rooms.addMarkup(as("mia"), photo.id, JPEG(), MARKUP)).rejects.toMatchObject({ code: "not_member" });
+    const after = await rooms.addMarkup(as("ana"), photo.id, JPEG(), MARKUP);
+    const id = after.photos[0].comments[0].id;
+    expect(await rooms.readMarkup(as("ken"), id)).toMatchObject({ contentType: "image/jpeg", size: 7 });
+    await expect(rooms.readMarkup(as("mia"), id)).rejects.toMatchObject({ code: "not_member" });
+    const text = await rooms.addComment(as("ken"), photo.id, "No picture here");
+    await expect(rooms.readMarkup(as("ana"), text.photos[0].comments[1].id)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("stops at the per-photo limit and the month's Blob allowance", async () => {
+    const room = await roomWith();
+    const { photo } = await rooms.addPhoto(as("ana"), room.code, JPEG(), META);
+    for (let i = 0; i < LIMITS.markupsPerPhoto; i++) await rooms.addMarkup(as("ana"), photo.id, JPEG(), MARKUP);
+    await expect(rooms.addMarkup(as("ana"), photo.id, JPEG(), MARKUP)).rejects.toMatchObject({ status: 409, code: "too_many_posts" });
+    // Text comments still fit.
+    await rooms.addComment(as("ana"), photo.id, "Still room for words");
+    const { photo: other } = await rooms.addPhoto(as("ana"), room.code, JPEG(), META);
+    await db.update(blobUsage).set({ puts: MONTHLY_UPLOAD_BUDGET });
+    await expect(rooms.addMarkup(as("ana"), other.id, JPEG(), MARKUP)).rejects.toMatchObject({ status: 503, code: "upload_budget" });
+  });
+
+  it("go with their photo, and with their room", async () => {
+    const room = await roomWith("ken");
+    const { photo } = await rooms.addPhoto(as("ken"), room.code, JPEG(), META);
+    await rooms.addMarkup(as("ana"), photo.id, JPEG(), MARKUP);
+    await rooms.deletePhoto(as("ken"), photo.id);
+    await settle();
+    expect(blobs.files.size).toBe(0);
+    expect(await db.select().from(blobTrash)).toEqual([]);
+
+    const { photo: again } = await rooms.addPhoto(as("ken"), room.code, JPEG(), META);
+    await rooms.addMarkup(as("ana"), again.id, JPEG(), MARKUP);
+    await rooms.closeRoom(as("ana"), room.code);
+    await settle();
+    expect(blobs.files.size).toBe(0);
+  });
+
+  it("are cleaned up when their room expires", async () => {
+    const room = await roomWith("ken");
+    const { photo } = await rooms.addPhoto(as("ken"), room.code, JPEG(), META);
+    await rooms.addMarkup(as("ana"), photo.id, JPEG(), MARKUP);
+    await rooms.expireRooms(db, blobs, later(ROOM_LIFETIME_MS + 1000));
+    expect(blobs.files.size).toBe(0);
+  });
+});
+
 describe("group walks", () => {
   const PLAN: GroupWalkPlan = {
     themeId: "reflections", title: "Reflections", brief: "Puddles and glass.",

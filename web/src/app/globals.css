@@ -2741,6 +2741,69 @@ details[open] > .harmony-row .collapse-chevron { transform: rotate(180deg); }
 .room-comment-meta span { color: var(--text-dim); margin-left: 4px; }
 .room-comment-text { margin: 2px 0 0; font-size: 0.9rem; overflow-wrap: anywhere; }
 
+/* A marked-up copy in a comment: its own shape, capped, a tap opens it full size. */
+.room-comment-image {
+  display: flex; align-items: center; justify-content: center;
+  width: min(200px, 100%); max-height: 200px; margin-top: 6px; padding: 0; overflow: hidden;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: zoom-in;
+}
+.room-comment-image img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.room-comment-image .muted { font-size: 0.75rem; }
+.room-comment-markup-tag {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 0;
+  background: none; border: none; color: var(--accent-strong); font: inherit; font-size: 0.8rem; cursor: pointer;
+}
+.room-comment-markup-tag svg { width: 14px; height: 14px; }
+
+/* A marked-up copy full size, over the whole pop-up. */
+.room-markup-view {
+  position: fixed; inset: 0; z-index: 10;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 56px 12px 24px; background: rgba(0, 0, 0, 0.92); cursor: zoom-out;
+}
+.room-markup-view img { max-width: 100%; max-height: calc(100dvh - 140px); object-fit: contain; }
+.room-markup-view-caption { margin: 0; max-width: 560px; color: #fff; font-size: 0.9rem; text-align: center; overflow-wrap: anywhere; }
+.room-markup-view-close {
+  position: absolute; top: 10px; right: 10px; width: 44px; height: 44px;
+  display: flex; align-items: center; justify-content: center;
+  background: none; border: none; color: #fff; cursor: pointer;
+}
+.room-markup-view-close svg { width: 22px; height: 22px; }
+
+/* The markup editor: the photo with the pen strokes, the crop box over it
+   (everything outside it dimmed), then the tool's controls. The stage is a
+   drawing surface, so it takes every touch (no scrolling or zooming on it). */
+.markup-frame { display: flex; justify-content: center; margin-bottom: 10px; background: var(--surface-0); border-radius: var(--radius-sm); }
+.markup-stage { position: relative; width: fit-content; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.markup-stage.is-draw { cursor: crosshair; }
+.markup-canvas { display: block; max-width: 100%; max-height: 48dvh; width: auto; height: auto; }
+.markup-crop {
+  position: absolute; box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.markup-stage.is-crop .markup-crop { pointer-events: auto; cursor: move; }
+.markup-handle {
+  position: absolute; width: 28px; height: 28px;
+  border: 3px solid #fff; box-sizing: border-box;
+}
+.markup-handle.is-nw { left: -3px; top: -3px; border-right: none; border-bottom: none; cursor: nwse-resize; }
+.markup-handle.is-ne { right: -3px; top: -3px; border-left: none; border-bottom: none; cursor: nesw-resize; }
+.markup-handle.is-sw { left: -3px; bottom: -3px; border-right: none; border-top: none; cursor: nesw-resize; }
+.markup-handle.is-se { right: -3px; bottom: -3px; border-left: none; border-top: none; cursor: nwse-resize; }
+/* A bigger target than the corner mark itself, for fingers. */
+.markup-handle::after { content: ""; position: absolute; inset: -10px; }
+.markup-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.markup-tools .chip-btn-icon svg { width: 18px; height: 18px; }
+.markup-colors { display: flex; gap: 10px; }
+.markup-color {
+  width: 30px; height: 30px; padding: 0; border-radius: 50%;
+  border: 2px solid var(--border-strong); cursor: pointer;
+}
+.markup-color.active { box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--accent); }
+.markup-note { width: 100%; box-sizing: border-box; }
+
 /* The comment box along the bottom: quick reactions, then the box with Post
    inside it and the trash beside it. */
 .room-composer { position: relative; z-index: 3; background: var(--surface-1); border-top: 1px solid var(--border); margin: 0 -20px -20px; padding: 6px 16px 14px; }
