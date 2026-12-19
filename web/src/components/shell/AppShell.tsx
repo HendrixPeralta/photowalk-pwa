@@ -11,6 +11,7 @@ import { listenForInstall } from "@/features/pwa/install";
 import { registerServiceWorker } from "@/features/pwa/serviceWorker";
 import { startReviewSync } from "@/features/review/queue";
 import { maybeNudgeOnOpen } from "@/features/settings/reminders";
+import { WalkDock } from "@/features/walks/WalkControls";
 import { WalkEngine } from "@/features/walks/WalkEngine";
 import { setNavigator } from "@/lib/nav";
 import type { AccountGate } from "@/state/account";
@@ -84,7 +85,10 @@ function Shell({ children }: { children: ReactNode }) {
       <main ref={viewsRef} className="views" data-app-chrome>
         {children}
       </main>
-      <BottomNav />
+      <footer className="app-footer" data-app-chrome>
+        <WalkDock />
+        <BottomNav />
+      </footer>
       <Drawer />
       <ModalHost />
       <ToastHost />

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "./fixtures";
 
 const SCREENS = [
-  { path: "/", title: "Walks", tab: "Walks" },
+  { path: "/", title: "Walks & Activity", tab: "Walks" },
   { path: "/live/", title: "Live Walk", tab: "Live Walk" },
   { path: "/analysis/", title: "Analysis", tab: "Analysis" },
   { path: "/album/", title: "Album", tab: "Album" },
@@ -42,7 +42,7 @@ test("tabs navigate and the back button goes back", async ({ page }) => {
   await page.goBack();
   await expect(page.locator("#screenTitle")).toHaveText("Album");
   await page.goBack();
-  await expect(page.locator("#screenTitle")).toHaveText("Walks");
+  await expect(page.locator("#screenTitle")).toHaveText("Walks & Activity");
 });
 
 test("the menu opens, navigates, and closes", async ({ page }) => {
@@ -77,9 +77,9 @@ test("Tutorials has an article for every Analysis tool", async ({ page }) => {
 
 test("a new account starts empty: no sample history, no sample photos", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".streak-badge")).toHaveAttribute("aria-label", "0-day streak");
+  await expect(page.locator(".ds-chip-streak")).toHaveAttribute("aria-label", "0-day streak");
   await page.reload();
-  await expect(page.locator(".streak-badge")).toHaveAttribute("aria-label", "0-day streak");
+  await expect(page.locator(".ds-chip-streak")).toHaveAttribute("aria-label", "0-day streak");
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("photoeye:state")!).state);
   expect(saved.seededHistory).toBeNull();
   expect(saved.walkHistory).toEqual([]);

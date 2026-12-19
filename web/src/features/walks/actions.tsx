@@ -3,13 +3,14 @@
 // screen, the Live tab, the walk engine and the pop-ups all share one path.
 
 import { suggestTheme, themeById, type Theme } from "@/lib/content/themes";
+import { deleteImage, revokeImageUrl } from "@/lib/db";
 import { t } from "@/lib/i18n/core";
 import { claimNewMilestones, type Milestone } from "@/lib/milestones";
 import { navigate, navigateTo } from "@/lib/nav";
 import { notificationsGranted, showNow } from "@/lib/notify";
 import { claimRewardUnlocks } from "@/lib/rewards";
-import { addActivityHours, recordWalk, themeWalkCounts, totalActivityHours } from "@/lib/stats";
-import { uid } from "@/lib/util";
+import { addActivityHours, recordWalk, removeFrameCount, themeWalkCounts, totalActivityHours } from "@/lib/stats";
+import { localDateKey, uid } from "@/lib/util";
 import {
   CASUAL_CONFIRM_HOURS, CASUAL_MAX_HOURS, computeElapsedHours, currentStreak, dueNudges,
   nudgeMessage, nudgePlan, resumeTimes, updateStreak, validGuidedDuration, walkClock,
@@ -17,7 +18,7 @@ import {
 import { getData, update } from "@/state/appStore";
 import type { Reward, WalkMode, WalkRecord } from "@/state/types";
 import { closeModal, openModal, showToast, useModal } from "@/state/ui";
-import { ConfirmCompleteModal, ConfirmHoursModal } from "./modals/FinishModals";
+import { ConfirmCompleteModal, ConfirmDiscardModal, ConfirmHoursModal } from "./modals/FinishModals";
 import { ThemePickerModal } from "./modals/ThemePicker";
 import { WalkBriefModal } from "./modals/WalkBrief";
 import { WalkSummaryModal } from "./modals/WalkSummary";
@@ -165,7 +166,7 @@ export function dropWalkIfNeverStarted(): void {
 
 export function openWalkBrief(): void {
   if (!walkTheme()) return;
-  openModal(<WalkBriefModal />);
+  openModal(<WalkBriefModal />, { bare: true });
 }
 
 export function openThemePicker(): void {
@@ -322,8 +323,53 @@ export function finishWalk(auto = false): void {
         finalizeWalk(startedAt, false);
       }}
     />,
-    { alert: true, onClose: () => { if (!settled) showToast(t("Still on your walk.")); } },
+    { alert: true, bare: true, onClose: () => { if (!settled) showToast(t("Still on your walk.")); } },
   );
+}
+
+/**
+ * The trash button. Asks first, then drops the walk (see discardWalk). A walk
+ * still on its brief has nothing logged, so it just closes.
+ */
+export function requestDiscardWalk(): void {
+  const w = getData().activeWalk;
+  if (!w) return;
+  if (!w.startedAt) { finishWalk(); return; }
+
+  const startedAt = w.startedAt;
+  let settled = false;
+  openModal(
+    <ConfirmDiscardModal
+      photos={w.frames?.length ?? 0}
+      onConfirm={() => {
+        settled = true;
+        closeModal();
+        discardWalk(startedAt);
+      }}
+    />,
+    { alert: true, bare: true, onClose: () => { if (!settled) showToast(t("Still on your walk.")); } },
+  );
+}
+
+/**
+ * Drops a walk started by mistake without logging it: no walk number,
+ * streak, calendar day or reward hours. Its photos come off the day's count
+ * and out of storage; copies sent to the album or a room are their own.
+ */
+function discardWalk(startedAt: number): void {
+  const w = openWalkStartedAt(startedAt);
+  if (!w) return;
+  const frames = w.frames ?? [];
+  update((d) => {
+    for (const f of frames) removeFrameCount(d, localDateKey(new Date(f.at)));
+    d.activeWalk = null;
+  });
+  for (const f of frames) {
+    revokeImageUrl(f.imageId);
+    void deleteImage(f.imageId).catch(() => {});
+  }
+  useWalkUi.setState({ theme: null, reason: "" });
+  showToast(t("Walk discarded."));
 }
 
 /** The walk with this start time, if it is still the open one (another tab may have finished it). */
@@ -406,5 +452,6 @@ function completeWalk(startedAt: number, hours: number, auto: boolean): void {
       unlocked={unlocked}
       milestones={milestones}
     />,
+    { bare: true },
   );
 }

@@ -273,7 +273,7 @@ test("a member starts a group walk from the room, others join with the same chal
   // Ken ticks the second challenge; Aki ticks the first. Each shows up in the room against the right one.
   await ken.locator(".mission-card .challenge-check").nth(1).check();
   await aki.locator(".mission-card .challenge-check").first().check();
-  await ken.locator(".mission-group").getByRole("button", { name: "Enter room" }).click();
+  await ken.locator(".your-room").getByRole("button", { name: "Enter Room" }).click();
   await expect(ken).toHaveURL(/\/partners\/$/);
   const rows = ken.locator(".group-walk-list li");
   await expect(rows.nth(0).getByRole("img", { name: `Done by ${TEST_USER.name}` })).toBeVisible(POLL);
@@ -283,7 +283,7 @@ test("a member starts a group walk from the room, others join with the same chal
   // Aki finishes early: nobody new can join, but Ken's walk carries on.
   await aki.getByRole("link", { name: "Walks", exact: true }).click();
   await aki.getByRole("button", { name: "Finish Walk" }).click();
-  await dialog(aki).getByRole("button", { name: "Complete Walk" }).click();
+  await dialog(aki).getByRole("button", { name: "Finish Walk" }).click();
   await expect(dialog(aki).getByRole("heading", { name: "Walk complete!" })).toBeVisible();
   await expect(ken.locator(".group-walk")).toContainText("Others can keep going", POLL);
   await expect(ken.getByRole("button", { name: "Back to the group walk" })).toBeVisible();
@@ -321,11 +321,14 @@ test("the + on Walks starts a group walk after asking which room, or makes one",
   await ken.getByRole("button", { name: "Join the group walk" }).click();
   await expect(ken).toHaveURL(/\/live\/$/);
 
-  // With the walk over, the same room is offered for a new one.
+  // With the walk over, the same room is offered for a new one. The room
+  // hears the walk closed a moment after it ends, so wait for that.
   await aki.getByRole("link", { name: "Walks", exact: true }).click();
+  const closed = aki.waitForResponse((r) => r.url().includes("/api/rooms/walks/close/") && r.ok());
   await aki.getByRole("button", { name: "Finish Walk" }).click();
-  await dialog(aki).getByRole("button", { name: "Complete Walk" }).click();
+  await dialog(aki).getByRole("button", { name: "Finish Walk" }).click();
   await dialog(aki).getByRole("button", { name: "Done" }).click();
+  await closed;
   await aki.getByRole("button", { name: /Start Photo Walk/ }).click();
   await aki.locator(".walk-fab-menu").getByRole("button", { name: "Group Walk" }).click();
   await dialog(aki).locator(".your-room").filter({ hasText: code }).getByRole("button", { name: "Use this room" }).click();
@@ -385,7 +388,7 @@ test("the + button makes a room, and offers the same choices once you're in one"
   await page.goto("/");
   await page.getByRole("button", { name: /Start Photo Walk/ }).click();
   const menu = page.locator(".walk-fab-menu");
-  await expect(menu.getByRole("button")).toHaveText(["Create Room", "Join Room", "Challenge Walk", "Casual Walk", "Group Walk"]);
+  await expect(menu.locator(".walk-fab-option strong")).toHaveText(["Challenge Walk", "Casual Walk", "Group Walk", "Create Room", "Join Room"]);
 });
 
 test("the + button joins someone else's room by its code", async ({ page: aki, openAs }) => {

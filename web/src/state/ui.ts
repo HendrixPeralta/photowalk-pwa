@@ -35,6 +35,8 @@ export interface ModalEntry {
   onClose?: () => void;
   /** A short question with its answers: centered, no close button. */
   alert?: boolean;
+  /** The pop-up draws its own frame (the redesign's dialogs): no padding, no close button. */
+  bare?: boolean;
 }
 
 /**
@@ -46,7 +48,7 @@ export interface ModalEntry {
 export const useModal = create<{ current: ModalEntry | null }>(() => ({ current: null }));
 let nextModalId = 1;
 
-export function openModal(element: ReactElement, opts: { onClose?: () => void; alert?: boolean } = {}): void {
+export function openModal(element: ReactElement, opts: { onClose?: () => void; alert?: boolean; bare?: boolean } = {}): void {
   useModal.setState({ current: { id: nextModalId++, element, ...opts } });
 }
 

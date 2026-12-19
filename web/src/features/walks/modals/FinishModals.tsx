@@ -1,22 +1,65 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { MsIcon } from "@/components/icons/MsIcon";
+import type { SymbolName } from "@/components/icons/symbols";
 import { t } from "@/lib/i18n/core";
 import { formatHours } from "@/lib/util";
 import { CASUAL_MAX_HOURS } from "@/lib/walk";
 import { closeModal, showToast } from "@/state/ui";
 
-/** The one gate between tapping Stop and the walk actually ending: finishing can't be undone. */
+/**
+ * The redesign's question dialog: an icon and the question, what it means,
+ * then Cancel and the answer side by side on the darker footer.
+ */
+function ConfirmDialog({ icon, iconClass, title, children, confirm, danger = false, onConfirm }: {
+  icon: SymbolName;
+  iconClass: string;
+  title: string;
+  children: ReactNode;
+  confirm: string;
+  danger?: boolean;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="ds-dialog-body">
+      <div className="ds-dialog-pad">
+        <div className="ds-inline-sm">
+          <MsIcon name={icon} className={iconClass} />
+          <h2 className="ds-heading t-headline-md c-on-surface">{title}</h2>
+        </div>
+        {children}
+      </div>
+      <div className="ds-dialog-foot">
+        <div className="ds-dialog-foot-2">
+          <button type="button" className="ds-btn ds-btn-secondary" onClick={closeModal}>{t("Cancel")}</button>
+          <button type="button" className={`ds-btn ${danger ? "ds-btn-danger" : "ds-btn-primary"}`} onClick={onConfirm}>{confirm}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The one gate between tapping Finish and the walk actually ending: finishing can't be undone. */
 export function ConfirmCompleteModal({ onConfirm }: { onConfirm: () => void }) {
   return (
-    <>
-      <h3>{t("Complete this walk?")}</h3>
-      <p className="muted">{t("This ends the walk and saves your time. You can't undo this.")}</p>
-      <div className="theme-actions theme-actions-row">
-        <button type="button" className="btn btn-ghost" onClick={closeModal}>{t("Keep Shooting")}</button>
-        <button type="button" className="btn btn-danger-solid" onClick={onConfirm}>{t("Complete Walk")}</button>
-      </div>
-    </>
+    <ConfirmDialog icon="check-circle" iconClass="c-secondary" title={t("Complete this walk?")} confirm={t("Finish Walk")} onConfirm={onConfirm}>
+      <p className="ds-text t-body-md c-variant">{t("This ends the walk and saves your time. You can't undo this.")}</p>
+    </ConfirmDialog>
+  );
+}
+
+/** The trash button's check: a walk started by mistake goes without counting. */
+export function ConfirmDiscardModal({ photos, onConfirm }: { photos: number; onConfirm: () => void }) {
+  return (
+    <ConfirmDialog icon="delete" iconClass="ds-icon-error" title={t("Discard this walk?")} confirm={t("Discard Walk")} danger onConfirm={onConfirm}>
+      <p className="ds-text t-body-md c-variant">{t("It won't be logged: no walk number, streak, calendar day or reward time. You can't undo this.")}</p>
+      {photos > 0 && (
+        <p className="ds-text t-body-md c-variant">
+          {t("Its {n} photos are deleted. Any you sent to the album or a room stay there.", { n: photos })}
+        </p>
+      )}
+    </ConfirmDialog>
   );
 }
 
