@@ -31,6 +31,7 @@ export function SaveSection() {
           type="button"
           className="btn btn-primary"
           aria-label={t("Download Summary")}
+          data-track="analysis.download-summary"
           disabled={exporting}
           onClick={async () => {
             setExporting(true);
@@ -40,7 +41,7 @@ export function SaveSection() {
           <Icon name="download" />
           {t("Summary")}
         </button>
-        <button type="button" className="btn btn-ghost" onClick={resetSession}>{t("Upload Photo")}</button>
+        <button type="button" className="btn btn-ghost" data-track="analysis.upload" onClick={resetSession}>{t("Upload Photo")}</button>
       </div>
     </>
   );

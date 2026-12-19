@@ -60,7 +60,7 @@ export function RewardBar() {
       )}
 
       <div>
-        <button type="button" className="ds-btn ds-btn-secondary" onClick={openManage}>
+        <button type="button" className="ds-btn ds-btn-secondary" data-track="reward.manage" onClick={openManage}>
           <MsIcon name="emoji-events" className="c-secondary" />
           <span>{stops.length ? t("Manage rewards") : t("Set a reward")}</span>
         </button>

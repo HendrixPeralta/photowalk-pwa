@@ -47,6 +47,7 @@ function AlbumThumb({ item }: { item: AlbumItem }) {
       type="button"
       className="album-thumb"
       style={url ? { backgroundImage: `url("${url}")` } : undefined}
+      data-track="album.open-reference"
       onClick={() => openModal(<ReferenceDetail id={item.id} />)}
     >
       <span className="album-thumb-tag">{t(item.aspectLabel)}</span>
@@ -134,6 +135,7 @@ function ReferenceDetail({ id }: { id: string }) {
           className="btn btn-ghost btn-icon-only"
           aria-label={t("Edit tags and note")}
           title={t("Edit tags and note")}
+          data-track="album.edit-info"
           onClick={() => openModal(<EditReferenceInfo id={item.id} />)}
         >
           <Icon name="pencil" />
@@ -144,6 +146,7 @@ function ReferenceDetail({ id }: { id: string }) {
             className="btn btn-ghost btn-icon-only"
             aria-label={t("Share to apps")}
             title={t("Share to apps")}
+            data-track="album.share-apps"
             onClick={() => shareReference(item)}
           >
             <Icon name="send" />
@@ -154,6 +157,7 @@ function ReferenceDetail({ id }: { id: string }) {
           className="btn btn-danger btn-icon-only"
           aria-label={t("Delete from Album")}
           title={t("Delete from Album")}
+          data-track="album.delete"
           onClick={() => {
             closeModal();
             void deleteReference(item.id);

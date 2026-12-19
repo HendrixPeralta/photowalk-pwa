@@ -71,6 +71,7 @@ function LiveRoom({ walk }: { walk: ActiveWalk }) {
       code={code}
       summary={rooms.find((r) => r.code === code)}
       onEnter={group ? () => void openGroupRoom(group) : undefined}
+      track="live.enter-room"
     />
   );
 }
@@ -130,6 +131,7 @@ function Prompt({ walk }: { walk: ActiveWalk }) {
               className="ds-btn ds-btn-secondary ds-btn-icon"
               aria-label={t("Change Theme")}
               title={t("Change Theme")}
+              data-track="live.change-theme"
               onClick={openWalkThemePicker}
             >
               <MsIcon name="shuffle" />
@@ -184,11 +186,11 @@ function Shots({ frames }: { frames: Frame[] }) {
       <div className="ds-actions capture-actions-row">
         {/* Older photos are off the strip, so they need their own way in to be labelled or removed. */}
         {frames.length > 3 && (
-          <button type="button" className="ds-btn ds-btn-secondary" onClick={() => openModal(<WalkPhotosModal />)}>
+          <button type="button" className="ds-btn ds-btn-secondary" data-track="live.all-photos" onClick={() => openModal(<WalkPhotosModal />)}>
             {t("See all {n} photos", { n: frames.length })}
           </button>
         )}
-        <button type="button" className="ds-btn ds-btn-secondary" onClick={() => openModal(<ShareFramesModal frames={frames} />)}>
+        <button type="button" className="ds-btn ds-btn-secondary" data-track="live.share-photos" onClick={() => openModal(<ShareFramesModal frames={frames} />)}>
           <MsIcon name="share" />
           <span>{t("Share or save")}</span>
         </button>
@@ -200,7 +202,7 @@ function Shots({ frames }: { frames: Frame[] }) {
 function CaptureChip({ frame }: { frame: Frame }) {
   const url = useThumbUrl(frame.imageId);
   return (
-    <button type="button" className="capture-chip" onClick={() => openModal(<FrameSheetModal frameId={frame.id} />)}>
+    <button type="button" className="capture-chip" data-track="live.photo-sheet" onClick={() => openModal(<FrameSheetModal frameId={frame.id} />)}>
       {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, nothing to optimize */}
       <img src={url ?? undefined} alt="" />
       <span className="capture-chip-meta">
@@ -216,7 +218,7 @@ function LogShotButton() {
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button type="button" className="ds-btn ds-btn-primary" onClick={() => inputRef.current?.click()}>
+      <button type="button" className="ds-btn ds-btn-primary" data-track="live.log-photo-tap" onClick={() => inputRef.current?.click()}>
         <MsIcon name="add-a-photo" />
         <span>{t("Log Shot")}</span>
       </button>

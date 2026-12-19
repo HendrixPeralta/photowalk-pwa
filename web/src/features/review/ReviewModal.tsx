@@ -131,7 +131,7 @@ function ReviewModal() {
         value={honeypot}
         onChange={(e) => setHoneypot(e.target.value)}
       />
-      <button type="button" className="btn btn-accent btn-block" onClick={submit}>{s.send}</button>
+      <button type="button" className="btn btn-accent btn-block" data-track="feedback.send" onClick={submit}>{s.send}</button>
       <p className="hint review-hint" role="status">{status ?? backlog}</p>
     </>
   );

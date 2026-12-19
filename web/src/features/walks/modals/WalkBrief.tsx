@@ -48,7 +48,7 @@ export function WalkBriefModal() {
         {preShooting && guided && (
           <div className="ds-row walk-brief-length">
             <label htmlFor={lengthId} className="t-label-lg c-on-surface">{t("Walk length")}</label>
-            <select id={lengthId} className="ds-input ds-select" value={walk.durationMin ?? undefined} onChange={(e) => setGuidedDuration(Number(e.target.value))}>
+            <select id={lengthId} className="ds-input ds-select" data-track="walk.duration" value={walk.durationMin ?? undefined} onChange={(e) => setGuidedDuration(Number(e.target.value))}>
               {durationOptions().map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
             </select>
           </div>
@@ -71,7 +71,7 @@ export function WalkBriefModal() {
       <footer className="ds-dialog-foot">
         <div className={preShooting ? "ds-dialog-foot-2" : "ds-col"}>
           {preShooting && (
-            <button type="button" className="ds-btn ds-btn-secondary" onClick={openThemePicker}>
+            <button type="button" className="ds-btn ds-btn-secondary" data-track="walk.change-theme" onClick={openThemePicker}>
               {t("Change Theme")}
             </button>
           )}

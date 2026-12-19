@@ -64,7 +64,7 @@ export function TutorialsScreen() {
               const info = toolHelp(tool);
               return (
                 <li key={tool}>
-                  <button type="button" className="tutorial-card" onClick={() => show(tool)}>
+                  <button type="button" className="tutorial-card" data-track={`learn.tutorial:${tool}`} onClick={() => show(tool)}>
                     <strong>{info.article}</strong>
                     <span>{info.what}</span>
                   </button>
