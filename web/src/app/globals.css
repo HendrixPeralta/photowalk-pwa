@@ -3341,3 +3341,109 @@ button.ds-avatar { padding: 0; cursor: pointer; }
 .room-dock .ds-btn { position: relative; height: 44px; }
 .room-dock .room-add-count { background: var(--md-secondary); color: var(--md-on-primary); }
 
+/* ==========================================================================
+   Redesign: the side menu
+   ========================================================================== */
+.drawer-backdrop { background: rgba(14, 14, 14, 0.75); }
+.drawer {
+  width: min(312px, 82vw);
+  justify-content: space-between;
+  padding: 0;
+  background: var(--md-surface);
+  border-left: 1px solid var(--md-outline-variant);
+  box-shadow: none;
+}
+.drawer-top { display: flex; flex-direction: column; }
+.drawer-top > * + * { border-top: 1px solid var(--md-outline-variant); }
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  background: var(--md-surface-container-low);
+}
+/* The design's close: the grey 40px icon button, not the old amber "×". */
+.drawer .drawer-close {
+  position: static;
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  border-color: var(--md-outline-variant);
+  border-radius: 10px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+}
+.drawer .drawer-close:hover { border-color: var(--md-outline-variant); background: var(--md-surface-container-highest); }
+.drawer-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.drawer-section { display: flex; flex-direction: column; padding: 8px 0; }
+.drawer-section-label { padding: 4px 16px; }
+.drawer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 100ms ease-out;
+}
+.drawer-row:hover { background: var(--md-surface-container-low); }
+.drawer-row.active { background: var(--md-surface-container-high); }
+.drawer-row:focus-visible { outline: 2px solid var(--md-secondary); outline-offset: -2px; }
+.drawer-row-lead { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
+.drawer-row .drawer-row-chevron { font-size: 18px; }
+.drawer-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container-low);
+  color: inherit;
+  text-decoration: none;
+}
+.drawer-account:focus-visible { outline: 2px solid var(--md-secondary); outline-offset: -2px; }
+.drawer-account-who { min-width: 0; }
+.drawer-account-names { min-width: 0; }
+.drawer-account-names > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawer-account-initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.drawer-account-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--md-on-surface-variant);
+}
+.drawer-account:hover .drawer-account-more { background: var(--md-surface-container-high); color: var(--md-on-surface); }
+
