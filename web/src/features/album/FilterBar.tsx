@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/icons/Icon";
+import { MsIcon } from "@/components/icons/MsIcon";
 import { t } from "@/lib/i18n/core";
+import { addPhotosToAlbum } from "./addPhotos";
 import { addFilter, removeFilter, useAlbumFilters, type FilterKey } from "./filters";
 
 /** Each filter: its name, then the stored values and how they read. */
@@ -132,7 +134,8 @@ function FilterPill({ filterKey, open, setOpen }: { filterKey: FilterKey; open: 
 
 /**
  * Search plus a filter button, like a Notion database: the button lists every
- * filter, picking one puts it in the row below as its own dropdown.
+ * filter, picking one puts it in the row below as its own dropdown. Last, a
+ * button that adds photos to the album.
  */
 export function FilterBar() {
   const search = useAlbumFilters((s) => s.search);
@@ -140,6 +143,7 @@ export function FilterBar() {
   const setCount = useAlbumFilters((s) => s.shown.filter((k) => s[k] !== "all").length);
   // Only one menu is open at a time: the filter list, or one pill's options.
   const [open, setOpen] = useState<"add" | FilterKey | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   return (
     <>
@@ -188,6 +192,30 @@ export function FilterBar() {
             </button>
           ))}
         </Popover>
+        {/* The same as Add to Reference Album in the profile menu: pick photos, saved straight in. */}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="visually-hidden"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            if (files.length) void addPhotosToAlbum(files);
+          }}
+        />
+        <button
+          type="button"
+          className="filter-toggle"
+          aria-label={t("Add to Reference Album")}
+          title={t("Add to Reference Album")}
+          onClick={() => fileRef.current?.click()}
+        >
+          <MsIcon name="add-photo-alternate" />
+        </button>
       </div>
       {shown.length > 0 && (
         <div className="filter-pills">

@@ -109,8 +109,9 @@ test("a reference opens, goes to Analysis, and can be deleted", async ({ page })
   await openAlbum(page);
   await thumbs(page).first().click();
   await expect(dialog(page).locator(".detail-image")).toHaveAttribute("src", /^blob:/);
-  await expect(dialog(page).locator(".chip").first()).toBeVisible();
-  await expect(dialog(page).locator(".swatch-sm").first()).toBeVisible();
+  await expect(dialog(page).getByRole("heading", { name: /^Saved / })).toBeVisible();
+  await expect(dialog(page).locator(".ref-chip").first()).toBeVisible();
+  await expect(dialog(page).getByRole("img", { name: "Color palette" })).toBeVisible();
 
   await dialog(page).getByRole("button", { name: "Analyze this shot" }).click();
   await expect(page).toHaveURL(/\/analysis\/$/);
@@ -179,4 +180,32 @@ test("a reference's tags and note can be edited from its detail view", async ({ 
   await expect(thumbs(page)).toHaveCount(1);
   await thumbs(page).first().click();
   await expect(dialog(page).locator(".tag-list .tag")).toHaveText(["pier", "dusk"]);
+});
+
+test("tags are added and removed right on a reference's detail view", async ({ page }) => {
+  await openAlbum(page);
+  await thumbs(page).first().click();
+  const tags = dialog(page).locator(".tag-list .tag");
+
+  for (const tag of ["harbor", "dusk, harbor"]) {
+    await dialog(page).getByRole("button", { name: "Add tag" }).click();
+    await dialog(page).getByRole("textbox", { name: "New tag" }).fill(tag);
+    await page.keyboard.press("Enter");
+  }
+  await expect(tags).toHaveText(["harbor", "dusk"]);
+
+  // Escape drops a half-typed tag and leaves the pop-up open.
+  await dialog(page).getByRole("button", { name: "Add tag" }).click();
+  await dialog(page).getByRole("textbox", { name: "New tag" }).fill("nope");
+  await page.keyboard.press("Escape");
+  await expect(dialog(page).getByRole("button", { name: "Analyze this shot" })).toBeVisible();
+  await expect(tags).toHaveText(["harbor", "dusk"]);
+
+  await dialog(page).getByRole("button", { name: "Remove tag harbor" }).click();
+  await expect(tags).toHaveText(["dusk"]);
+  expect((await saved(page)).album[0].tags).toEqual(["dusk"]);
+
+  // Escape with nothing being typed closes the pop-up as before.
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
 });

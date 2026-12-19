@@ -3,7 +3,6 @@
 import { useEffect, useId, useState } from "react";
 import { MsIcon } from "@/components/icons/MsIcon";
 import type { SymbolName } from "@/components/icons/symbols";
-import { t } from "@/lib/i18n/core";
 
 export interface FabOption {
   key: string;
@@ -20,8 +19,8 @@ export interface FabOption {
 
 /**
  * The floating + button in the corner, as on Walks and My Themes: tapping it
- * opens a titled list of options above it (the + turns into an x), and a tap
- * outside, the close button or Escape folds it again.
+ * opens a list of options above it (the + turns into an x), and a tap outside,
+ * the x or Escape folds it again. `title` names the list for screen readers.
  */
 export function FabMenu({ label, title, options }: { label: string; title: string; options: FabOption[] }) {
   const [open, setOpen] = useState(false);
@@ -44,13 +43,7 @@ export function FabMenu({ label, title, options }: { label: string; title: strin
 
       <div className="walk-fab-wrap">
         {open && (
-          <div className="walk-fab-menu" id={menuId} role="group" aria-labelledby={`${menuId}-title`}>
-            <div className="walk-fab-head">
-              <h2 id={`${menuId}-title`} className="t-title-md">{title}</h2>
-              <button type="button" className="walk-fab-close" aria-label={t("Close")} onClick={close}>
-                <MsIcon name="close" />
-              </button>
-            </div>
+          <div className="walk-fab-menu" id={menuId} role="group" aria-label={title}>
             {groups.map(({ group, options }) => (
               <div key={group} className={`walk-fab-group ${group}`}>
                 {options.map((option) => {

@@ -232,15 +232,16 @@ test("the theme builder narrows the challenge list by theme, search and picks", 
   await expect(items).toHaveCount(1);
 });
 
-test("the Live tab starts a walk, but opening /live/ directly does not", async ({ page }) => {
-  await page.goto("/live/");
-  await expect(page.locator("#screenTitle")).toHaveText("Live Walk");
-  await expect(dialog(page)).toHaveCount(0);
-
-  await page.getByRole("link", { name: "Walks", exact: true }).click();
+test("the Live tab offers both walk modes and opens the brief for the one picked", async ({ page }) => {
+  await page.goto("/");
   await page.getByRole("link", { name: "Live Walk", exact: true }).click();
   await expect(page).toHaveURL(/\/live\/$/);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Casual Walk" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Challenge Walk" }).click();
   await expect(dialog(page).getByRole("button", { name: "Start shooting" })).toBeVisible();
+  await expect.poll(async () => (await saved(page)).activeWalk?.mode).toBe("guided");
 
   // A walk left on its brief comes back on its brief after a reload.
   await page.reload();
@@ -260,12 +261,13 @@ test("closing the brief without starting leaves no walk behind", async ({ page }
     await expect(page.getByRole("button", { name: /Start Photo Walk/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Finish Walk" })).toHaveCount(0);
     await expect.poll(async () => (await saved(page)).activeWalk).toBeNull();
-    // The Live tab sets up a walk too; backing out of its brief drops it the same way.
+    // Live offers the same two modes; backing out of its brief drops the walk the same way.
     await page.getByRole("link", { name: "Live Walk", exact: true }).click();
+    await page.getByRole("button", { name: mode }).click();
     await expect(dialog(page).getByRole("button", { name: "Start shooting" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Finish Walk" })).toHaveCount(0);
-    await expect(page.locator(".live-start")).toBeVisible();
+    await expect(page.getByRole("group", { name: "Start Photo Walk" })).toBeVisible();
     await expect(page.locator(".nav-live")).toHaveCount(0);
     await expect.poll(async () => (await saved(page)).activeWalk).toBeNull();
   }
