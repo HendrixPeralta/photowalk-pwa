@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Icon } from "@/components/icons/Icon";
+import { MsIcon } from "@/components/icons/MsIcon";
 import { fixIsFresh, geolocationSupported } from "@/lib/geo";
 import { getDateLocale, t } from "@/lib/i18n/core";
 import { lightWindow, solarTimes } from "@/lib/sun";
@@ -47,33 +47,31 @@ export function goldenReading(now: Date, fix: Pick<Fix, "lat" | "lon">): GoldenR
   return { text: light.label, state: "next", title: light.label };
 }
 
+/** The next sunset: today's, or tomorrow's once today's has passed. Null where the sun doesn't set. */
+function nextSunset(now: Date, fix: Pick<Fix, "lat" | "lon">): Date | null {
+  const today = solarTimes(now, fix.lat, fix.lon).sunset;
+  if (today && today > now) return today;
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return solarTimes(tomorrow, fix.lat, fix.lon).sunset;
+}
+
 /**
- * Golden-hour timing, worked out on the device from the clock and a cached
- * coarse position. With no position it says so, and tapping it asks for one,
- * rather than quoting a sunset for a city the user isn't in.
+ * The top section of Walks: sunset. Worked out on the device from the clock
+ * and a cached coarse position. With no position it says so, and Add
+ * location asks for one, rather than quoting a sunset for a city the user
+ * isn't in. With one, the time on the right and the golden hour under the label.
  */
-export function GoldenBadge() {
+export function SunsetRow() {
   const fix = useFix((s) => s.fix);
   // Minute resolution is plenty for a countdown in minutes.
   const now = useNow(30_000);
   const [status, setStatus] = useState<string | null>(null);
   const fresh = fixIsFresh(fix, now);
-
-  let reading: { text: string; state: string; title: string };
-  if (fresh && fix) {
-    reading = goldenReading(new Date(now), fix);
-  } else {
-    const supported = geolocationSupported();
-    reading = {
-      text: status ?? (supported ? t("Add location") : t("No location support")),
-      state: "nofix",
-      title: supported ? t("Tap to add your location for golden-hour timings.") : t("Golden-hour timings need location support."),
-    };
-  }
+  const supported = geolocationSupported();
 
   const onClick = async () => {
-    if (fresh) return;
-    if (!geolocationSupported()) { showToast(t("This browser has no location support.")); return; }
+    if (!supported) { showToast(t("This browser has no location support.")); return; }
     setStatus(t("Finding your location…"));
     try {
       await locate();
@@ -85,10 +83,30 @@ export function GoldenBadge() {
     }
   };
 
+  const reading = fresh && fix ? goldenReading(new Date(now), fix) : null;
+  const sunset = fresh && fix ? nextSunset(new Date(now), fix) : null;
+
   return (
-    <button type="button" className="cadence-golden" data-state={reading.state} title={reading.title} onClick={onClick}>
-      <Icon name="twilight" />
-      <span>{reading.text}</span>
-    </button>
+    <section className="ds-section ds-section-tight ds-split">
+      <div className="ds-col">
+        <div className="ds-inline">
+          <MsIcon name="wb-twilight" className="c-secondary" />
+          <h2 className="ds-heading t-label-sm t-caps c-variant">{t("Sunset")}</h2>
+        </div>
+        <span className="golden-sub t-body-sm c-variant" title={reading?.title}>
+          {reading ? reading.text : supported ? t("Set location to view sunset time") : t("Golden-hour timings need location support.")}
+        </span>
+      </div>
+      {fresh ? (
+        <span className="cadence-golden t-headline-md t-mono c-secondary t-num" data-state={reading?.state}>
+          {sunset ? hhmm(sunset) : "--:--"}
+        </span>
+      ) : (
+        <button type="button" className="cadence-golden ds-btn ds-btn-secondary" data-state="nofix" onClick={onClick}>
+          <MsIcon name="wb-twilight" className="c-secondary" />
+          <span>{status ?? (supported ? t("Add location") : t("No location support"))}</span>
+        </button>
+      )}
+    </section>
   );
 }
