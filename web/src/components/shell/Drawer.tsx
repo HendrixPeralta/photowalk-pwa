@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { addPhotosToAlbum } from "@/features/album/addPhotos";
+import { openReview } from "@/features/review/ReviewModal";
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/icons/Icon";
 import type { IconName } from "@/components/icons/sprite";
@@ -24,6 +26,7 @@ export function Drawer() {
   const open = useDrawer((s) => s.open);
   const current = viewForPath(usePathname());
   const asideRef = useRef<HTMLElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -49,6 +52,46 @@ export function Drawer() {
           <div className="drawer-brand">
             <Icon name="shutter" />
             <span>PhotoEYE</span>
+          </div>
+
+          {/* Moved here from the top bar, which carries only what each screen needs. */}
+          <div className="drawer-group">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="visually-hidden"
+              aria-hidden="true"
+              tabIndex={-1}
+              onChange={(e) => {
+                const files = Array.from(e.target.files ?? []);
+                e.target.value = "";
+                if (files.length) void addPhotosToAlbum(files);
+              }}
+            />
+            <button
+              type="button"
+              className="drawer-item"
+              onClick={() => {
+                fileRef.current?.click();
+                closeDrawer();
+              }}
+            >
+              <span className="drawer-item-icon"><Icon name="image-plus" /></span>
+              <span>{t("Add photo to Reference Album")}</span>
+            </button>
+            <button
+              type="button"
+              className="drawer-item"
+              onClick={() => {
+                closeDrawer();
+                openReview();
+              }}
+            >
+              <span className="drawer-item-icon"><Icon name="star" /></span>
+              <span>{t("Leave feedback")}</span>
+            </button>
           </div>
 
           <div className="drawer-group">
