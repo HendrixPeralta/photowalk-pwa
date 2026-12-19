@@ -70,6 +70,8 @@ export const LIMITS = {
   photosPerRoom: 200,
   photosPerUserPerDay: 60,
   commentsPerPhoto: 100,
+  /** Marked-up copies on one photo: each is a picture in Blob, so fewer than comments. */
+  markupsPerPhoto: 20,
   notesPerRoom: 300,
   hostedRooms: 5,
   /** A 900px JPEG is far below this; it bounds what a client can make the server store. */
@@ -95,11 +97,20 @@ export interface RoomPerson {
   image: string | null;
 }
 
+/** The size of a comment's marked-up picture; fetch it by the comment's id. */
+export interface CommentImage {
+  width: number;
+  height: number;
+}
+
 export interface RoomComment {
   id: string;
   userId: string;
+  /** Empty when the comment is only a marked-up picture. */
   text: string;
   ts: number;
+  /** A marked-up copy of the photo, posted as feedback. Missing on text comments and older servers. */
+  image?: CommentImage | null;
 }
 
 /**
@@ -265,6 +276,14 @@ export interface PhotoMeta {
   height: number;
   exif: Exif | null;
   themeId: string | null;
+}
+
+/** The fields a marked-up copy carries besides the picture. */
+export interface MarkupMeta {
+  /** Optional words to go with it. */
+  note: string;
+  width: number;
+  height: number;
 }
 
 /* ---------- Errors ---------- */
