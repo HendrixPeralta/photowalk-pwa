@@ -9,8 +9,10 @@ import { viewForPath } from "@/routes";
 import { openModal } from "@/state/ui";
 import { useShareInbox } from "./inbox";
 import { InviteModal } from "./InviteModal";
+import { RoomComposer } from "./RoomPhotoView";
 import { uploadToRoom } from "./rooms";
 import { useCurrentRoom } from "./roomStore";
+import { useRoomViewer } from "./viewer";
 
 /** An upload under way from the dock, for the room screen's progress line. */
 export const useRoomUpload = create<{ progress: { done: number; total: number } | null }>(() => ({ progress: null }));
@@ -26,7 +28,10 @@ export function RoomDock() {
   const inbox = useShareInbox((s) => s.files);
   const busy = useRoomUpload((s) => Boolean(s.progress));
   const fileRef = useRef<HTMLInputElement>(null);
+  const viewing = useRoomViewer((s) => Boolean(s.photoId));
   if (view !== "share" || !room) return null;
+  // A photo open full screen: the dock is its feedback box.
+  if (viewing) return <RoomComposer />;
 
   const upload = async (files: readonly File[]) => {
     useRoomUpload.setState({ progress: { done: 0, total: files.length } });

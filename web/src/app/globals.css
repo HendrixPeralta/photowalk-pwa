@@ -3447,3 +3447,124 @@ button.ds-avatar { padding: 0; cursor: pointer; }
 }
 .drawer-account:hover .drawer-account-more { background: var(--md-surface-container-high); color: var(--md-on-surface); }
 
+/* ==========================================================================
+   Redesign: a room photo, full screen
+   ========================================================================== */
+.room-photo-who {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.room-photo-by { min-width: 0; }
+.room-photo-by .topbar-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ds-toolbar-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Draw: a quiet button that lights up while the pen is on. */
+.ds-draw { padding: 0 8px; background: none; color: var(--md-on-surface-variant); }
+.ds-draw:hover { background: var(--md-surface-container-high); color: var(--md-on-surface); }
+.ds-draw.on { background: var(--md-surface-container-high); color: var(--md-primary); }
+
+/* The photo at its own shape, with the pen layer over it. */
+.room-photo-stage {
+  position: relative;
+  width: 100%;
+  min-height: 160px;
+  max-height: 70vh;
+  margin: 0 auto;
+  background: var(--md-surface-container-lowest);
+  overflow: hidden;
+  user-select: none;
+  touch-action: pan-y;
+}
+.room-photo-stage .detail-image { display: block; width: 100%; height: 100%; max-height: none; margin: 0; object-fit: contain; border-radius: 0; }
+.room-photo-stage .room-pen { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Pen on: the finger draws instead of scrolling. */
+.room-photo-stage.drawing { touch-action: none; cursor: crosshair; }
+.room-photo-stage.drawing .room-pen { pointer-events: auto; }
+.room-photo-stage .room-like-burst { color: var(--md-primary); }
+
+/* Likes, comments and the stars. */
+.room-stats-left { display: inline-flex; align-items: center; gap: 16px; }
+.room-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--md-on-surface);
+}
+button.room-stat { cursor: pointer; }
+.room-rate-open {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+}
+.room-rate-open:hover, .room-rate-open[aria-expanded="true"] { color: var(--md-on-surface); }
+.room-rate { background: var(--md-surface-container-lowest); }
+.room-rate-stars { display: inline-flex; gap: 4px; }
+.room-rate-star {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--md-surface-container-highest);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+.room-rate-star:hover { background: var(--md-surface-container-high); }
+.room-rate-star.on { color: var(--md-secondary); }
+
+/* The thread. */
+.room-thread .room-comment { display: flex; align-items: flex-start; gap: 8px; padding: 12px 16px; }
+.room-comment-who {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+}
+.room-thread .room-comment-meta { margin: 0; }
+.room-thread .room-comment-image { margin-top: 8px; max-width: 100%; border-radius: 10px; border: 1px solid var(--md-outline-variant); background: var(--md-surface-container-lowest); }
+
+/* The feedback box in the dock. */
+.room-composer-dock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.ds-input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 10px;
+  background: var(--md-surface-container-lowest);
+  color: var(--md-on-surface);
+  font-family: var(--font-body);
+  font-size: 16px;
+}
+.ds-input::placeholder { color: var(--md-on-surface-variant); }
+.ds-input:focus { outline: none; border-color: var(--md-primary); }
+.ds-input:focus-visible { box-shadow: 0 0 0 2px var(--md-primary); }
+.room-composer-dock .ds-btn { height: 44px; padding: 0 16px; flex-shrink: 0; }
+/* Full size over everything, the dock and tabs included. */
+.room-markup-view { z-index: 70; }

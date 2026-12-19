@@ -5,6 +5,8 @@ import { MsIcon } from "@/components/icons/MsIcon";
 import type { SymbolName } from "@/components/icons/symbols";
 import { InviteModal } from "@/features/partners/InviteModal";
 import { createRoom } from "@/features/partners/rooms";
+import { RoomPhotoHeader } from "@/features/partners/RoomPhotoView";
+import { useRoomViewer } from "@/features/partners/viewer";
 import { install, useInstallPrompt } from "@/features/pwa/install";
 import { t } from "@/lib/i18n/core";
 import { navigate } from "@/lib/nav";
@@ -51,12 +53,22 @@ export function TopBar() {
   const group = useAppStore((s) => Boolean(s.activeWalk?.group?.walkId));
   const installable = useInstallPrompt((s) => Boolean(s.event));
   const onWalk = view === "hud" && walking;
+  const viewingPhoto = useRoomViewer((s) => Boolean(s.photoId));
 
   let icon = view ? VIEW_ICONS[view] : undefined;
   let title = screenTitle(view);
   if (view === "walks") title = t("Walks & Activity");
   if (view === "share") { icon = "group"; title = t("Group Room"); }
   if (onWalk && group) { icon = "group"; title = t("Group Walk"); }
+
+  // A room photo open full screen: back, who posted it, and take it down.
+  if (view === "share" && viewingPhoto) {
+    return (
+      <header className="topbar" data-app-chrome>
+        <RoomPhotoHeader />
+      </header>
+    );
+  }
 
   return (
     <header className="topbar" data-app-chrome>

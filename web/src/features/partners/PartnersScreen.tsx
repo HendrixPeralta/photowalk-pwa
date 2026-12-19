@@ -15,11 +15,12 @@ import { closeModal, openModal, showToast } from "@/state/ui";
 import { initialsOf, personName, ratingOf, settingsOf, sortPhotos, type PhotoSort } from "./debrief";
 import { useShareInbox } from "./inbox";
 import { useRoomThumbUrl } from "./roomImages";
-import { ratingLabel, RoomPhotoSheet } from "./RoomPhotoSheet";
+import { ratingLabel, RoomPhotoView } from "./RoomPhotoView";
 import { GroupWalkButton, RoomChallenges } from "./RoomChallenges";
 import { leaveRoom, removeMember } from "./rooms";
 import { useRoomUpload } from "./RoomDock";
 import { nudgeRoomSync, startRoomSync, useCurrentRoom, useRoom } from "./roomStore";
+import { listenForViewerBack, openRoomPhoto, resetRoomViewer, useRoomViewer } from "./viewer";
 
 /**
  * The room you're in, as the design draws it: the summary strip (code,
@@ -31,8 +32,15 @@ export function PartnersScreen() {
   const code = useAppStore((s) => s.currentRoom);
   const room = useCurrentRoom();
 
+  const viewing = useRoomViewer((s) => Boolean(s.photoId));
+
   // Fresh while on screen; nothing is asked while Partners isn't showing.
   useEffect(() => (code ? startRoomSync() : undefined), [code]);
+  // A photo open full screen closes on Back, and is forgotten on leaving the room.
+  useEffect(() => {
+    const stop = listenForViewerBack();
+    return () => { stop(); resetRoomViewer(); };
+  }, []);
 
   if (!room) {
     return (
@@ -47,6 +55,15 @@ export function PartnersScreen() {
             <button type="button" className="btn btn-accent" onClick={() => navigate("hud")}>{t("Go to Live Walk")}</button>
           </div>
         )}
+      </section>
+    );
+  }
+
+  if (viewing) {
+    return (
+      <section className="view ds-main" data-view="share">
+        <SyncNotice />
+        <RoomPhotoView />
       </section>
     );
   }
@@ -247,7 +264,7 @@ function SplitPane({ room, photo }: { room: RoomSnapshot; photo: RoomPhoto }) {
   return (
     <article className="split-pane ds-shot">
       {/* Tap a shot for its likes, stars, comments, Analyze, and taking it down. */}
-      <button type="button" className="split-pane-photo ds-shot-photo" onClick={() => openModal(<RoomPhotoSheet photoId={photo.id} />)}>
+      <button type="button" className="split-pane-photo ds-shot-photo" onClick={() => openRoomPhoto(photo.id)}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, nothing to optimize */}
         <img src={url ?? undefined} alt={t("Shared by {name}", { name })} />
         <span className="split-pane-who ds-shot-who t-label-sm" title={name}>{initialsOf(name)}</span>
