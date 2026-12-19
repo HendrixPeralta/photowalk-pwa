@@ -2937,6 +2937,10 @@ a.drawer-item { text-decoration: none; }
   animation: nav-pulse 1.6s ease-in-out infinite;
 }
 body:has(:is(.walk-dock, .analysis-dock, .room-dock)) .toast-root { bottom: calc(84px + 69px); }
+/* The page scrolls under the pinned footer, so scrolling something into view
+   (focus, find, scrollIntoView) stops short of it rather than hiding it there. */
+html:has(.app-footer) { scroll-padding-bottom: 84px; }
+html:has(:is(.walk-dock, .analysis-dock, .room-dock)) { scroll-padding-bottom: calc(84px + 69px); }
 
 /* The + that starts a walk: a white primary, in the design's rounding. */
 .walk-fab { border-radius: 16px; background: var(--md-primary); color: var(--md-on-primary); }
