@@ -97,6 +97,8 @@ const ja: Record<string, string> = {
   "RGB Parade": "RGBパレード",
   "About RGB Parade": "RGBパレードについて",
   "Vectorscope": "ベクトルスコープ",
+  "Export": "書き出す",
+  "Saves the picked version to this device.": "選んだ形でこの端末に保存します。",
   "About Vectorscope": "ベクトルスコープについて",
   "CIE Chromaticity": "CIE色度図",
   "About CIE Chromaticity": "CIE色度図について",

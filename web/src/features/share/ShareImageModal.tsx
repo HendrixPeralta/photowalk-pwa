@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons/Icon";
 import type { IconName } from "@/components/icons/sprite";
 import { t } from "@/lib/i18n/core";
-import { canShareFiles, shareOrDownload } from "@/lib/share";
+import { canShareFiles, downloadFile, shareOrDownload } from "@/lib/share";
 import { closeModal, showToast } from "@/state/ui";
 
 interface Built { file: File; url: string }
@@ -22,9 +22,16 @@ export interface ShareChoice {
  * phone's share sheet, as whichever version the person picks, with a preview
  * of exactly what will be sent. Without a share sheet (most desktops) the
  * same button downloads it. `back` reopens whatever this was opened from.
+ * In "download" mode (Export) it never offers the share sheet: the picked
+ * version is saved to the device.
  */
-export function ShareImageModal({ choices, back }: { choices: readonly ShareChoice[]; back?: () => void }) {
-  const [canShare] = useState(canShareFiles);
+export function ShareImageModal({ choices, back, mode = "share" }: {
+  choices: readonly ShareChoice[];
+  back?: () => void;
+  mode?: "share" | "download";
+}) {
+  const exporting = mode === "download";
+  const [canShare] = useState(() => !exporting && canShareFiles());
   const [key, setKey] = useState(choices[0]?.key);
   // The share sheet only opens straight from a tap, so each version is built
   // as soon as it's picked rather than after the tap.
@@ -60,6 +67,12 @@ export function ShareImageModal({ choices, back }: { choices: readonly ShareChoi
 
   const share = () => {
     if (!file) return;
+    if (exporting) {
+      downloadFile(file, file.name);
+      showToast(t("Saved to your downloads."));
+      done();
+      return;
+    }
     setBusy(true);
     // Nothing is awaited before this: the tap has to still count when it runs.
     void shareOrDownload(file).then((outcome) => {
@@ -74,7 +87,7 @@ export function ShareImageModal({ choices, back }: { choices: readonly ShareChoi
 
   return (
     <>
-      <h3>{t("Share to apps")}</h3>
+      <h3>{exporting ? t("Export") : t("Share to apps")}</h3>
       {choices.length > 1 && (
         <div className="segmented share-mode" role="group" aria-label={t("Share as")}>
           {choices.map((c) => (
@@ -93,9 +106,11 @@ export function ShareImageModal({ choices, back }: { choices: readonly ShareChoi
         </div>
       )}
       <p className="hint share-hint">
-        {canShare
-          ? t("Opens your phone's share sheet, so you can post it to Instagram or send it in any app.")
-          : t("This browser can't share to apps, so the photo is downloaded instead.")}
+        {exporting
+          ? t("Saves the picked version to this device.")
+          : canShare
+            ? t("Opens your phone's share sheet, so you can post it to Instagram or send it in any app.")
+            : t("This browser can't share to apps, so the photo is downloaded instead.")}
       </p>
 
       <div className="share-preview">
