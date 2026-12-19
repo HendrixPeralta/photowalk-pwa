@@ -3019,3 +3019,8 @@ body:has(.walk-dock) .toast-root { bottom: calc(84px + 69px); }
   background: none;
   cursor: auto;
 }
+
+/* The page scrolls under a sticky top bar and a sticky footer (dock + tabs).
+   Anything the browser scrolls into view (keyboard focus, an anchor, a test
+   tapping a control) stops clear of both instead of landing underneath. */
+html { scroll-padding-top: 72px; scroll-padding-bottom: 160px; }
