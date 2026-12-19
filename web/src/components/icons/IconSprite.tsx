@@ -1,4 +1,5 @@
 import { SPRITE_DEFS } from "./sprite";
+import { SYMBOL_DEFS } from "./symbols";
 
 /** The icon definitions, rendered once so every <Icon> can point at them. */
 export function IconSprite() {
@@ -10,7 +11,7 @@ export function IconSprite() {
       aria-hidden="true"
       focusable="false"
       // Static, trusted markup from our own source: the icon drawings.
-      dangerouslySetInnerHTML={{ __html: `<defs>${SPRITE_DEFS}</defs>` }}
+      dangerouslySetInnerHTML={{ __html: `<defs>${SPRITE_DEFS}${SYMBOL_DEFS}</defs>` }}
     />
   );
 }

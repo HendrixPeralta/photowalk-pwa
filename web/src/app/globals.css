@@ -8,21 +8,28 @@
    the contrast reference the histogram/scopes are read against.
    ========================================================================== */
 :root {
-  --bg: #111318;               /* surface / canvas */
-  --surface-0: #0c0e13;        /* recessed wells, viewfinder mattes, sticky bars */
-  --surface-1: #1e2025;        /* cards, panels */
-  --surface-2: #1a1b21;        /* inputs, inset tracks */
-  --surface-3: #282a2f;        /* raised chips, toolbars */
-  --surface-4: #33353a;        /* pressed / highest */
-  --border: #2a2e39;           /* 1px machined hairline */
-  --border-strong: #3a3d47;
-  --text: #e2e2e9;             /* bone */
-  --text-dim: #9ca3af;         /* units, secondary labels */
-  --text-warm: #d8c3ad;        /* engraved brass labels */
-  --accent: #f59e0b;           /* aperture-ring amber: primary trigger */
-  --accent-strong: #ffc174;    /* amber as text on dark */
-  --accent-deep: #613b00;
-  --accent-contrast: #0d0e11;
+  /* Neutral greys with no colour cast, so nothing in the chrome tints how a
+     photo reads. White is the main action; amber is kept for readouts (the
+     clock, room codes, the heatmap) and the icons that label a section. */
+  --bg: #131313;               /* surface / canvas */
+  --surface-0: #0e0e0e;        /* recessed wells, the tab bar */
+  --surface-1: #1f1f1f;        /* cards, panels */
+  --surface-2: #1b1b1b;        /* inputs, inset tracks, the top bar and dock */
+  --surface-3: #2a2a2a;        /* raised chips, secondary buttons */
+  --surface-4: #353535;        /* pressed / highest */
+  --border: #303030;           /* 1px hairline */
+  --border-strong: #424242;
+  --text: #e2e2e2;
+  --text-dim: #ababab;         /* units, secondary labels */
+  --text-warm: #ababab;        /* small caps labels */
+  --primary: #ffffff;          /* the main action on a screen */
+  --primary-hover: #e2e2e2;
+  --on-primary: #1b1b1b;
+  --accent: #f59e0b;           /* amber: readouts and highlights */
+  --accent-strong: #fbbf4a;    /* amber as text on dark */
+  --accent-deep: #3b2b0a;      /* amber container */
+  --on-accent-deep: #fde68a;
+  --accent-contrast: #1b1b1b;
   --cyan: #4cd7f6;             /* analytical meters, scopes, clipping */
   --cyan-deep: #03b5d3;
   /* Amber's complement (hue 38 -> 221), kept clear of the cyan the scopes own.
@@ -34,14 +41,14 @@
   --danger: #ffb4ab;
   --shadow: rgba(0, 0, 0, 0.55);
 
-  /* Milled tolerances: 8px cards, 4px controls, 2px data pods. */
-  --radius-lg: 8px;
-  --radius-md: 4px;
-  --radius-sm: 2px;
+  /* 12px cards, 10px controls, 6px data pods. */
+  --radius-lg: 12px;
+  --radius-md: 10px;
+  --radius-sm: 6px;
 
-  --font-display: var(--font-space-grotesk), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, var(--font-ja), sans-serif;
-  --font-body: var(--font-hanken-grotesk), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, var(--font-ja), sans-serif;
-  --font-data: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, var(--font-ja), monospace;
+  --font-display: var(--font-instrument-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, var(--font-ja), sans-serif;
+  --font-body: var(--font-work-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, var(--font-ja), sans-serif;
+  --font-data: var(--font-roboto-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, var(--font-ja), monospace;
   /* Japanese system fonts, so kana and kanji get a real UI face rather than
      whatever the browser falls back to. */
   --font-ja: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', Meiryo;
@@ -53,20 +60,20 @@
   --heat-cell: 11px;
   --heat-gap: 3px;
 
-  --heat-0: #1a1b21;
-  --heat-1: #4a3410;
-  --heat-2: #8a5c0d;
-  --heat-3: #c07f0a;
+  --heat-0: #2a2a2a;
+  --heat-1: #3b2b0a;
+  --heat-2: #845a0f;
+  --heat-3: #c98510;
   --heat-4: #f59e0b;
 }
 
-/* Stamped-metal label: SEC, F-STOP, WB. Used all over the new chrome. */
+/* Small caps label: SEC, F-STOP, WB, section names. Used all over the chrome. */
 .label-caps {
   font-family: var(--font-display);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 12px;
-  letter-spacing: 0.1em;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-warm);
 }
@@ -118,21 +125,6 @@ button, input, select {
   border-inline: 1px solid var(--border);
 }
 
-/* Topbar */
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  padding-top: calc(10px + env(safe-area-inset-top, 0px));
-  border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
-  background: color-mix(in srgb, var(--surface-0) 90%, transparent);
-  backdrop-filter: blur(12px);
-  z-index: 5;
-}
-
 .brand {
   display: flex;
   align-items: center;
@@ -157,42 +149,24 @@ button, input, select {
   border-radius: var(--radius-md);
 }
 
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.streak-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  background: var(--surface-3);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-family: var(--font-data);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  font-size: 16px;
-  white-space: nowrap;
-  color: var(--accent-strong);
-}
-.streak-badge svg { width: 20px; height: 20px; color: #ff3b30; }
-
+/* The square grey icon button: the top bar's actions, copy, pause. */
 .icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--surface-4);
-  color: var(--text-dim);
+  border-radius: var(--radius-md);
+  background: var(--surface-3);
+  color: var(--text);
   cursor: pointer;
+  transition: background 0.1s ease-out;
 }
+.icon-btn:hover { background: var(--surface-4); }
+.icon-btn:active { transform: scale(0.96); }
 .icon-btn svg { width: 20px; height: 20px; }
 
 /* Views */
@@ -295,20 +269,22 @@ button, input, select {
 .theme-btn-row > .btn { flex: 1; }
 .theme-btn-row > .btn-icon-only { flex: 0 0 auto; }
 
-.btn-accent { background: var(--accent); color: var(--accent-contrast); }
-.btn-accent:hover { background: var(--accent-strong); }
+/* The one main action on a screen is solid white. */
+.btn-accent { background: var(--primary); color: var(--on-primary); }
+.btn-accent:hover { background: var(--primary-hover); }
 /* Every secondary action (alternative, cancel, back, inline, Post) is the one
-   brass compact button, the look the room rows started with. */
+   compact grey button with a hairline. */
 .btn-primary, .btn-ghost {
-  min-height: 32px;
+  min-height: 36px;
   padding: 6px 12px;
-  background: var(--surface-4);
-  border-color: var(--border-strong);
-  border-radius: var(--radius-lg);
-  color: var(--accent-strong);
+  background: var(--surface-3);
+  border-color: var(--border);
+  color: var(--text);
   font-size: 13px;
 }
-.btn-primary:hover, .btn-ghost:hover { border-color: var(--accent); }
+.btn-primary:hover, .btn-ghost:hover { background: var(--surface-4); }
+/* A section's own icon on a secondary button keeps the amber label colour. */
+.btn-primary .btn-lead, .btn-ghost .btn-lead { color: var(--accent); }
 /* Delete and leave are a round red icon; the button's text moves to its
    aria-label. Confirming a delete or ending a walk stays the solid red button. */
 .btn-danger {
@@ -385,7 +361,7 @@ button, input, select {
 
 .heatmap-day {
   width: var(--heat-cell); height: var(--heat-cell);
-  border-radius: var(--radius-sm);
+  border-radius: 2px;
   background: var(--heat-0);
   flex-shrink: 0;
 }
@@ -463,8 +439,6 @@ details[open] > .collapse-summary .collapse-chevron { transform: rotate(180deg);
 }
 
 /* Reward progress bar (Home) */
-.reward-progress-card { padding: 14px 16px; }
-.reward-bar-title { margin: 0; }
 
 .reward-bar-legend {
   list-style: none;
@@ -497,8 +471,6 @@ details[open] > .collapse-summary .collapse-chevron { transform: rotate(180deg);
 .reward-leg-title { font-weight: 600; overflow-wrap: anywhere; }
 .reward-leg-note { color: var(--text-dim); font-size: 0.76rem; text-align: right; white-space: nowrap; }
 
-.reward-bar > .btn { margin-top: 14px; }
-.reward-bar .empty-state-sm { padding: 8px 0 14px; }
 
 /* Hour rewards */
 .rewards-card .card-text { margin: 0 0 10px; }
@@ -763,7 +735,6 @@ p.market-challenges { padding-left: 0; }
   padding: 12px;
   margin-bottom: 12px;
 }
-#walkPartnersCard { margin-top: 16px; }
 .theme-card h3 { margin: 0 0 4px; font-family: var(--font-display); font-size: 18px; font-weight: 600; }
 .theme-card > .btn { margin-top: 10px; }
 
@@ -1249,20 +1220,8 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
   padding: 0;
 }
 .room-code-card:hover { border-color: var(--accent); }
-.room-enter { border: none; background: var(--accent); color: var(--accent-contrast); }
-.room-enter:hover { background: var(--accent-strong); }
-.rooms-add {
-  width: 30px; height: 30px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-contrast);
-  cursor: pointer;
-}
-.rooms-add svg { width: 18px; height: 18px; }
+.room-enter { border: none; background: var(--primary); color: var(--on-primary); }
+.room-enter:hover { background: var(--primary-hover); }
 
 .room-qr {
   display: flex;
@@ -1357,53 +1316,6 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
 .comment-form { display: flex; flex-direction: column; gap: 8px; }
 .comment-form input { margin: 0; }
 
-/* Bottom nav */
-.bottom-nav {
-  position: sticky;
-  bottom: 0;
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  height: 64px;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  background: color-mix(in srgb, var(--surface-0) 92%, transparent);
-  backdrop-filter: blur(12px);
-  border-top: 1px solid var(--border);
-  z-index: 5;
-}
-.nav-btn {
-  flex: 1;
-  min-width: 44px;
-  min-height: 44px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 6px 2px;
-  background: none;
-  border: none;
-  color: var(--text-dim);
-  font-family: var(--font-display);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  position: relative;
-}
-.nav-btn svg { width: 22px; height: 22px; }
-.nav-btn.active { color: var(--accent); }
-/* Live-walk tell on the Field HUD tab, mirroring the design's pulse dot. */
-.nav-btn .nav-live {
-  position: absolute;
-  top: 6px;
-  left: calc(50% + 8px);
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: nav-pulse 1.6s ease-in-out infinite;
-}
 @keyframes nav-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .nav-btn .nav-live { animation: none; } }
 
@@ -1784,52 +1696,9 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
    ========================================================================== */
 
 /* --- Discipline cadence: seven-day film canister strip ------------------- */
-.cadence-card {
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 12px;
-  margin-bottom: 12px;
-}
-
-.cadence-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.cadence-head svg { width: 16px; height: 16px; color: var(--accent); }
-.cadence-head-left { display: flex; align-items: center; gap: 6px; }
-
-.cadence-golden {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border: 0;
-  background: var(--surface-4);
-  border-radius: var(--radius-sm);
-  color: var(--accent-strong);
-  font-family: var(--font-data);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 16px;
-  white-space: nowrap;
-  cursor: default;
-}
-.cadence-golden svg { width: 12px; height: 12px; color: inherit; }
-/* No fix yet: dimmed, and the only state that is actually tappable. */
-.cadence-golden[data-state="nofix"] { color: var(--text-dim); cursor: pointer; }
-/* Inside the window: the one reading worth glancing up for. */
-.cadence-golden[data-state="now"] { background: var(--accent-deep); color: var(--accent-strong); }
-
 .film-strip {
   display: flex;
   gap: 4px;
-  padding: 4px;
-  background: var(--surface-0);
-  border-radius: var(--radius-md);
 }
 
 .film-cell {
@@ -1881,27 +1750,13 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
 .film-cell.film-cell-today .film-cell-val { color: var(--text); font-weight: 600; }
 
 /* --- The year, nested under the week ------------------------------------- */
-/* Separated from the micro stats by a hairline rather than its own card, so
-   the cadence panel reads as one instrument with three scales on it. */
-.cadence-year {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-/* The micro stats normally provide the gap under the film strip. */
-.micro-stats.hidden + .cadence-year { margin-top: 14px; }
-.cadence-year .heatmap-footer { margin-top: 10px; }
-.cadence-year .weekly-goal { margin-top: 12px; }
-
 .activity-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px 10px;
-  margin-bottom: 8px;
 }
-.activity-head .label-caps { color: var(--text-dim); }
 .activity-lifetime {
   font-family: var(--font-data);
   font-size: 11px;
@@ -2047,17 +1902,19 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: var(--primary);
+  color: var(--on-primary);
   box-shadow: 0 6px 18px var(--shadow);
   cursor: pointer;
   transition: background 0.15s ease, transform 0.1s ease;
 }
+/* Toasts clear the walk dock above the tabs. */
+body:has(.walk-dock) .toast-root { bottom: calc(84px + 64px); }
 /* Toasts clear the button instead of covering it. */
 body:has(.walk-fab-wrap) .toast-root {
   bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 16px + 56px + 12px);
 }
-.walk-fab:hover { background: var(--accent-strong); }
+.walk-fab:hover { background: var(--primary-hover); }
 .walk-fab:active { transform: scale(0.95); }
 .walk-fab svg { width: 26px; height: 26px; transition: transform 0.2s ease; }
 .walk-fab.open svg { transform: rotate(45deg); }
@@ -2092,143 +1949,22 @@ body:has(.walk-fab-wrap) .toast-root {
   color: inherit;
   cursor: pointer;
 }
-.walk-fab-option:hover { border-color: var(--accent); }
+.walk-fab-option:hover { background: var(--surface-3); }
 .walk-fab-option:disabled { opacity: 0.6; cursor: progress; }
 .walk-fab-option-icon {
   width: 32px; height: 32px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  background: var(--accent);
+  background: var(--accent-deep);
   border-radius: var(--radius-md);
-  color: var(--accent-contrast);
+  color: var(--accent);
 }
 .walk-fab-option-icon svg { width: 18px; height: 18px; }
 .walk-fab-option strong { font-family: var(--font-display); font-size: 16px; font-weight: 600; }
 
 /* Room under the last card so the button never hides it. */
 .view:has(.walk-fab) { padding-bottom: 72px; }
-
-/* --- Field HUD: telemetry bar -------------------------------------------- */
-.walk-clock {
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 20px 14px 12px;
-  margin-bottom: 8px;
-}
-.walk-clock-main {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-.walk-clock-time {
-  font-family: var(--font-data);
-  font-variant-numeric: tabular-nums;
-  font-size: 56px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  color: var(--accent-strong);
-}
-.walk-clock-left {
-  font-family: var(--font-data);
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-  color: var(--cyan);
-}
-.walk-clock-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 16px;
-  color: var(--text-dim);
-  font-size: 12px;
-}
-.walk-clock-mode,
-.walk-clock-photos { display: inline-flex; align-items: center; gap: 5px; }
-.walk-clock-mode svg,
-.walk-clock-photos svg { width: 14px; height: 14px; flex-shrink: 0; }
-.walk-clock-photos { gap: 7px; }
-.walk-clock-photos > svg { width: 17px; height: 17px; }
-.walk-clock-count {
-  font-family: var(--font-data);
-  font-variant-numeric: tabular-nums;
-  font-size: 18px;
-  line-height: 1;
-  color: var(--text);
-}
-.walk-clock-add {
-  width: 26px; height: 26px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-contrast);
-  cursor: pointer;
-}
-.walk-clock-add:hover { background: var(--accent-strong); }
-.walk-clock-add svg { width: 14px; height: 14px; }
-
-/* --- Field HUD: mission directive ---------------------------------------- */
-.mission-card {
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 12px;
-  margin-bottom: 12px;
-}
-.mission-summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  list-style: none;
-}
-.mission-summary::-webkit-details-marker { display: none; }
-.mission-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-md); }
-.mission-summary .collapse-chevron { margin-left: auto; }
-details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); }
-.mission-title {
-  min-width: 0;
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 27px;
-  letter-spacing: -0.01em;
-}
-.mission-change {
-  flex-shrink: 0;
-  width: 30px; height: 30px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--surface-4);
-  color: var(--text-dim);
-  cursor: pointer;
-}
-.mission-change svg { width: 15px; height: 15px; }
-.mission-change:hover { color: var(--accent-strong); border-color: var(--accent); }
-.mission-hint {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-  padding: 10px;
-  background: var(--surface-0);
-  border-radius: var(--radius-md);
-  font-size: 13px;
-  line-height: 19px;
-  color: var(--text-dim);
-}
-.mission-hint svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--accent); }
-.mission-hint p { margin: 0; }
 
 .mission-progress {
   display: flex;
@@ -2392,7 +2128,7 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
   inset: auto 0 0 0;
   padding: 5px;
   text-align: left;
-  background: linear-gradient(to top, rgba(12, 14, 19, 0.95), transparent);
+  background: linear-gradient(to top, rgba(14, 14, 14, 0.95), transparent);
 }
 .capture-chip-meta strong {
   display: block;
@@ -2423,13 +2159,6 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
 .log-last { font-family: var(--font-data); font-size: 11px; color: var(--accent-strong); }
 
 
-.hud-footer-row {
-  display: grid;
-  grid-template-columns: 56px 1fr 56px;
-  gap: 8px;
-  margin-top: 16px;
-}
-.hud-pause { padding: 0; justify-content: center; }
 
 /* Live Walk with no walk under way: one solid square button, in the middle
    of the space between the top bar and the tabs. */
@@ -2442,10 +2171,10 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
   padding: 20px;
   width: min(220px, 60%);
   aspect-ratio: 1;
-  background: var(--accent);
+  background: var(--primary);
   border: none;
   border-radius: var(--radius-lg);
-  color: var(--accent-contrast);
+  color: var(--on-primary);
   font-family: var(--font-display);
   font-size: 1.75rem;
   font-weight: 700;
@@ -2455,7 +2184,7 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
   text-wrap: balance;
   cursor: pointer;
 }
-.live-start:hover { filter: brightness(0.94); }
+.live-start:hover { background: var(--primary-hover); }
 /* Analysis's empty state: the same square, with what it's for written under the title. */
 .live-start-note { flex-direction: column; gap: 12px; width: min(260px, 70%); }
 .live-start-note small {
@@ -2469,12 +2198,6 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
 
 .partners-back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 12px; padding-left: 6px; }
 .partners-back svg { width: 16px; height: 16px; }
-.hud-pause svg { width: 20px; height: 20px; }
-/* Same shape as Pause, in a quiet grey like a mail app's Trash. */
-.hud-discard { color: var(--text-dim); }
-/* .btn-danger-solid carries its own top margin for when it's stacked alone;
-   paired with Pause Walk in this grid row, that would misalign the two tops. */
-.hud-footer-row .btn-danger-solid { margin-top: 0; }
 
 /* --- Analysis: diagnostic notes ------------------------------------------ */
 .diag-note {
@@ -2607,7 +2330,7 @@ details[open] > .harmony-row .collapse-chevron { transform: rotate(180deg); }
 .split-pane-who .profile-avatar {
   width: 28px; height: 28px;
   background: var(--surface-2);
-  border: 2px solid rgba(12, 14, 19, 0.85);
+  border: 2px solid rgba(14, 14, 14, 0.85);
 }
 .split-pane-who .profile-initial { font-size: 0.75rem; }
 
@@ -2640,8 +2363,6 @@ details[open] > .harmony-row .collapse-chevron { transform: rotate(180deg); }
 .group-walk-done .profile-avatar + .profile-avatar { margin-left: -8px; }
 .walk-brief-group { margin: 8px 0 0; }
 /* A hint row, like the theme tip under it, with the Active rooms way in. */
-.mission-group { align-items: center; }
-.mission-group p { flex: 1; min-width: 0; }
 
 /* --- Partners: one shared shot, laid out like a post ------------------- */
 /* The comments sheet slides over the post, so the post scrolls inside its
@@ -2653,7 +2374,7 @@ details[open] > .harmony-row .collapse-chevron { transform: rotate(180deg); }
 /* The pop-up's close button stays above the photo and the sheet. */
 .modal-card:has(.room-photo) .modal-close {
   z-index: 5; top: 26px; right: 26px; width: 32px; height: 32px; border-radius: 50%;
-  background: rgba(12, 14, 19, 0.6); color: #fff; font-size: 1.3rem;
+  background: rgba(14, 14, 14, 0.6); color: #fff; font-size: 1.3rem;
 }
 /* With the comments over the whole post, their chevron is the way back. */
 .modal-card:has(.room-comment-sheet.is-full) .modal-close { display: none; }
@@ -2938,57 +2659,6 @@ details[open] > .harmony-row .collapse-chevron { transform: rotate(180deg); }
   pointer-events: none;
 }
 
-/* The top bar's review button.
-   Grows to fill the space between the brand mark and the right-hand actions.
-   Kept in flow rather than absolutely placed so it can never end up
-   underneath either neighbour on a narrow phone.
-
-   Solid in amber's complement rather than another outlined amber chip: the bar
-   it sits in is all warm hairlines, so a cool fill is the only treatment that
-   does not read as one more piece of the instrument cluster. The star stays
-   amber against it, which is the complementary pair doing the work. */
-.topbar-review {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
-  margin: 0 12px;
-  padding: 6px 13px;
-  min-height: 34px;
-  background: var(--invite);
-  border: 1px solid var(--invite-bright);
-  border-radius: 999px;
-  color: #fff;                 /* 5.2:1 on the fill */
-  font-family: var(--font-data);
-  font-size: 16px;   /* matches the streak count */
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
-  /* Inset highlight for the moulded pill edge, outer glow to lift it off the
-     near-black bar. */
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 12px var(--invite-glow);
-  transition: background 120ms ease, box-shadow 120ms ease, transform 120ms ease;
-}
-.topbar-review:hover {
-  background: var(--invite-bright);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 3px 16px var(--invite-glow);
-}
-.topbar-review:active {
-  transform: translateY(1px);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
-}
-/* Ringed in the bar colour first so the focus ring reads on the fill itself. */
-.topbar-review:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--surface-0), 0 0 0 4px var(--invite-bright);
-}
-
-/* Same size as the streak flame beside it. */
-.topbar-review-star { width: 20px; height: 20px; flex-shrink: 0; color: var(--accent-strong); }
-
 /* --- Port additions ------------------------------------------------------ */
 
 /* Tabs and menu items are real links now (each screen has a URL), so they
@@ -2998,3 +2668,316 @@ a.drawer-item { text-decoration: none; }
 
 /* The add-photo button wears the brand well but is a real control. */
 .brand-add { cursor: pointer; }
+
+/* ==========================================================================
+   Redesign (Walks, Live Walk): the design files' tokens and components.
+   Names follow the design's Material roles so the CSS reads against it.
+   ========================================================================== */
+:root {
+  --md-primary: #ffffff;
+  --md-on-primary: #1b1b1b;
+  --md-primary-container: #e2e2e2;
+  --md-secondary: #f59e0b;
+  --md-secondary-container: #3b2b0a;
+  --md-on-secondary-container: #fde68a;
+  --md-error: #ffb4ab;
+  --md-on-error: #690005;
+  --md-error-container: #93000a;
+  --md-on-error-container: #ffdad6;
+  --md-surface: #131313;
+  --md-surface-container-lowest: #0e0e0e;
+  --md-surface-container-low: #1b1b1b;
+  --md-surface-container: #1f1f1f;
+  --md-surface-container-high: #2a2a2a;
+  --md-surface-container-highest: #353535;
+  --md-on-surface: #e2e2e2;
+  --md-on-surface-variant: #ababab;
+  --md-outline-variant: #303030;
+}
+
+/* Material Symbols drawn from the sprite: sized by font-size like the font. */
+.ms { display: inline-block; flex-shrink: 0; width: 1em; height: 1em; font-size: 20px; vertical-align: middle; }
+
+/* --- Type scale ------------------------------------------------------------ */
+.t-label-lg { font-family: var(--font-display); font-size: 14px; line-height: 20px; letter-spacing: 0.1px; font-weight: 600; }
+.t-label-sm { font-family: var(--font-display); font-size: 12px; line-height: 14px; letter-spacing: 0.6px; font-weight: 600; }
+.t-body-md { font-family: var(--font-body); font-size: 14px; line-height: 20px; font-weight: 400; }
+.t-body-sm { font-family: var(--font-body); font-size: 12px; line-height: 16px; letter-spacing: 0.1px; font-weight: 400; }
+.t-title-md { font-family: var(--font-display); font-size: 16px; line-height: 22px; font-weight: 600; }
+.t-headline-md { font-family: var(--font-display); font-size: 22px; line-height: 28px; letter-spacing: -0.25px; font-weight: 600; }
+.t-display { font-family: var(--font-data); font-size: 32px; line-height: 36px; letter-spacing: -0.75px; font-weight: 700; }
+.t-mono { font-family: var(--font-data); }
+.t-caps { text-transform: uppercase; letter-spacing: 0.05em; }
+.t-num { font-variant-numeric: tabular-nums; }
+.c-variant { color: var(--md-on-surface-variant); }
+.c-on-surface { color: var(--md-on-surface); }
+.c-secondary { color: var(--md-secondary); }
+.c-primary { color: var(--md-primary); }
+.ds-text { margin: 0; text-wrap: pretty; }
+
+/* --- Buttons --------------------------------------------------------------- */
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 100ms ease-out, color 100ms ease-out;
+}
+.ds-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ds-btn-primary { padding: 0 16px; background: var(--md-primary); color: var(--md-on-primary); }
+.ds-btn-primary:hover:not(:disabled) { background: var(--md-primary-container); }
+.ds-btn-secondary { background: var(--md-surface-container-high); color: var(--md-on-surface); border-color: var(--md-outline-variant); }
+.ds-btn-secondary:hover:not(:disabled) { background: var(--md-surface-container-highest); }
+.ds-btn-icon { width: 40px; padding: 0; }
+.ds-btn-danger { background: var(--md-error-container); color: var(--md-on-error-container); border-color: rgba(255, 180, 171, 0.3); }
+.ds-btn-danger:hover:not(:disabled) { background: var(--md-error); color: var(--md-on-error); }
+.ds-btn-lg { height: 44px; }
+.ds-chip-streak {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+/* --- Header ---------------------------------------------------------------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  border-bottom: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container-low);
+  backdrop-filter: none;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.topbar-title { display: inline-flex; align-items: center; gap: 4px; min-width: 0; margin: 0; color: var(--md-on-surface); }
+.topbar-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* --- Main: one column of sections, hairlines between (no card islands) ---- */
+.views:has(> .ds-main) { padding: 0; }
+.ds-main { display: flex; flex-direction: column; min-height: 100%; background: var(--md-surface); }
+.ds-main > * + * { border-top: 1px solid var(--md-outline-variant); }
+.ds-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 24px 16px; }
+.ds-section-tight { padding-block: 16px; }
+.ds-gap-sm { gap: 8px; }
+.ds-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.ds-row-sm { gap: 8px; }
+.ds-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ds-col-end { align-items: flex-end; flex-shrink: 0; }
+.ds-inline { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.ds-inline-sm { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.ds-heading { margin: 0; }
+
+/* --- Avatars --------------------------------------------------------------- */
+.ds-avatars { display: flex; }
+.ds-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 1px solid var(--md-surface);
+  font-family: var(--font-display);
+  font-size: 12px;
+  line-height: 14px;
+  letter-spacing: 0.6px;
+  font-weight: 600;
+}
+.ds-avatar + .ds-avatar { margin-left: -8px; }
+.ds-avatar-0 { background: var(--md-primary); color: var(--md-on-primary); }
+.ds-avatar-1 { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.ds-avatar-2 { background: var(--md-surface-container-highest); color: var(--md-on-surface); }
+.ds-avatar-more { background: var(--md-surface-container-high); color: var(--md-on-surface-variant); }
+
+/* --- Heatmap: 24 weeks, a column per week ---------------------------------- */
+.ds-heat-months { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
+/* Cells are 10px with 4px gaps as drawn; on a phone narrower than that grid
+   (24 x 10 + 23 x 4 = 332px) the columns share what room there is. */
+.ds-heat-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, auto);
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px 0;
+}
+/* As drawn: the week columns share the full width and each 10px dot sits at
+   the start of its column; a column narrower than 10px shrinks the dot. */
+.ds-heat-cell { display: block; width: 10px; max-width: 100%; aspect-ratio: 1; border-radius: 6px; background: var(--md-surface-container-high); }
+.ds-heat-key { display: inline-block; width: 10px; height: 10px; border-radius: 6px; }
+.ds-heat-cell[data-level="0"], .ds-heat-key[data-level="0"] { background: var(--md-surface-container-high); }
+.ds-heat-cell[data-level="1"], .ds-heat-key[data-level="1"] { background: var(--md-secondary-container); }
+.ds-heat-cell[data-level="2"], .ds-heat-key[data-level="2"] { background: rgba(245, 158, 11, 0.5); }
+.ds-heat-cell[data-level="3"], .ds-heat-key[data-level="3"] { background: rgba(245, 158, 11, 0.8); }
+.ds-heat-cell[data-level="4"], .ds-heat-key[data-level="4"] { background: var(--md-secondary); }
+.ds-heat-cell[data-future] { background: transparent; }
+.activity-lifetime strong { color: var(--md-secondary); font-weight: 600; }
+
+/* --- Rewards (no reward state is drawn; same parts as the rest) ------------ */
+.ds-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.ds-track { height: 4px; border-radius: 9999px; background: var(--md-surface-container-high); overflow: hidden; }
+.ds-track-fill { height: 100%; border-radius: 9999px; background: var(--md-secondary); }
+
+/* --- Live Walk extras, in the design's parts -------------------------------- */
+.ds-pips { display: flex; gap: 4px; }
+.ds-pip { width: 10px; height: 10px; border-radius: 6px; background: var(--md-surface-container-high); }
+.ds-pip.done { background: var(--md-secondary); }
+.ds-shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ds-shots .capture-chip { border-color: var(--md-outline-variant); border-radius: 10px; background: var(--md-surface-container-lowest); }
+.ds-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* --- Footer: action dock + navigation ------------------------------------- */
+.app-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  background: var(--md-surface-container-low);
+  border-top: 1px solid var(--md-outline-variant);
+}
+.walk-dock {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.walk-dock .ds-btn { height: 44px; }
+.walk-dock .ds-btn-icon { width: 44px; }
+.bottom-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 8px 4px;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  background: var(--md-surface-container-lowest);
+}
+.nav-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 0;
+  border-radius: 10px;
+  color: var(--md-on-surface-variant);
+  font-family: var(--font-display);
+  font-size: 12px;
+  line-height: 14px;
+  letter-spacing: 0.6px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color 100ms ease-out;
+}
+.nav-btn:hover { color: var(--md-on-surface); }
+.nav-btn.active { background: var(--md-surface-container-high); color: var(--md-primary); }
+/* The open walk's tell on the Live Walk tab. */
+.nav-btn .nav-live {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 8px);
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--md-secondary);
+  animation: nav-pulse 1.6s ease-in-out infinite;
+}
+body:has(.walk-dock) .toast-root { bottom: calc(84px + 69px); }
+
+/* The + that starts a walk: a white primary, in the design's rounding. */
+.walk-fab { border-radius: 16px; background: var(--md-primary); color: var(--md-on-primary); }
+.walk-fab:hover { background: var(--md-primary-container); }
+.ds-main:has(.walk-fab) { padding-bottom: 88px; }
+
+/* --- Dialogs (Complete this walk?, Walk complete!) ------------------------- */
+.modal-root.modal-root-bare {
+  padding: 0 16px;
+  background: rgba(14, 14, 14, 0.8);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.modal-root-bare .modal-card.ds-dialog {
+  width: 100%;
+  max-width: 358px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 0;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+  background: var(--md-surface-container);
+  box-shadow: none;
+}
+.modal-root-bare .modal-card.ds-dialog-sm { max-width: 340px; }
+.ds-dialog-body > * + * { border-top: 1px solid var(--md-outline-variant); }
+.ds-dialog-pad { padding: 24px; display: flex; flex-direction: column; gap: 8px; }
+.ds-dialog-head { padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ds-dialog-foot { padding: 16px; display: flex; flex-direction: column; gap: 8px; background: var(--md-surface-container-low); border-radius: 0 0 11px 11px; }
+.ds-dialog-foot-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ds-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ds-metrics > * + * { border-left: 1px solid var(--md-outline-variant); }
+.ds-metric { padding: 16px 24px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ds-rows > * + * { border-top: 1px solid var(--md-outline-variant); }
+.ds-feat { padding: 12px 24px; display: flex; align-items: flex-start; gap: 8px; }
+.ds-feat > .ms { margin-top: 2px; }
+.ds-grow { flex: 1; min-width: 0; }
+.ds-icon-error { color: var(--md-error); }
+.ds-list-flat { list-style: none; margin: 0; padding: 0; }
+.ds-section.ds-split { flex-direction: row; align-items: center; justify-content: space-between; }
+.ds-section.ds-split > .ds-col:first-child { flex: 1 1 auto; }
+.ds-section.ds-split > :last-child { flex-shrink: 0; }
+.ds-main > :is(.walk-fab-wrap, .walk-fab-backdrop) { border-top: 0; }
+/* The checklist in the design's parts: square amber checks on the grey well. */
+.mission-card .challenges-list { gap: 12px; }
+.mission-card .challenge-item { gap: 12px; font-family: var(--font-body); font-size: 14px; line-height: 20px; color: var(--md-on-surface); }
+.mission-card .challenge-check {
+  appearance: none;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 6px;
+  background: var(--md-surface-container-high);
+  cursor: pointer;
+}
+.mission-card .challenge-check:checked { background: var(--md-secondary); border-color: var(--md-secondary); }
+.mission-card .challenge-check:checked::after { content: ""; width: 10px; height: 6px; border: 2px solid var(--md-on-primary); border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
+.mission-card .challenge-check:focus-visible { outline: 2px solid var(--md-secondary); outline-offset: 2px; }
+
+/* The room block reuses the old room-row class names (tests and the group
+   walk picker key on them); keep their old card styling out of it. */
+.ds-section.your-room { align-items: stretch; }
+.ds-section .room-code-card {
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  cursor: auto;
+}

@@ -1,28 +1,31 @@
-import { Hanken_Grotesk, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Instrument_Sans, Roboto_Mono, Work_Sans } from "next/font/google";
 
 // Self-hosted by next/font. The CSS variables feed the --font-* tokens in
 // globals.css. Canvas code (the export sheets) must read the generated family
 // names from here, because next/font renames each family with a hash.
 
-export const spaceGrotesk = Space_Grotesk({
+/** Headings, labels and buttons. */
+export const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
   weight: ["500", "600", "700"],
-  variable: "--font-space-grotesk",
+  variable: "--font-instrument-sans",
   display: "swap",
 });
 
-export const hankenGrotesk = Hanken_Grotesk({
+/** Running text. */
+export const workSans = Work_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600"],
-  variable: "--font-hanken-grotesk",
+  variable: "--font-work-sans",
   display: "swap",
 });
 
-export const jetbrainsMono = JetBrains_Mono({
+/** Clocks, codes and every other readout. */
+export const robotoMono = Roboto_Mono({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-jetbrains-mono",
+  variable: "--font-roboto-mono",
   display: "swap",
 });
 
-export const fontVariables = [spaceGrotesk.variable, hankenGrotesk.variable, jetbrainsMono.variable].join(" ");
+export const fontVariables = [instrumentSans.variable, workSans.variable, robotoMono.variable].join(" ");
