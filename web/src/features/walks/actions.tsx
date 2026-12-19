@@ -323,7 +323,7 @@ export function finishWalk(auto = false): void {
         finalizeWalk(startedAt, false);
       }}
     />,
-    { alert: true, onClose: () => { if (!settled) showToast(t("Still on your walk.")); } },
+    { alert: true, bare: true, onClose: () => { if (!settled) showToast(t("Still on your walk.")); } },
   );
 }
 
@@ -347,7 +347,7 @@ export function requestDiscardWalk(): void {
         discardWalk(startedAt);
       }}
     />,
-    { alert: true, onClose: () => { if (!settled) showToast(t("Still on your walk.")); } },
+    { alert: true, bare: true, onClose: () => { if (!settled) showToast(t("Still on your walk.")); } },
   );
 }
 
@@ -452,5 +452,6 @@ function completeWalk(startedAt: number, hours: number, auto: boolean): void {
       unlocked={unlocked}
       milestones={milestones}
     />,
+    { bare: true },
   );
 }
