@@ -1167,6 +1167,7 @@ const ja: Record<string, string> = {
   "Not available offline.": "オフラインでは表示できません。",
   "Loading…": "読み込み中…",
   "Quick Start": "クイックスタート",
+  "Enter the code your walk partner shared.": "ウォーク仲間から届いたコードを入力してください。",
   "Timed prompt walk": "時間内にお題を撮るウォーク",
   "Open-ended solo walk": "自由に歩くひとりウォーク",
   "Walk together in a room": "ルームのみんなで歩く",

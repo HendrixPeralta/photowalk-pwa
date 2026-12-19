@@ -166,7 +166,7 @@ export function dropWalkIfNeverStarted(): void {
 
 export function openWalkBrief(): void {
   if (!walkTheme()) return;
-  openModal(<WalkBriefModal />);
+  openModal(<WalkBriefModal />, { bare: true });
 }
 
 export function openThemePicker(): void {

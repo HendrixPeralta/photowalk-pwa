@@ -2972,14 +2972,25 @@ body:has(.walk-dock) .toast-root { bottom: calc(84px + 69px); }
 .ds-grow { flex: 1; min-width: 0; }
 .ds-icon-error { color: var(--md-error); }
 .ds-list-flat { list-style: none; margin: 0; padding: 0; }
+/* The pop-ups the + menu opens: Join a Room, Which room? and the walk brief. */
+.ds-dialog-pad > .error-text { margin: 0; }
+.ds-dialog-pad > .error-text:empty { display: none; }
+.ds-caps { text-transform: uppercase; }
+.ds-room-pick { display: flex; align-items: center; gap: 12px; padding: 12px 24px; }
+.ds-dialog-pad > .room-code-input { flex: none; width: 100%; letter-spacing: 2px; text-transform: uppercase; }
+.room-code-input::placeholder { letter-spacing: 0.5px; text-transform: none; font-family: var(--font-body); font-weight: 400; }
+.walk-brief-length { margin-top: 8px; }
+.ds-select { flex: 0 1 auto; width: auto; min-width: 120px; height: 40px; cursor: pointer; }
+.ds-dialog-body > .ds-notice { padding: 12px 24px; }
+.walk-brief-challenges { gap: 12px; }
 .ds-section.ds-split { flex-direction: row; align-items: center; justify-content: space-between; }
 .ds-section.ds-split > .ds-col:first-child { flex: 1 1 auto; }
 .ds-section.ds-split > :last-child { flex-shrink: 0; }
 .ds-main > :is(.walk-fab-wrap, .walk-fab-backdrop) { border-top: 0; }
 /* The checklist in the design's parts: square amber checks on the grey well. */
-.mission-card .challenges-list { gap: 12px; }
-.mission-card .challenge-item { gap: 12px; font-family: var(--font-body); font-size: 14px; line-height: 20px; color: var(--md-on-surface); }
-.mission-card .challenge-check {
+:is(.mission-card, .walk-brief-challenges) .challenges-list { gap: 12px; }
+:is(.mission-card, .walk-brief-challenges) .challenge-item { gap: 12px; font-family: var(--font-body); font-size: 14px; line-height: 20px; color: var(--md-on-surface); }
+:is(.mission-card, .walk-brief-challenges) .challenge-check {
   appearance: none;
   flex-shrink: 0;
   display: grid;
@@ -2992,9 +3003,9 @@ body:has(.walk-dock) .toast-root { bottom: calc(84px + 69px); }
   background: var(--md-surface-container-high);
   cursor: pointer;
 }
-.mission-card .challenge-check:checked { background: var(--md-secondary); border-color: var(--md-secondary); }
-.mission-card .challenge-check:checked::after { content: ""; width: 10px; height: 6px; border: 2px solid var(--md-on-primary); border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
-.mission-card .challenge-check:focus-visible { outline: 2px solid var(--md-secondary); outline-offset: 2px; }
+:is(.mission-card, .walk-brief-challenges) .challenge-check:checked { background: var(--md-secondary); border-color: var(--md-secondary); }
+:is(.mission-card, .walk-brief-challenges) .challenge-check:checked::after { content: ""; width: 10px; height: 6px; border: 2px solid var(--md-on-primary); border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
+:is(.mission-card, .walk-brief-challenges) .challenge-check:focus-visible { outline: 2px solid var(--md-secondary); outline-offset: 2px; }
 
 /* The room block reuses the old room-row class names (tests and the group
    walk picker key on them); keep their old card styling out of it. */

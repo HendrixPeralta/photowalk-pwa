@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DialogHead } from "@/components/DialogHead";
 import { MsIcon } from "@/components/icons/MsIcon";
 import { t } from "@/lib/i18n/core";
 import { navigate } from "@/lib/nav";
@@ -32,19 +33,31 @@ export function JoinRoomModal() {
   };
 
   return (
-    <>
-      <h3>{t("Join a Room")}</h3>
-      <input
-        type="text"
-        className="text-input"
-        placeholder={t("Room code")}
-        value={code}
-        onChange={(e) => setCode(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter") void attempt(); }}
-      />
-      <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => void attempt()}>{t("Join")}</button>
-      <p className="error-text" role="alert">{error}</p>
-    </>
+    <div className="ds-dialog-body">
+      <DialogHead icon="person-add" title={t("Join a Room")} />
+      <div className="ds-dialog-pad">
+        <p className="ds-text t-body-md c-variant">{t("Enter the code your walk partner shared.")}</p>
+        <input
+          type="text"
+          className="ds-input t-mono-md room-code-input"
+          placeholder={t("Room code")}
+          aria-label={t("Room code")}
+          autoCapitalize="characters"
+          autoComplete="off"
+          spellCheck={false}
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") void attempt(); }}
+        />
+        <p className="error-text ds-text" role="alert">{error}</p>
+      </div>
+      <footer className="ds-dialog-foot">
+        <div className="ds-dialog-foot-2">
+          <button type="button" className="ds-btn ds-btn-secondary" onClick={closeModal}>{t("Cancel")}</button>
+          <button type="button" className="ds-btn ds-btn-primary" disabled={busy || !code.trim()} onClick={() => void attempt()}>{t("Join")}</button>
+        </div>
+      </footer>
+    </div>
   );
 }
 
@@ -88,33 +101,39 @@ export function GroupWalkRoomModal() {
   };
 
   return (
-    <>
-      <h3>{t("Which room?")}</h3>
-      <p className="muted card-text">{t("Everyone in the room can join, with the same theme, mini-challenges and clock.")}</p>
-      {rooms === null && !error && <p className="muted">{t("Loading your rooms…")}</p>}
+    <div className="ds-dialog-body">
+      <DialogHead icon="groups" title={t("Which room?")} />
+      <div className="ds-dialog-pad">
+        <p className="ds-text t-body-md c-variant">{t("Everyone in the room can join, with the same theme, mini-challenges and clock.")}</p>
+        {rooms === null && !error && <p className="ds-text t-body-md c-variant">{t("Loading your rooms…")}</p>}
+        {rooms && rooms.length === 0 && (
+          <p className="ds-text t-body-md c-on-surface">{t("You're not in a room yet. Make one, then share its code with your walk partners.")}</p>
+        )}
+        <p className="error-text ds-text" role="alert">{error}</p>
+      </div>
       {rooms && rooms.length > 0 && (
-        <div className="your-rooms group-walk-rooms">
+        <ul className="ds-rows ds-list-flat group-walk-rooms">
           {rooms.map((r) => (
-            <div key={r.code} className="your-room">
-              <span className="room-code-card">{r.code}</span>
-              <span className="your-room-meta muted">
-                {r.memberCount === 1 ? t("{n} person", { n: 1 }) : t("{n} people", { n: r.memberCount })}
+            <li key={r.code} className="your-room ds-room-pick">
+              <span className="ds-col ds-grow">
+                <span className="t-mono-md c-secondary">{r.code}</span>
+                <span className="t-body-sm c-variant">
+                  {r.memberCount === 1 ? t("{n} person", { n: 1 }) : t("{n} people", { n: r.memberCount })}
+                </span>
               </span>
-              <button type="button" className="room-enter" disabled={busy} onClick={() => void pick(r)}>
+              <button type="button" className={`ds-btn ${r.walkOpen ? "ds-btn-primary" : "ds-btn-secondary"}`} disabled={busy} onClick={() => void pick(r)}>
                 {r.walkOpen ? t("Join its walk") : t("Use this room")}
               </button>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
       {rooms && rooms.length === 0 && (
-        <>
-          <p className="card-text">{t("You're not in a room yet. Make one, then share its code with your walk partners.")}</p>
-          <button type="button" className="btn btn-accent btn-block" disabled={busy} onClick={() => void create()}>{t("Create Room")}</button>
-        </>
+        <footer className="ds-dialog-foot">
+          <button type="button" className="ds-btn ds-btn-primary" disabled={busy} onClick={() => void create()}>{t("Create Room")}</button>
+        </footer>
       )}
-      <p className="error-text" role="alert">{error}</p>
-    </>
+    </div>
   );
 }
 
@@ -280,7 +299,7 @@ export function NoRoomSection() {
       </p>
       <div className="ds-inline-sm">
         <button type="button" className="ds-btn ds-btn-primary" disabled={busy} onClick={() => void create()}>{t("Create Room")}</button>
-        <button type="button" className="ds-btn ds-btn-secondary" onClick={() => openModal(<JoinRoomModal />)}>{t("Join Room")}</button>
+        <button type="button" className="ds-btn ds-btn-secondary" onClick={() => openModal(<JoinRoomModal />, { bare: true })}>{t("Join Room")}</button>
       </div>
     </section>
   );

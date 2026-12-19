@@ -49,9 +49,9 @@ export function QuickStart() {
     ...(roomsEnabled()
       ? [
           // A Challenge Walk for a room: asks which one first.
-          { key: "group", icon: "groups" as const, label: t("Group Walk"), hint: t("Walk together in a room"), onSelect: (close: () => void) => { close(); openModal(<GroupWalkRoomModal />); } },
+          { key: "group", icon: "groups" as const, label: t("Group Walk"), hint: t("Walk together in a room"), onSelect: (close: () => void) => { close(); openModal(<GroupWalkRoomModal />, { bare: true }); } },
           { key: "create-room", icon: "share" as const, label: t("Create Room"), hint: t("Host a new room code"), group: "aside" as const, disabled: busy, onSelect: (close: () => void) => void room(close) },
-          { key: "join-room", icon: "person-add" as const, label: t("Join Room"), hint: t("Enter an existing code"), group: "aside" as const, onSelect: (close: () => void) => { close(); openModal(<JoinRoomModal />); } },
+          { key: "join-room", icon: "person-add" as const, label: t("Join Room"), hint: t("Enter an existing code"), group: "aside" as const, onSelect: (close: () => void) => { close(); openModal(<JoinRoomModal />, { bare: true }); } },
         ]
       : []),
   ];
