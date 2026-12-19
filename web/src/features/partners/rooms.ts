@@ -15,8 +15,8 @@ import type { Frame } from "@/state/types";
 import { showToast } from "@/state/ui";
 import { useShareInbox } from "./inbox";
 import { roomErrorMessage } from "./roomErrors";
-import { keepPostedImage } from "./roomImages";
-import { applySnapshot, forgetRoom, handleRoomFailure, nudgeRoomSync } from "./roomStore";
+import { keepPostedImage, keepPostedMarkup } from "./roomImages";
+import { applySnapshot, forgetRoom, handleRoomFailure, nudgeRoomSync, useRoom } from "./roomStore";
 
 /** The link a partner opens to land straight in the room. */
 export function inviteUrl(code: string, origin = window.location.origin): string {
@@ -181,6 +181,28 @@ export async function addComment(photoId: string, text: string): Promise<boolean
   applySnapshot(res.data.room);
   nudgeRoomSync();
   return true;
+}
+
+/**
+ * Posts a marked-up copy of a photo (a JPEG made in the markup editor) as a
+ * comment on it, with optional words. True when it went.
+ */
+export async function postMarkup(photoId: string, jpeg: Blob, width: number, height: number, note: string): Promise<boolean> {
+  if (!navigator.onLine) { showToast(roomErrorMessage("offline")); return false; }
+  const before = new Set(currentComments(photoId));
+  const res = await roomsApi.markup(photoId, jpeg, { note: note.trim().slice(0, LIMITS.commentText), width, height });
+  if (!res.ok) { handleRoomFailure(res.error); return false; }
+  // Kept under the comment it became, so this device never downloads it back.
+  const posted = res.data.room.photos.find((p) => p.id === photoId)?.comments
+    .find((c) => c.image && !before.has(c.id) && c.userId === useAccount.getState().user?.id);
+  if (posted) await keepPostedMarkup(posted.id, jpeg).catch(() => {});
+  applySnapshot(res.data.room);
+  nudgeRoomSync();
+  return true;
+}
+
+function currentComments(photoId: string): string[] {
+  return useRoom.getState().room?.photos.find((p) => p.id === photoId)?.comments.map((c) => c.id) ?? [];
 }
 
 /** Rates a photo 1 to 5 stars, or takes the rating back with null. */

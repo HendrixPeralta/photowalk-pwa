@@ -52,7 +52,10 @@ export function useCurrentRoom(): RoomSnapshot | null {
 export function applySnapshot(room: RoomSnapshot): void {
   if (getData().currentRoom !== room.code) update((d) => { d.currentRoom = room.code; });
   useRoom.setState({ room, syncedAt: Date.now(), offline: false });
-  void pruneRoomImages(new Set(room.photos.map((p) => p.id)));
+  void pruneRoomImages(
+    new Set(room.photos.map((p) => p.id)),
+    new Set(room.photos.flatMap((p) => p.comments.filter((c) => c.image).map((c) => c.id))),
+  );
 }
 
 /** Leaves the room on this device: forgets it and its pictures. */

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { allImageIds, clearImages, putImage } from "@/lib/db";
 import { roomsApi } from "@/lib/roomsApi";
-import { ensureRoomImage, keepPostedImage, pruneRoomImages, roomImageId } from "./roomImages";
+import { ensureMarkupImage, ensureRoomImage, keepPostedImage, keepPostedMarkup, pruneRoomImages, roomImageId } from "./roomImages";
 
 beforeEach(async () => {
   await clearImages();
@@ -37,5 +37,17 @@ describe("room pictures", () => {
     await putImage(roomImageId("gone"), new Blob(["c"]));
     await pruneRoomImages(new Set(["keep"]));
     expect((await allImageIds()).sort()).toEqual(["album-photo", "room:keep"]);
+  });
+
+  it("keep marked-up copies apart from photos, and prune them with their comments", async () => {
+    const markupImage = vi.spyOn(roomsApi, "markupImage").mockResolvedValue({ ok: true, data: new Blob(["m"]) });
+    const photo = vi.spyOn(roomsApi, "photo");
+    expect(await ensureMarkupImage("c1")).toBe("blob:x");
+    expect(markupImage).toHaveBeenCalledWith("c1");
+    expect(photo).not.toHaveBeenCalled();
+    await keepPostedMarkup("c2", new Blob(["n"]));
+    await putImage(roomImageId("p1"), new Blob(["p"]));
+    await pruneRoomImages(new Set(["p1"]), new Set(["c2"]));
+    expect((await allImageIds()).sort()).toEqual(["room:markup:c2", "room:p1"]);
   });
 });
