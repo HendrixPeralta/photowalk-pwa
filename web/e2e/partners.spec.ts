@@ -273,7 +273,7 @@ test("a member starts a group walk from the room, others join with the same chal
   // Ken ticks the second challenge; Aki ticks the first. Each shows up in the room against the right one.
   await ken.locator(".mission-card .challenge-check").nth(1).check();
   await aki.locator(".mission-card .challenge-check").first().check();
-  await ken.locator(".mission-group").getByRole("button", { name: "Enter room" }).click();
+  await ken.locator(".your-room").getByRole("button", { name: "Enter Room" }).click();
   await expect(ken).toHaveURL(/\/partners\/$/);
   const rows = ken.locator(".group-walk-list li");
   await expect(rows.nth(0).getByRole("img", { name: `Done by ${TEST_USER.name}` })).toBeVisible(POLL);
@@ -283,7 +283,7 @@ test("a member starts a group walk from the room, others join with the same chal
   // Aki finishes early: nobody new can join, but Ken's walk carries on.
   await aki.getByRole("link", { name: "Walks", exact: true }).click();
   await aki.getByRole("button", { name: "Finish Walk" }).click();
-  await dialog(aki).getByRole("button", { name: "OK" }).click();
+  await dialog(aki).getByRole("button", { name: "Finish Walk" }).click();
   await expect(dialog(aki).getByRole("heading", { name: "Walk complete!" })).toBeVisible();
   await expect(ken.locator(".group-walk")).toContainText("Others can keep going", POLL);
   await expect(ken.getByRole("button", { name: "Back to the group walk" })).toBeVisible();
@@ -324,7 +324,7 @@ test("the + on Walks starts a group walk after asking which room, or makes one",
   // With the walk over, the same room is offered for a new one.
   await aki.getByRole("link", { name: "Walks", exact: true }).click();
   await aki.getByRole("button", { name: "Finish Walk" }).click();
-  await dialog(aki).getByRole("button", { name: "OK" }).click();
+  await dialog(aki).getByRole("button", { name: "Finish Walk" }).click();
   await dialog(aki).getByRole("button", { name: "Done" }).click();
   await aki.getByRole("button", { name: /Start Photo Walk/ }).click();
   await aki.locator(".walk-fab-menu").getByRole("button", { name: "Group Walk" }).click();

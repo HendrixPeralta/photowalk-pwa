@@ -36,7 +36,7 @@ test("the sample photo opens with every readout filled in", async ({ page }) => 
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto("/");
   // Saved data is written once the app has started.
-  await expect(page.locator(".film-strip")).toBeVisible();
+  await expect(page.locator(".ds-heat-grid")).toBeVisible();
   const before = (await saved(page)).profile.photosAnalyzed;
   await page.getByRole("link", { name: "Analysis", exact: true }).click();
   await expect(page.locator(".shot-exposure")).toContainText("1/250s");

@@ -13,7 +13,7 @@ async function startWalk(page: Page) {
   await page.getByRole("link", { name: "Live Walk", exact: true }).click();
   await dialog(page).getByRole("button", { name: "Start shooting" }).click();
   await expect(dialog(page)).toBeHidden();
-  await expect(page.locator(".mission-card")).toBeVisible();
+  await expect(page.locator(".walk-clock")).toBeVisible();
 }
 
 test("photos logged on a walk show up with their camera data", async ({ page }) => {
@@ -26,7 +26,7 @@ test("photos logged on a walk show up with their camera data", async ({ page }) 
   await expect(toast(page, "2 photos logged.")).toBeVisible();
   await expect(photosCell(page)).toHaveText("2");
   await expect(page.locator(".capture-chip")).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "Log Photo #3" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log Shot" })).toBeVisible();
 
   // Label the first photo, then remove it: the other becomes #1.
   await page.locator(".capture-chip").first().click();
@@ -43,9 +43,9 @@ test("photos logged on a walk show up with their camera data", async ({ page }) 
 
   // Finishing counts the walk's photos in the summary.
   await page.getByRole("button", { name: "Finish Walk" }).click();
-  await dialog(page).getByRole("button", { name: "OK" }).click();
-  await expect(dialog(page).locator(".summary-stat-value").nth(1)).toHaveText(/^\d+ photos?$/);
-  await expect(dialog(page).locator(".summary-stat-delta").nth(1)).toHaveText("+1 this walk");
+  await dialog(page).getByRole("button", { name: "Finish Walk" }).click();
+  await expect(dialog(page).locator(".summary-stat-value").nth(1)).toHaveText(/^\d+$/);
+  await expect(dialog(page).locator(".summary-stat-delta").nth(1)).toHaveText(/^photos? · \+1 this walk$/);
   expect(errors).toEqual([]);
 });
 
@@ -98,7 +98,7 @@ test("a walk's photos go to the room, all or some, within the limits shown", asy
 
   // The walk summary's share button posts the rest, then goes back to the summary.
   await page.getByRole("button", { name: "Finish Walk" }).click();
-  await dialog(page).getByRole("button", { name: "OK" }).click();
+  await dialog(page).getByRole("button", { name: "Finish Walk" }).click();
   await dialog(page).getByRole("button", { name: "Share your shots" }).click();
   await dialog(page).getByRole("button", { name: "Share 1 photo" }).click();
   await expect(toast(page, "Shared with the room.")).toBeVisible();
@@ -218,14 +218,10 @@ test("a guided walk shows its countdown and checklist progress", async ({ page }
   await expect(page.locator(".mission-progress-text")).toHaveText(`Progress: ${Math.round(100 / total)}%`);
 });
 
-test("the theme card folds away and its theme can be changed mid-walk", async ({ page }) => {
+test("the theme can be changed mid-walk", async ({ page }) => {
   await startWalk(page);
   const title = page.locator(".mission-title");
   const hint = page.locator(".mission-hint");
-
-  await title.click();
-  await expect(hint).toBeHidden();
-  await title.click();
   await expect(hint).toBeVisible();
 
   const before = await title.textContent();

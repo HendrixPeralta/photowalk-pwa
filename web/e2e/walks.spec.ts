@@ -30,17 +30,17 @@ test("a casual walk runs from the brief to the summary", async ({ page }) => {
   await expect(page.locator(".nav-live")).toBeVisible();
 
   await page.getByRole("link", { name: "Walks", exact: true }).click();
-  await expect(page.locator(".home-walk-controls")).toBeVisible();
+  await expect(page.locator(".walk-dock")).toBeVisible();
   await expect(page.getByRole("button", { name: /Start Photo Walk/ })).toHaveCount(0);
 
   // Backing out of the confirmation keeps the walk going.
   await page.getByRole("button", { name: "Finish Walk" }).click();
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
   await expect(toast(page, "Still on your walk.")).toBeVisible();
-  await expect(page.locator(".home-walk-controls")).toBeVisible();
+  await expect(page.locator(".walk-dock")).toBeVisible();
 
   await page.getByRole("button", { name: "Finish Walk" }).click();
-  await dialog(page).getByRole("button", { name: "OK" }).click();
+  await dialog(page).getByRole("button", { name: "Finish Walk" }).click();
   await expect(dialog(page).getByRole("heading", { name: "Walk complete!" })).toBeVisible();
   await dialog(page).getByRole("button", { name: "Done" }).click();
 
@@ -68,7 +68,7 @@ test("a walk started by mistake can be discarded without counting", async ({ pag
   await expect(page.getByRole("button", { name: "Finish Walk" })).toBeVisible();
 
   await page.getByRole("button", { name: "Discard Walk" }).click();
-  await dialog(page).getByRole("button", { name: "OK" }).click();
+  await dialog(page).getByRole("button", { name: "Discard Walk" }).click();
   await expect(dialog(page)).toBeHidden();
   await expect(toast(page, "Walk discarded.")).toBeVisible();
 
@@ -126,7 +126,7 @@ test("a long casual walk asks for the hours, which can earn a reward", async ({ 
 
   await page.getByRole("link", { name: "Walks", exact: true }).click();
   await page.getByRole("button", { name: "Finish Walk" }).click();
-  await dialog(page).getByRole("button", { name: "OK" }).click();
+  await dialog(page).getByRole("button", { name: "Finish Walk" }).click();
   await expect(dialog(page).getByRole("heading", { name: "How long were you shooting?" })).toBeVisible();
   await expect(dialog(page).getByLabel("Hours to log")).toHaveValue("3.00");
   await dialog(page).getByLabel("Hours to log").fill("1.5");
@@ -271,7 +271,7 @@ test("closing the brief without starting leaves no walk behind", async ({ page }
   }
 });
 
-test("the golden-hour badge asks for a location, then shows the light", async ({ page, context }) => {
+test("the sunset row asks for a location, then shows the sunset and the golden hour", async ({ page, context }) => {
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 35.6812, longitude: 139.7671 });
   await page.goto("/");
@@ -279,9 +279,12 @@ test("the golden-hour badge asks for a location, then shows the light", async ({
   await expect(badge).toHaveText("Add location");
   await expect(badge).toHaveAttribute("data-state", "nofix");
 
+  await expect(page.locator(".golden-sub")).toHaveText("Set location to view sunset time");
+
   await badge.click();
-  await expect(badge).toHaveText(/Golden \d\d:\d\d|min of golden hour left/);
+  await expect(badge).toHaveText(/^(\d\d:\d\d|--:--)$/);
   await expect(badge).not.toHaveAttribute("data-state", "nofix");
+  await expect(page.locator(".golden-sub")).toHaveText(/Golden \d\d:\d\d|min of golden hour left/);
 });
 
 test("the Walks screen reads in Japanese", async ({ page }) => {
@@ -290,5 +293,5 @@ test("the Walks screen reads in Japanese", async ({ page }) => {
   await page.getByRole("button", { name: "フォトウォークを開始" }).click();
   await expect(page.locator(".walk-fab-menu")).toContainText("カジュアル");
   await expect(page.locator(".activity-lifetime strong")).toHaveCount(2);
-  await expect(page.locator(".film-cell-today")).toBeVisible();
+  await expect(page.locator(".ds-heat-cell")).toHaveCount(24 * 7);
 });
