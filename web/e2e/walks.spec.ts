@@ -35,12 +35,12 @@ test("a casual walk runs from the brief to the summary", async ({ page }) => {
 
   // Backing out of the confirmation keeps the walk going.
   await page.getByRole("button", { name: "Finish Walk" }).click();
-  await dialog(page).getByRole("button", { name: "Keep Shooting" }).click();
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
   await expect(toast(page, "Still on your walk.")).toBeVisible();
   await expect(page.locator(".home-walk-controls")).toBeVisible();
 
   await page.getByRole("button", { name: "Finish Walk" }).click();
-  await dialog(page).getByRole("button", { name: "Complete Walk" }).click();
+  await dialog(page).getByRole("button", { name: "OK" }).click();
   await expect(dialog(page).getByRole("heading", { name: "Walk complete!" })).toBeVisible();
   await dialog(page).getByRole("button", { name: "Done" }).click();
 
@@ -50,6 +50,35 @@ test("a casual walk runs from the brief to the summary", async ({ page }) => {
   expect(after.walkHistory.length).toBe(before.walkHistory.length + 1);
   expect(after.profile.walksCompleted).toBe(before.profile.walksCompleted + 1);
   await expect(page.locator(".activity-lifetime")).toContainText(`${after.profile.walksCompleted} walks`);
+  expect(errors).toEqual([]);
+});
+
+test("a walk started by mistake can be discarded without counting", async ({ page }) => {
+  const errors = watchErrors(page);
+  await openBrief(page);
+  const before = await saved(page);
+  await dialog(page).getByRole("button", { name: "Start shooting" }).click();
+  await expect(page).toHaveURL(/\/live\/$/);
+
+  // Cancel keeps the walk going.
+  await page.getByRole("button", { name: "Discard Walk" }).click();
+  await expect(dialog(page).getByRole("heading", { name: "Discard this walk?" })).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(toast(page, "Still on your walk.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Finish Walk" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Discard Walk" }).click();
+  await dialog(page).getByRole("button", { name: "OK" }).click();
+  await expect(dialog(page)).toBeHidden();
+  await expect(toast(page, "Walk discarded.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Walks", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Start Photo Walk/ })).toBeVisible();
+  const after = await saved(page);
+  expect(after.activeWalk).toBeNull();
+  expect(after.walkHistory.length).toBe(before.walkHistory.length);
+  expect(after.profile.walksCompleted).toBe(before.profile.walksCompleted);
+  expect(after.activityLog).toEqual(before.activityLog);
   expect(errors).toEqual([]);
 });
 
@@ -97,7 +126,7 @@ test("a long casual walk asks for the hours, which can earn a reward", async ({ 
 
   await page.getByRole("link", { name: "Walks", exact: true }).click();
   await page.getByRole("button", { name: "Finish Walk" }).click();
-  await dialog(page).getByRole("button", { name: "Complete Walk" }).click();
+  await dialog(page).getByRole("button", { name: "OK" }).click();
   await expect(dialog(page).getByRole("heading", { name: "How long were you shooting?" })).toBeVisible();
   await expect(dialog(page).getByLabel("Hours to log")).toHaveValue("3.00");
   await dialog(page).getByLabel("Hours to log").fill("1.5");

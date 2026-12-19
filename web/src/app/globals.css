@@ -2425,7 +2425,7 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
 
 .hud-footer-row {
   display: grid;
-  grid-template-columns: 56px 1fr;
+  grid-template-columns: 56px 1fr 56px;
   gap: 8px;
   margin-top: 16px;
 }
@@ -2470,6 +2470,8 @@ details[open] > .mission-summary .collapse-chevron { transform: rotate(180deg); 
 .partners-back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 12px; padding-left: 6px; }
 .partners-back svg { width: 16px; height: 16px; }
 .hud-pause svg { width: 20px; height: 20px; }
+/* Same shape as Pause, in a quiet grey like a mail app's Trash. */
+.hud-discard { color: var(--text-dim); }
 /* .btn-danger-solid carries its own top margin for when it's stacked alone;
    paired with Pause Walk in this grid row, that would misalign the two tops. */
 .hud-footer-row .btn-danger-solid { margin-top: 0; }

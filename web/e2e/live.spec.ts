@@ -43,7 +43,7 @@ test("photos logged on a walk show up with their camera data", async ({ page }) 
 
   // Finishing counts the walk's photos in the summary.
   await page.getByRole("button", { name: "Finish Walk" }).click();
-  await dialog(page).getByRole("button", { name: "Complete Walk" }).click();
+  await dialog(page).getByRole("button", { name: "OK" }).click();
   await expect(dialog(page).locator(".summary-stat-value").nth(1)).toHaveText(/^\d+ photos?$/);
   await expect(dialog(page).locator(".summary-stat-delta").nth(1)).toHaveText("+1 this walk");
   expect(errors).toEqual([]);
@@ -98,7 +98,7 @@ test("a walk's photos go to the room, all or some, within the limits shown", asy
 
   // The walk summary's share button posts the rest, then goes back to the summary.
   await page.getByRole("button", { name: "Finish Walk" }).click();
-  await dialog(page).getByRole("button", { name: "Complete Walk" }).click();
+  await dialog(page).getByRole("button", { name: "OK" }).click();
   await dialog(page).getByRole("button", { name: "Share your shots" }).click();
   await dialog(page).getByRole("button", { name: "Share 1 photo" }).click();
   await expect(toast(page, "Shared with the room.")).toBeVisible();

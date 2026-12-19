@@ -3,9 +3,9 @@
 import { Icon } from "@/components/icons/Icon";
 import { t } from "@/lib/i18n/core";
 import type { ActiveWalk } from "@/state/types";
-import { finishWalk, pauseWalk, resumeWalk } from "./actions";
+import { finishWalk, pauseWalk, requestDiscardWalk, resumeWalk } from "./actions";
 
-/** Pause or resume (icon only), and finish. On Live Walk, and on Walks while a walk is open. */
+/** Pause or resume (icon only), finish, and discard (trash icon). On Live Walk, and on Walks while a walk is open. */
 export function WalkControls({ walk, className = "" }: { walk: ActiveWalk; className?: string }) {
   const paused = Boolean(walk.pausedAt);
   return (
@@ -23,6 +23,15 @@ export function WalkControls({ walk, className = "" }: { walk: ActiveWalk; class
       </button>
       <button type="button" className="btn btn-danger-solid" onClick={() => finishWalk(false)}>
         {t("Finish Walk")}
+      </button>
+      <button
+        type="button"
+        className="btn btn-primary hud-pause hud-discard"
+        aria-label={t("Discard Walk")}
+        title={t("Discard Walk")}
+        onClick={requestDiscardWalk}
+      >
+        <Icon name="trash" />
       </button>
     </div>
   );

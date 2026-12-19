@@ -6,16 +6,39 @@ import { formatHours } from "@/lib/util";
 import { CASUAL_MAX_HOURS } from "@/lib/walk";
 import { closeModal, showToast } from "@/state/ui";
 
-/** The one gate between tapping Stop and the walk actually ending: finishing can't be undone. */
+/** Cancel / OK, for the two ways off a walk that can't be undone. */
+function ConfirmActions({ onConfirm }: { onConfirm: () => void }) {
+  return (
+    <div className="theme-actions theme-actions-row">
+      <button type="button" className="btn btn-ghost" onClick={closeModal}>{t("Cancel")}</button>
+      <button type="button" className="btn btn-danger-solid" onClick={onConfirm}>{t("OK")}</button>
+    </div>
+  );
+}
+
+/** The one gate between tapping Finish and the walk actually ending: finishing can't be undone. */
 export function ConfirmCompleteModal({ onConfirm }: { onConfirm: () => void }) {
   return (
     <>
       <h3>{t("Complete this walk?")}</h3>
       <p className="muted">{t("This ends the walk and saves your time. You can't undo this.")}</p>
-      <div className="theme-actions theme-actions-row">
-        <button type="button" className="btn btn-ghost" onClick={closeModal}>{t("Keep Shooting")}</button>
-        <button type="button" className="btn btn-danger-solid" onClick={onConfirm}>{t("Complete Walk")}</button>
-      </div>
+      <ConfirmActions onConfirm={onConfirm} />
+    </>
+  );
+}
+
+/** The trash button's check: a walk started by mistake goes without counting. */
+export function ConfirmDiscardModal({ photos, onConfirm }: { photos: number; onConfirm: () => void }) {
+  return (
+    <>
+      <h3>{t("Discard this walk?")}</h3>
+      <p className="muted">{t("It won't be logged: no walk number, streak, calendar day or reward time. You can't undo this.")}</p>
+      {photos > 0 && (
+        <p className="muted">
+          {t("Its {n} photos are deleted. Any you sent to the album or a room stay there.", { n: photos })}
+        </p>
+      )}
+      <ConfirmActions onConfirm={onConfirm} />
     </>
   );
 }
