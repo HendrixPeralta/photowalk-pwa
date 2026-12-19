@@ -3211,6 +3211,11 @@ html:has(:is(.walk-dock, .analysis-dock, .room-dock)) { scroll-padding-bottom: c
   background: transparent;
 }
 .ds-scope-well-square .ds-scope-canvas.scope-canvas { width: 128px; }
+/* Advanced Tools has the panel to itself, so its scopes get room to read:
+   the wide ones taller, the round ones (Vector, CIE) as big squares. */
+.ds-scope[data-scope] .ds-scope-canvas.scope-canvas,
+.ds-scope[data-scope] .ds-scope-canvas.curve-canvas { height: 168px; }
+.ds-scope[data-scope] .ds-scope-well-square .ds-scope-canvas.scope-canvas { width: min(100%, 240px); height: auto; aspect-ratio: 1; }
 .ds-scope-ends { display: flex; justify-content: space-between; margin-top: 4px; }
 .ds-scope { display: flex; flex-direction: column; gap: 8px; margin: 0; }
 .ds-scope.hidden { display: none; }
