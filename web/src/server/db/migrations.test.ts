@@ -18,7 +18,7 @@ describe("migrations", () => {
     );
     expect(rows.map((r) => r.table_name)).toEqual([
       "account", "blob_trash", "blob_usage", "room_comments", "room_likes", "room_members", "room_notes",
-      "room_photos", "room_ratings", "room_walk_ticks", "room_walks", "rooms", "session", "shared_themes", "theme_adds", "theme_reports", "user", "verification",
+      "room_photos", "room_ratings", "room_walk_ticks", "room_walks", "rooms", "session", "shared_themes", "theme_adds", "theme_reports", "usage_events", "user", "verification",
     ]);
   });
 
