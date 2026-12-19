@@ -2842,6 +2842,35 @@ a.drawer-item { text-decoration: none; }
 .ds-track { height: 4px; border-radius: 9999px; background: var(--md-surface-container-high); overflow: hidden; }
 .ds-track-fill { height: 100%; border-radius: 9999px; background: var(--md-secondary); }
 
+/* Hour rewards pop-up: header, the new-reward form, then the rewards as cards. */
+.rw-head { padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rw-head .ds-dialog-close { width: 36px; height: 36px; }
+.rw-section { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.rw-form { display: flex; flex-direction: column; gap: 12px; }
+.rw-field { display: flex; flex-direction: column; gap: 6px; }
+.rw-field > .ds-input { flex: none; }
+.rw-hours { display: flex; align-items: center; gap: 6px; }
+.rw-hours-input { position: relative; flex: 1; min-width: 0; display: flex; }
+.rw-hours-input .ds-input { padding-right: 40px; }
+.rw-hours-unit { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.rw-preset { height: 44px; padding: 0 12px; flex-shrink: 0; }
+.rw-preset:hover:not(:disabled), .rw-preset.active { border-color: var(--md-secondary); }
+.rw-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.rw-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+  background: var(--md-surface);
+}
+.rw-item.ready { border-color: var(--md-secondary); }
+.rw-item.claimed { gap: 4px; }
+.rw-title { min-width: 0; overflow-wrap: anywhere; }
+.rw-remove { flex-shrink: 0; height: 28px; padding: 0 10px; font-family: var(--font-body); font-size: 12px; line-height: 16px; font-weight: 400; }
+.rw-remove .ms { font-size: 16px; }
+
 /* --- Live Walk extras, in the design's parts -------------------------------- */
 .ds-pips { display: flex; gap: 4px; }
 .ds-pip { width: 10px; height: 10px; border-radius: 6px; background: var(--md-surface-container-high); }
