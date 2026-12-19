@@ -2176,6 +2176,17 @@ body:has(.walk-fab-menu) .toast-root { z-index: 18; }
   cursor: pointer;
 }
 .live-start:hover { background: var(--primary-hover); }
+/* Live with no walk: the two walk modes in a card, rows styled like the + menu's. */
+.view:has(> .live-modes) { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.views:has(> .view > .live-modes) { display: flex; flex-direction: column; }
+.live-modes {
+  width: min(340px, 100%);
+  overflow: hidden;
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+}
+.live-modes-title { margin: 0; padding: 14px 16px; border-bottom: 1px solid var(--md-outline-variant); }
 /* Analysis's empty state: the same square, with what it's for written under the title. */
 .live-start-note { flex-direction: column; gap: 12px; width: min(260px, 70%); }
 .live-start-note small {

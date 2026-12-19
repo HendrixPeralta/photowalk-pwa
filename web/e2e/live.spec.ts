@@ -11,6 +11,7 @@ const photosCell = (page: Page) => page.locator(".walk-clock-count");
 async function startWalk(page: Page) {
   await page.goto("/");
   await page.getByRole("link", { name: "Live Walk", exact: true }).click();
+  await page.getByRole("button", { name: "Casual Walk" }).click();
   await dialog(page).getByRole("button", { name: "Start shooting" }).click();
   await expect(dialog(page)).toBeHidden();
   await expect(page.locator(".walk-clock")).toBeVisible();
@@ -238,7 +239,7 @@ test("the theme can be changed mid-walk", async ({ page }) => {
 test("with no walk under way, Live offers only to start one", async ({ page }) => {
   await page.goto("/live/");
   await expect(page.getByRole("button", { name: "Create Room" })).toHaveCount(0);
-  await page.locator(".live-start").click();
+  await page.getByRole("button", { name: "Casual Walk" }).click();
   await expect(dialog(page).getByRole("button", { name: "Start shooting" })).toBeVisible();
 });
 
