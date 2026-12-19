@@ -109,11 +109,16 @@ test("a long casual walk asks for the hours, which can earn a reward", async ({ 
   await page.goto("/");
 
   await page.locator(".reward-bar").getByRole("button", { name: /Set a reward|Manage rewards/ }).click();
-  await dialog(page).getByPlaceholder("Reward (e.g. new camera strap)").fill("New lens");
-  await dialog(page).getByPlaceholder("Hours").fill("1");
+  await expect(dialog(page).getByRole("heading", { name: "Hour rewards" })).toBeVisible();
+  await dialog(page).getByLabel("Reward", { exact: true }).fill("New lens");
+  // A quick pick fills the hours; typing still overrides it.
+  await dialog(page).getByRole("button", { name: "5 hours" }).click();
+  await expect(dialog(page).getByLabel("Target hours")).toHaveValue("5");
+  await dialog(page).getByLabel("Target hours").fill("1");
   await dialog(page).getByRole("button", { name: "Set Reward" }).click();
   await expect(toast(page, "Reward set!")).toBeVisible();
   await expect(dialog(page)).toContainText("New lens");
+  await expect(dialog(page)).toContainText("1 active");
   await page.keyboard.press("Escape");
   await expect(page.locator(".reward-leg")).toHaveText([/New lens\s*1h of shooting to go/]);
   await expect(page.getByRole("progressbar", { name: "New lens" })).toHaveAttribute("aria-valuenow", "0");
