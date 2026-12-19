@@ -6,7 +6,7 @@ import type { ToneCurveModel } from "./model";
 
 type Ctx = CanvasRenderingContext2D;
 
-const BG = "#0b0d10"; // matches the scopes: a thin curve needs a dark ground
+const BG = "#0e0e0e"; // the plot well's ground: a thin curve needs a dark one
 const GRID = "rgba(255,255,255,0.13)";
 const GRID_STRONG = "rgba(255,255,255,0.26)";
 const LABEL = "rgba(255,255,255,0.55)";
@@ -33,32 +33,41 @@ function prepare(canvas: HTMLCanvasElement): { ctx: Ctx; w: number; h: number } 
 }
 
 /**
- * Input and output tones share one square box, so the 45-degree identity line
- * means "unchanged" and any departure from it is legible at a glance.
+ * Input and output tones share one box with the identity line corner to
+ * corner, so a departure from it is legible at a glance. Square with axis
+ * labels by default; `wide` fills the canvas and leaves the labels to the
+ * page (the redesigned Analysis screen captions shadows and highlights
+ * under it).
  */
-export function drawToneCurve(canvas: HTMLCanvasElement, model: ToneCurveModel): void {
-  const { ctx, w, h } = prepare(canvas);
-  const padL = 20, padR = 10, padT = 10, padB = 18;
-  const size = Math.max(40, Math.min(w - padL - padR, h - padT - padB));
-  const x = padL + (w - padL - padR - size) / 2;
-  const y = padT;
-  model.plot = { x, y, size };
+export function drawToneCurve(canvas: HTMLCanvasElement, model: ToneCurveModel, { wide = false } = {}): void {
+  const { ctx, w: cw, h: ch } = prepare(canvas);
+  let x: number, y: number, w: number, h: number;
+  if (wide) {
+    // A few pixels in, so the end points and the curve's stroke aren't clipped.
+    x = 4; y = 4; w = Math.max(40, cw - 8); h = Math.max(40, ch - 8);
+  } else {
+    const padL = 20, padR = 10, padT = 10, padB = 18;
+    const size = Math.max(40, Math.min(cw - padL - padR, ch - padT - padB));
+    x = padL + (cw - padL - padR - size) / 2; y = padT; w = size; h = size;
+  }
+  model.plot = { x, y, w, h };
+  const labels = !wide;
 
-  drawHistBackdrop(ctx, model, x, y, size);
+  drawHistBackdrop(ctx, model, x, y, w, h);
 
   // Quarter grid, with the frame emphasised.
   ctx.save();
   for (let i = 0; i <= 4; i++) {
     const f = i / 4;
-    const gx = x + f * size;
-    const gy = y + f * size;
+    const gx = x + f * w;
+    const gy = y + f * h;
     ctx.strokeStyle = i === 0 || i === 4 ? GRID_STRONG : GRID;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(Math.round(gx) + 0.5, y);
-    ctx.lineTo(Math.round(gx) + 0.5, y + size);
+    ctx.lineTo(Math.round(gx) + 0.5, y + h);
     ctx.moveTo(x, Math.round(gy) + 0.5);
-    ctx.lineTo(x + size, Math.round(gy) + 0.5);
+    ctx.lineTo(x + w, Math.round(gy) + 0.5);
     ctx.stroke();
   }
   ctx.restore();
@@ -69,14 +78,14 @@ export function drawToneCurve(canvas: HTMLCanvasElement, model: ToneCurveModel):
   ctx.setLineDash([4, 4]);
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(x, y + size);
-  ctx.lineTo(x + size, y);
+  ctx.moveTo(x, y + h);
+  ctx.lineTo(x + w, y);
   ctx.stroke();
   ctx.restore();
 
   if (model.mode === "measured") {
-    drawMeasuredCurve(ctx, model, x, y, size);
-    drawAxisLabels(ctx, x, y, size, t("share of photo"));
+    drawMeasuredCurve(ctx, model, x, y, w, h);
+    if (labels) drawAxisLabels(ctx, x, y, w, t("share of photo"));
     return;
   }
 
@@ -88,8 +97,8 @@ export function drawToneCurve(canvas: HTMLCanvasElement, model: ToneCurveModel):
   ctx.lineJoin = "round";
   ctx.beginPath();
   for (let i = 0; i < 256; i++) {
-    const px = x + (i / 255) * size;
-    const py = y + (1 - lut[i] / 255) * size;
+    const px = x + (i / 255) * w;
+    const py = y + (1 - lut[i] / 255) * h;
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
   ctx.stroke();
@@ -97,8 +106,8 @@ export function drawToneCurve(canvas: HTMLCanvasElement, model: ToneCurveModel):
 
   // Control points.
   model.points.forEach((p, i) => {
-    const cx = x + p.x * size;
-    const cy = y + (1 - p.y) * size;
+    const cx = x + p.x * w;
+    const cy = y + (1 - p.y) * h;
     ctx.save();
     if (i === model.selected) {
       ctx.strokeStyle = CURVE;
@@ -117,7 +126,7 @@ export function drawToneCurve(canvas: HTMLCanvasElement, model: ToneCurveModel):
     ctx.restore();
   });
 
-  drawAxisLabels(ctx, x, y, size, t("output"));
+  if (labels) drawAxisLabels(ctx, x, y, w, t("output"));
 }
 
 /** Axis hints: which end is shadows, which is highlights, and what y means. */
@@ -142,13 +151,13 @@ function drawAxisLabels(ctx: Ctx, x: number, y: number, size: number, yLabel: st
  * frame's tonal bias made visible. Above the line is a picture living in its
  * shadows, below it one living in its highlights.
  */
-function drawMeasuredCurve(ctx: Ctx, model: ToneCurveModel, x: number, y: number, size: number): void {
+function drawMeasuredCurve(ctx: Ctx, model: ToneCurveModel, x: number, y: number, w: number, h: number): void {
   const cdf = model.cdf;
   if (!cdf) {
     ctx.save();
     ctx.fillStyle = LABEL;
     ctx.textAlign = "center";
-    ctx.fillText(t("No photo loaded"), x + size / 2, y + size / 2);
+    ctx.fillText(t("No photo loaded"), x + w / 2, y + h / 2);
     ctx.restore();
     return;
   }
@@ -159,8 +168,8 @@ function drawMeasuredCurve(ctx: Ctx, model: ToneCurveModel, x: number, y: number
   ctx.lineJoin = "round";
   ctx.beginPath();
   for (let i = 0; i < 256; i++) {
-    const px = x + (i / 255) * size;
-    const py = y + (1 - cdf[i]) * size;
+    const px = x + (i / 255) * w;
+    const py = y + (1 - cdf[i]) * h;
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
   ctx.stroke();
@@ -169,13 +178,13 @@ function drawMeasuredCurve(ctx: Ctx, model: ToneCurveModel, x: number, y: number
   // number on the plot, so it gets a marker rather than only a caption.
   const median = model.levelAtShare(0.5);
   if (median !== null) {
-    const mx = x + (median / 255) * size;
-    const my = y + (1 - 0.5) * size;
+    const mx = x + (median / 255) * w;
+    const my = y + (1 - 0.5) * h;
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = "rgba(127,178,217,0.5)";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(mx, y + size);
+    ctx.moveTo(mx, y + h);
     ctx.lineTo(mx, my);
     ctx.lineTo(x, my);
     ctx.stroke();
@@ -193,7 +202,7 @@ function drawMeasuredCurve(ctx: Ctx, model: ToneCurveModel, x: number, y: number
  * curve would leave it. Watching the second one pile up against an edge is
  * the whole point: that is clipping about to happen.
  */
-function drawHistBackdrop(ctx: Ctx, model: ToneCurveModel, x: number, y: number, size: number): void {
+function drawHistBackdrop(ctx: Ctx, model: ToneCurveModel, x: number, y: number, w: number, h: number): void {
   const histBins = model.histBins;
   if (!histBins) return;
   const lut = model.lut;
@@ -213,13 +222,13 @@ function drawHistBackdrop(ctx: Ctx, model: ToneCurveModel, x: number, y: number,
     ctx.save();
     ctx.fillStyle = style;
     ctx.beginPath();
-    ctx.moveTo(x, y + size);
+    ctx.moveTo(x, y + h);
     for (let i = 0; i < n; i++) {
-      const bx = x + ((i + 0.5) / n) * size;
-      const by = y + size - (bins[i] / peak) * size * 0.85;
+      const bx = x + ((i + 0.5) / n) * w;
+      const by = y + h - (bins[i] / peak) * h * 0.85;
       ctx.lineTo(bx, by);
     }
-    ctx.lineTo(x + size, y + size);
+    ctx.lineTo(x + w, y + h);
     ctx.closePath();
     ctx.fill();
     ctx.restore();

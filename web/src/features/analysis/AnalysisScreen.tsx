@@ -3,14 +3,15 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { t } from "@/lib/i18n/core";
 import { AdvancedTools, ToneCurveFilter } from "./AdvancedTools";
+import { ANALYSIS_FILE_INPUT_ID } from "./AnalysisDock";
 import { PhotoPanes } from "./PhotoPanes";
 import { Brightness, MainColors } from "./Readouts";
-import { SaveSection } from "./SaveSection";
 import { analyzeFile, loadDefaultPhoto, useAnalysis, type ReadoutTab } from "./session";
 
 /**
- * Photo Breakdown: composition guides, main colors, brightness and tonal key,
- * scopes and the tone curve for one photo, then save, share or download it.
+ * Photo Breakdown: the photo with its guide and exposure, then Color, Light
+ * and Advanced, one column split by hairlines. Summary and Upload Photo dock
+ * above the tabs (AnalysisDock).
  */
 export function AnalysisScreen() {
   const hasPhoto = useAnalysis((s) => Boolean(s.frame));
@@ -24,36 +25,43 @@ export function AnalysisScreen() {
     void loadDefaultPhoto();
   }, []);
 
-  return (
-    <section className="view" data-view="analyze">
-      <ToneCurveFilter />
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        className="visually-hidden"
-        aria-hidden="true"
-        tabIndex={-1}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (file) void analyzeFile(file);
-        }}
-      />
+  const input = (
+    <input
+      ref={inputRef}
+      id={ANALYSIS_FILE_INPUT_ID}
+      type="file"
+      accept="image/*"
+      className="visually-hidden"
+      aria-hidden="true"
+      tabIndex={-1}
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (file) void analyzeFile(file);
+      }}
+    />
+  );
 
-      {hasPhoto ? (
-        <div className={comparing ? "comparing" : undefined}>
-          <PhotoPanes imageRef={imageRef} overlayRef={overlayRef} onUpload={() => inputRef.current?.click()} />
-          <ReadoutTabs />
-          <SaveSection />
-        </div>
-      ) : (
-        // The same big start square as Live Walk before a walk.
+  if (!hasPhoto) {
+    return (
+      <section className="view" data-view="analyze">
+        <ToneCurveFilter />
+        {input}
+        {/* The same big start square as Live Walk before a walk. */}
         <button type="button" className="live-start live-start-note" onClick={() => inputRef.current?.click()}>
           {t("Choose Photo")}
           <small>{t("Pick a photo to check its composition, main colors and brightness, with more detailed tools if you want to dig deeper.")}</small>
         </button>
-      )}
+      </section>
+    );
+  }
+
+  return (
+    <section className={`view ds-main${comparing ? " comparing" : ""}`} data-view="analyze">
+      <ToneCurveFilter />
+      {input}
+      <PhotoPanes imageRef={imageRef} overlayRef={overlayRef} />
+      <ReadoutTabs />
     </section>
   );
 }
@@ -64,7 +72,7 @@ const TABS: { tab: ReadoutTab; label: () => string }[] = [
   { tab: "advanced", label: () => t("Advanced") },
 ];
 
-/** Main colors, brightness and the advanced tools, one tab at a time. */
+/** Color, Light and Advanced, one at a time, under a three-way tab bar. */
 function ReadoutTabs() {
   const active = useAnalysis((s) => s.readoutTab);
   const panels: Record<ReadoutTab, ReactNode> = {
@@ -74,8 +82,8 @@ function ReadoutTabs() {
   };
 
   return (
-    <div className="readout-tabs">
-      <div className="readout-tab-bar" role="tablist" aria-label={t("Photo readouts")}>
+    <section className="ds-readouts">
+      <div className="ds-tabs" role="tablist" aria-label={t("Photo readouts")}>
         {TABS.map(({ tab, label }) => (
           <button
             key={tab}
@@ -84,7 +92,7 @@ function ReadoutTabs() {
             id={`readout-tab-${tab}`}
             aria-selected={active === tab}
             aria-controls={`readout-panel-${tab}`}
-            className={`readout-tab${active === tab ? " active" : ""}`}
+            className={`ds-tab t-label-lg${active === tab ? " active" : ""}`}
             onClick={() => useAnalysis.setState({ readoutTab: tab })}
           >
             {label()}
@@ -97,12 +105,12 @@ function ReadoutTabs() {
           role="tabpanel"
           id={`readout-panel-${tab}`}
           aria-labelledby={`readout-tab-${tab}`}
-          className="readout-panel"
+          className="ds-readout-panel"
           hidden={active !== tab}
         >
           {panels[tab]}
         </div>
       ))}
-    </div>
+    </section>
   );
 }

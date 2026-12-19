@@ -7,7 +7,7 @@ const SCREENS = [
   { path: "/live/", title: "Live Walk" },
   { path: "/analysis/", title: "Analysis" },
   { path: "/album/", title: "Album" },
-  { path: "/partners/", title: "Partners" },
+  { path: "/partners/", title: "Group Room" },
   { path: "/settings/", title: "Settings" },
   { path: "/themes/", title: "My Themes" },
   { path: "/learn/", title: "Tutorials" },
@@ -33,7 +33,7 @@ test("every screen opens offline once the app has been visited", async ({ page, 
   }
   // An invite link is still the Partners page offline.
   await page.goto("/partners/?room=ABC234");
-  await expect(page.locator("#screenTitle")).toHaveText("Partners");
+  await expect(page.locator("#screenTitle")).toHaveText("Group Room");
   // The sample photo and its analysis work offline too.
   await page.goto("/analysis/");
   await expect(page.locator(".shot-exposure")).toContainText("1/250s");
@@ -72,7 +72,7 @@ test("photos from the share sheet land on Partners", async ({ page }) => {
   await expect(page).toHaveURL(/\/partners\/$/);
   await expect(page.locator(".room-add-count")).toHaveText("1");
   await page.getByRole("button", { name: "Post the shared photos" }).click();
-  await expect(page.getByRole("button", { name: /, 1 photo$/ })).toBeVisible();
+  await expect(page.locator(".room-photo-count")).toHaveText("1");
   await expect(page.locator(".shared-notice")).toHaveCount(0);
 });
 

@@ -1,58 +1,96 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { create } from "zustand";
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/icons/Icon";
+import { MsIcon } from "@/components/icons/MsIcon";
 import { t } from "@/lib/i18n/core";
 import { navigate } from "@/lib/nav";
 import type { RoomPhoto, RoomSnapshot } from "@/lib/rooms/protocol";
 import { formatDate, formatTime } from "@/lib/util";
 import { useAccount } from "@/state/account";
 import { useAppStore } from "@/state/appStore";
-import { closeModal, openModal } from "@/state/ui";
-import { personName, ratingOf, settingsOf, sortPhotos, type PhotoSort } from "./debrief";
+import { closeModal, openModal, showToast } from "@/state/ui";
+import { initialsOf, personName, ratingOf, settingsOf, sortPhotos, type PhotoSort } from "./debrief";
 import { useShareInbox } from "./inbox";
-import { InviteModal } from "./InviteModal";
 import { useRoomThumbUrl } from "./roomImages";
-import { ratingLabel, RoomPhotoSheet } from "./RoomPhotoSheet";
+import { ratingLabel, RoomPhotoView } from "./RoomPhotoView";
 import { GroupWalkButton, RoomChallenges } from "./RoomChallenges";
-import { leaveRoom, removeMember, uploadToRoom } from "./rooms";
+import { leaveRoom, removeMember } from "./rooms";
+import { useRoomUpload } from "./RoomDock";
 import { nudgeRoomSync, startRoomSync, useCurrentRoom, useRoom } from "./roomStore";
+import { listenForViewerBack, openRoomPhoto, resetRoomViewer, useRoomViewer } from "./viewer";
 
-/** The group review for the room you're in: shots side by side, notes, uploads and the invite. */
+/**
+ * The room you're in, as the design draws it: the summary strip (code,
+ * photos, walkers, the group walk), the room's group walk while there is
+ * one, then the shared photos in a hairline grid. Invite and Share Photo
+ * dock above the tabs (RoomDock).
+ */
 export function PartnersScreen() {
   const code = useAppStore((s) => s.currentRoom);
   const room = useCurrentRoom();
 
+  const viewing = useRoomViewer((s) => Boolean(s.photoId));
+
   // Fresh while on screen; nothing is asked while Partners isn't showing.
   useEffect(() => (code ? startRoomSync() : undefined), [code]);
+  // A photo open full screen closes on Back, and is forgotten on leaving the room.
+  useEffect(() => {
+    const stop = listenForViewerBack();
+    return () => { stop(); resetRoomViewer(); };
+  }, []);
+
+  if (!room) {
+    return (
+      <section className="view" data-view="share">
+        <SharedNotice inRoom={Boolean(code)} />
+        {code && <SyncNotice />}
+        {code ? (
+          <p className="empty-state-sm">{t("Opening room {code}…", { code })}</p>
+        ) : (
+          <div className="empty-state">
+            <p>{t("No active room yet. Create or join one with your walk partners from the Live Walk tab.")}</p>
+            <button type="button" className="btn btn-accent" onClick={() => navigate("hud")}>{t("Go to Live Walk")}</button>
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  if (viewing) {
+    return (
+      <section className="view ds-main" data-view="share">
+        <SyncNotice />
+        <RoomPhotoView />
+      </section>
+    );
+  }
 
   return (
-    <section className="view" data-view="share">
-      <SharedNotice inRoom={Boolean(code)} />
-      {code && <SyncNotice />}
-      {room ? <RoomView room={room} /> : code ? (
-        <p className="empty-state-sm">{t("Opening room {code}…", { code })}</p>
-      ) : (
-        <div className="empty-state">
-          <p>{t("No active room yet. Create or join one with your walk partners from the Live Walk tab.")}</p>
-          <button type="button" className="btn btn-accent" onClick={() => navigate("hud")}>{t("Go to Live Walk")}</button>
-        </div>
-      )}
+    <section className="view ds-main" data-view="share">
+      <SharedNotice inRoom />
+      <SyncNotice />
+      <RoomSummary room={room} />
+      <UploadProgress />
+      <RoomChallenges room={room} />
+      <PhotoGrid room={room} />
+      <RoomFooter room={room} />
     </section>
   );
 }
 
-/** Photos from the share sheet, waiting for Upload. Shown with or without a room. */
+/** Photos from the share sheet, waiting for Share Photo. Shown with or without a room. */
 function SharedNotice({ inRoom }: { inRoom: boolean }) {
   const n = useShareInbox((s) => s.files.length);
   if (!n) return null;
   const text = inRoom
-    ? (n === 1 ? t("1 photo ready to share. Press + to post them.") : t("{n} photos ready to share. Press + to post them.", { n }))
+    ? (n === 1 ? t("1 photo ready to share. Press Share Photo to post it.") : t("{n} photos ready to share. Press Share Photo to post them.", { n }))
     : (n === 1
       ? t("1 photo ready to share. Create or join a room from the Live Walk tab to post them.")
       : t("{n} photos ready to share. Create or join a room from the Live Walk tab to post them.", { n }));
-  return <p className="banner shared-notice">{text}</p>;
+  return <p className="ds-notice shared-notice t-body-sm">{text}</p>;
 }
 
 /** Offline (showing the room as last seen), or updates paused after a quiet spell. */
@@ -62,103 +100,159 @@ function SyncNotice() {
   const syncedAt = useRoom((s) => s.syncedAt);
   if (offline) {
     return (
-      <p className="banner room-sync-notice">
+      <p className="ds-notice room-sync-notice t-body-sm">
         {syncedAt ? t("Offline. Showing the room as of {time}.", { time: formatTime(syncedAt) }) : t("Offline. Connect to see the room.")}
       </p>
     );
   }
   if (!paused) return null;
   return (
-    <p className="banner room-sync-notice">
+    <p className="ds-notice room-sync-notice t-body-sm">
       {t("Updates paused.")}
-      <button type="button" className="btn btn-ghost btn-sm" onClick={nudgeRoomSync}>{t("Refresh")}</button>
+      <button type="button" className="ds-btn ds-btn-secondary ds-btn-sm" onClick={nudgeRoomSync}>{t("Refresh")}</button>
     </p>
   );
 }
 
-function RoomView({ room }: { room: RoomSnapshot }) {
+/** The dock's upload, while it runs. */
+function UploadProgress() {
+  const progress = useRoomUpload((s) => s.progress);
+  if (!progress) return null;
+  return (
+    <p className="ds-notice room-upload-progress t-body-sm" role="status">
+      {progress.total > 1
+        ? t("Uploading {done} of {total}…", { done: Math.min(progress.done + 1, progress.total), total: progress.total })
+        : t("Uploading…")}
+    </p>
+  );
+}
+
+/**
+ * The summary strip: the code with copy; the photo count and the grid
+ * toggle; who is in it (tap a face for their name, the host can take them
+ * out); and the group walk, to start, join or get back to.
+ */
+function RoomSummary({ room }: { room: RoomSnapshot }) {
   const me = useAccount((s) => s.user?.id);
   const isHost = room.hostId === me;
-  const photos = room.photos;
-  const [progress, setProgress] = useState<Progress | null>(null);
+  const columns = useRoomGrid((s) => s.columns);
+  const [copied, setCopied] = useState(false);
+  const walkers = room.members.length;
+
+  const copy = () => {
+    const fallback = () => showToast(t("Code: {code}", { code: room.code }));
+    if (!navigator.clipboard?.writeText) { fallback(); return; }
+    navigator.clipboard.writeText(room.code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1200); }, fallback);
+  };
 
   return (
-    <div>
-      <div className="debrief-title-row">
-        <h2 className="debrief-title">{room.code}</h2>
-        <People room={room} isHost={isHost} />
-        <div className="room-actions">
-          <AddPhotos count={photos.length} onProgress={setProgress} />
-          <GroupWalkButton room={room} />
+    <section className="ds-section ds-section-tight">
+      <div className="ds-row ds-row-sm">
+        <div className="ds-inline-sm">
+          <h2 className="debrief-title ds-heading t-headline-md t-mono c-secondary t-num">{room.code}</h2>
           <button
             type="button"
-            className="room-qr-btn"
-            aria-label={t("Invite your walk partners")}
-            title={t("Show the invite QR code")}
-            onClick={() => openModal(<InviteModal code={room.code} />)}
+            className="ds-btn ds-btn-secondary ds-btn-icon"
+            aria-label={t("Copy room code {code}", { code: room.code })}
+            title={t("Copy room code {code}", { code: room.code })}
+            onClick={copy}
           >
-            <Icon name="qr" />
+            <MsIcon name={copied ? "check" : "content-copy"} />
+          </button>
+        </div>
+        <div className="ds-inline-sm">
+          <span
+            className="ds-chip-count room-photo-count t-label-lg t-mono t-num"
+            aria-label={room.photos.length === 1 ? t("{n} photo", { n: 1 }) : t("{n} photos", { n: room.photos.length })}
+          >
+            <span aria-hidden="true">{room.photos.length}</span>
+            <MsIcon name="photo-library" className="ds-chip-icon" />
+          </span>
+          <button
+            type="button"
+            className="ds-btn ds-btn-secondary ds-btn-icon"
+            aria-label={t("Toggle grid layout")}
+            aria-pressed={columns === 1}
+            title={t("Toggle grid layout")}
+            onClick={() => useRoomGrid.setState({ columns: columns === 2 ? 1 : 2 })}
+          >
+            <MsIcon name={columns === 2 ? "grid-view" : "view-agenda"} />
           </button>
         </div>
       </div>
-      {progress && (
-        <p className="banner room-upload-progress" role="status">
-          {progress.total > 1
-            ? t("Uploading {done} of {total}…", { done: Math.min(progress.done + 1, progress.total), total: progress.total })
-            : t("Uploading…")}
-        </p>
-      )}
 
-      <RoomChallenges room={room} />
-
-      <PhotoGrid room={room} />
-
-      <div className="action-stack">
-        {!isHost && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void leaveRoom()}>{t("Leave Room")}</button>
-        )}
-        <p className="hint room-expiry">
-          {t("Rooms close 30 days after the last activity.")} {t("This one closes on {date} unless someone posts.", { date: formatDate(room.expiresAt) })}
-        </p>
+      <div className="ds-row ds-row-sm">
+        <div className="ds-inline-sm">
+          <People room={room} isHost={isHost} />
+          <span className="t-body-sm c-variant">
+            {walkers === 1 ? t("{n} walker", { n: 1 }) : t("{n} walkers", { n: walkers })}
+            {isHost ? ` · ${t("Host")}` : ""}
+          </span>
+        </div>
+        <GroupWalkButton room={room} />
       </div>
-    </div>
+    </section>
+  );
+}
+
+/** One column or two, chosen with the summary strip's toggle. Kept while the app is open. */
+const useRoomGrid = create<{ columns: 1 | 2 }>(() => ({ columns: 2 }));
+
+/** Rooms close after 30 quiet days; anyone but the host can leave. */
+function RoomFooter({ room }: { room: RoomSnapshot }) {
+  const me = useAccount((s) => s.user?.id);
+  return (
+    <section className="ds-section ds-gap-sm">
+      <p className="ds-text room-expiry t-body-sm c-variant">
+        {t("Rooms close 30 days after the last activity.")} {t("This one closes on {date} unless someone posts.", { date: formatDate(room.expiresAt) })}
+      </p>
+      {room.hostId !== me && (
+        <div>
+          <button type="button" className="ds-btn ds-btn-secondary" onClick={() => void leaveRoom()}>{t("Leave Room")}</button>
+        </div>
+      )}
+    </section>
   );
 }
 
 /* ---------- Photos ---------- */
 
-/** Every shot shared here, newest or top rated first, with who took it, its stars and its camera settings. */
+/**
+ * Shared Photos: the sort bar (Newest, Top rated), then every shot in a
+ * grid split by hairlines, with who took it, its stars and its settings.
+ */
 function PhotoGrid({ room }: { room: RoomSnapshot }) {
   const [sort, setSort] = useState<PhotoSort>("new");
+  const columns = useRoomGrid((s) => s.columns);
   const photos = sortPhotos(room.photos, sort);
-  const sortChip = (value: PhotoSort, label: string) => (
+  const sortTab = (value: PhotoSort, label: string) => (
     <button
       type="button"
-      className={`sort-filter${sort === value ? " active" : ""}`}
-      aria-pressed={sort === value}
+      role="tab"
+      aria-selected={sort === value}
+      className={`ds-sort t-label-lg${sort === value ? " active" : ""}`}
       onClick={() => setSort(value)}
     >
       {label}
     </button>
   );
   return (
-    <>
-      {/* The sort sits quietly on the heading's line, at the right. */}
-      <div className="section-head">
-        <h2 className="section-title">{t("Shared photos")}</h2>
-        {photos.length > 1 && (
-          <div className="sort-filters" role="group" aria-label={t("Sort by")}>
-            {sortChip("new", t("Newest"))}
-            {sortChip("top", t("Top rated"))}
-          </div>
-        )}
+    <section className="ds-shared">
+      <div className="ds-sortbar">
+        <h2 className="ds-heading t-label-sm t-caps c-variant">{t("Shared photos")}</h2>
+        <div className="ds-sorts" role="tablist" aria-label={t("Sort by")}>
+          {sortTab("new", t("Newest"))}
+          {sortTab("top", t("Top rated"))}
+        </div>
       </div>
       {photos.length ? (
-        <div className="split-grid">{photos.map((p) => <SplitPane key={p.id} room={room} photo={p} />)}</div>
+        <div className={`split-grid ds-photo-grid${columns === 1 ? " ds-photo-grid-1" : ""}`}>
+          {photos.map((p) => <SplitPane key={p.id} room={room} photo={p} />)}
+        </div>
       ) : (
-        <div className="empty-state-sm">{t("No photos yet. Press + to share some.")}</div>
+        <p className="ds-text ds-pad t-body-md c-variant">{t("No photos yet. Press Share Photo to post some.")}</p>
       )}
-    </>
+    </section>
   );
 }
 
@@ -168,82 +262,27 @@ function SplitPane({ room, photo }: { room: RoomSnapshot; photo: RoomPhoto }) {
   const settings = settingsOf(photo);
   const rating = ratingOf(photo);
   return (
-    <div className="split-pane">
+    <article className="split-pane ds-shot">
       {/* Tap a shot for its likes, stars, comments, Analyze, and taking it down. */}
-      <button type="button" className="split-pane-photo" onClick={() => openModal(<RoomPhotoSheet photoId={photo.id} />)}>
+      <button type="button" className="split-pane-photo ds-shot-photo" onClick={() => openRoomPhoto(photo.id)}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, nothing to optimize */}
         <img src={url ?? undefined} alt={t("Shared by {name}", { name })} />
-        <span className="split-pane-who" title={name}><Avatar user={room.people[photo.userId]} /></span>
+        <span className="split-pane-who ds-shot-who t-label-sm" title={name}>{initialsOf(name)}</span>
       </button>
-      <div className="split-pane-exif">
-        {rating.count > 0 && (
-          <span className="split-pane-rating" role="img" aria-label={ratingLabel(rating)}>
-            ★ {rating.average.toFixed(1)} <span className="split-pane-rating-count">({rating.count})</span>
-          </span>
-        )}
-        {settings ? <b>{settings}</b> : <span>{t("no camera data")}</span>}
+      <div className="ds-shot-meta">
+        <div className="ds-row ds-row-sm">
+          <span className="ds-shot-name t-label-sm c-on-surface">{name}</span>
+          {rating.count > 0 && (
+            <span className="split-pane-rating t-label-sm t-mono c-secondary t-num" role="img" aria-label={ratingLabel(rating)}>
+              ★ {rating.average.toFixed(1)} <span className="split-pane-rating-count">({rating.count})</span>
+            </span>
+          )}
+        </div>
+        <span className="split-pane-exif t-body-sm t-mono c-variant t-num">{settings || t("no camera data")}</span>
       </div>
-    </div>
+    </article>
   );
 }
-
-/* ---------- Sharing ---------- */
-
-/**
- * How many photos the room has, and the way to add more, in one button:
- * posts what the share sheet sent, or opens the photo picker and posts what's picked.
- */
-function AddPhotos({ count, onProgress }: { count: number; onProgress: (p: Progress | null) => void }) {
-  const inbox = useShareInbox((s) => s.files);
-  const [busy, setBusy] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  const upload = async (files: readonly File[]) => {
-    setBusy(true);
-    onProgress({ done: 0, total: files.length });
-    try {
-      await uploadToRoom(files, "", (done, total) => onProgress({ done, total }));
-    } finally {
-      setBusy(false);
-      onProgress(null);
-      if (fileRef.current) fileRef.current.value = "";
-    }
-  };
-
-  return (
-    <>
-      <input
-        ref={fileRef}
-        type="file"
-        accept="image/*"
-        multiple
-        hidden
-        aria-label={t("Choose photos")}
-        onChange={(e) => {
-          const files = Array.from(e.target.files ?? []);
-          if (!files.length) return;
-          // Picking files replaces whatever the share sheet sent.
-          useShareInbox.setState({ files: [] });
-          void upload(files);
-        }}
-      />
-      <button
-        type="button"
-        className="room-qr-btn room-add-btn"
-        aria-label={`${inbox.length ? t("Post the shared photos") : t("Share photos")}, ${count === 1 ? t("{n} photo", { n: 1 }) : t("{n} photos", { n: count })}`}
-        title={inbox.length ? t("Post the shared photos") : t("Share photos")}
-        disabled={busy}
-        onClick={() => (inbox.length ? void upload(inbox) : fileRef.current?.click())}
-      >
-        <span className="room-add-total">{count}</span>
-        <Icon name="image-plus" />
-        {inbox.length > 0 && <span className="room-add-count">{inbox.length}</span>}
-      </button>
-    </>
-  );
-}
-
-type Progress = { done: number; total: number };
 
 /* ---------- People ---------- */
 
@@ -252,28 +291,29 @@ function People({ room, isHost }: { room: RoomSnapshot; isHost: boolean }) {
   const shown = room.members.slice(0, MAX_BUBBLES);
   const more = room.members.length - shown.length;
   return (
-    <div className="room-people" role="group" aria-label={t("People")}>
-      {shown.map((id) => {
+    <div className="ds-avatars" role="group" aria-label={t("People")}>
+      {shown.map((id, i) => {
         const name = personName(room, id);
         return (
           <button
             key={id}
             type="button"
-            className="room-person"
+            className={`room-person ds-avatar ds-avatar-${i}`}
             aria-label={id === room.hostId ? t("{name} (host)", { name }) : name}
             title={name}
             onClick={() => openModal(<PersonModal userId={id} isHost={isHost} />)}
           >
-            <Avatar user={room.people[id]} />
+            {initialsOf(name)}
           </button>
         );
       })}
-      {more > 0 && <span className="room-people-more">+{more}</span>}
+      {more > 0 && <span className="ds-avatar ds-avatar-more" aria-label={t("{n} more", { n: more })}>+{more}</span>}
     </div>
   );
 }
 
-const MAX_BUBBLES = 4;
+// Three faces then "+N", as drawn.
+const MAX_BUBBLES = 3;
 
 function PersonModal({ userId, isHost }: { userId: string; isHost: boolean }) {
   const room = useCurrentRoom();

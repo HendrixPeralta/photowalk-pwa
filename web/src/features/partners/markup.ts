@@ -1,6 +1,6 @@
-// Marking up a room photo: freehand pen strokes and a crop, worked out on
-// their own so the editor (MarkupEditor.tsx) only handles pointers and
-// drawing. Everything is in fractions of the photo (0 to 1 across and down),
+// Marking up a room photo: freehand pen strokes (and crop geometry, which
+// the redesigned viewer doesn't offer), worked out on their own so the viewer
+// (RoomPhotoView.tsx) only handles pointers and drawing. Everything is in fractions of the photo (0 to 1 across and down),
 // so it holds at any size the photo is shown at and maps straight onto the
 // picture when it is exported.
 
