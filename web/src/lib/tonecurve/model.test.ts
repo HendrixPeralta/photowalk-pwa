@@ -49,7 +49,7 @@ describe("ToneCurveModel", () => {
     const model = new ToneCurveModel(() => changes.push(1));
     model.setHistogram(computeHistogram(photoPixels("a_33.jpg")).bins);
     model.setMode("adjust");
-    model.plot = { x: 0, y: 0, size: 100 };
+    model.plot = { x: 0, y: 0, w: 100, h: 100 };
 
     expect(model.isIdentity()).toBe(true);
     expect(model.summary().label).toBe("No change");
@@ -71,7 +71,7 @@ describe("ToneCurveModel", () => {
 
   it("ignores input in measured mode and keeps the endpoints", () => {
     const model = new ToneCurveModel();
-    model.plot = { x: 0, y: 0, size: 100 };
+    model.plot = { x: 0, y: 0, w: 100, h: 100 };
     expect(model.pointerDown(50, 50)).toBe(false);
     model.setMode("adjust");
     expect(model.removeAt(0, 100)).toBe(false); // the black point can't be removed
