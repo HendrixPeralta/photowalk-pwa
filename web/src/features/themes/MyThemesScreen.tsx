@@ -89,10 +89,11 @@ function ThemeList() {
           after saving, so the new theme shows up in it. */}
       <FabMenu
         label={t("Add a theme")}
+        title={t("Add a theme")}
         options={[
-          { key: "build", icon: "tune", label: t("Build your own"), onSelect: (close) => { close(); openThemeEditor(null); } },
+          { key: "build", icon: "palette", label: t("Build your own"), hint: t("Make a theme from scratch"), onSelect: (close) => { close(); openThemeEditor(null); } },
           ...(marketEnabled()
-            ? [{ key: "community", icon: "explore" as const, label: t("Community Themes"), onSelect: (close: () => void) => { close(); navigateTo("/themes?view=community"); } }]
+            ? [{ key: "community", icon: "explore" as const, label: t("Community Themes"), hint: t("Browse themes others shared"), onSelect: (close: () => void) => { close(); navigateTo("/themes?view=community"); } }]
             : []),
         ]}
       />

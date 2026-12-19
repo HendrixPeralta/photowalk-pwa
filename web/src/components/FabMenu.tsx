@@ -1,13 +1,18 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { Icon } from "@/components/icons/Icon";
-import type { IconName } from "@/components/icons/sprite";
+import { MsIcon } from "@/components/icons/MsIcon";
+import type { SymbolName } from "@/components/icons/symbols";
+import { t } from "@/lib/i18n/core";
 
 export interface FabOption {
   key: string;
-  icon: IconName;
+  icon: SymbolName;
   label: string;
+  /** One short line under the label saying what the option does. */
+  hint?: string;
+  /** "aside" options sit in a darker band after the main ones, with a plain icon. */
+  group?: "main" | "aside";
   disabled?: boolean;
   /** Runs on tap. `close` folds the menu; an option doing slow work can call it when done. */
   onSelect: (close: () => void) => void;
@@ -15,13 +20,16 @@ export interface FabOption {
 
 /**
  * The floating + button in the corner, as on Walks and My Themes: tapping it
- * opens a short list of options above it (the + turns into an x), and a tap
- * outside or Escape folds it again.
+ * opens a titled list of options above it (the + turns into an x), and a tap
+ * outside, the close button or Escape folds it again.
  */
-export function FabMenu({ label, options }: { label: string; options: FabOption[] }) {
+export function FabMenu({ label, title, options }: { label: string; title: string; options: FabOption[] }) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const close = () => setOpen(false);
+  const groups = (["main", "aside"] as const)
+    .map((group) => ({ group, options: options.filter((o) => (o.group ?? "main") === group) }))
+    .filter((g) => g.options.length > 0);
 
   useEffect(() => {
     if (!open) return;
@@ -36,18 +44,37 @@ export function FabMenu({ label, options }: { label: string; options: FabOption[
 
       <div className="walk-fab-wrap">
         {open && (
-          <div className="walk-fab-menu" id={menuId}>
-            {options.map((option) => (
-              <button
-                key={option.key}
-                type="button"
-                className="walk-fab-option"
-                disabled={option.disabled}
-                onClick={() => option.onSelect(close)}
-              >
-                <span className="walk-fab-option-icon"><Icon name={option.icon} /></span>
-                <strong>{option.label}</strong>
+          <div className="walk-fab-menu" id={menuId} role="group" aria-labelledby={`${menuId}-title`}>
+            <div className="walk-fab-head">
+              <h2 id={`${menuId}-title`} className="t-title-md">{title}</h2>
+              <button type="button" className="walk-fab-close" aria-label={t("Close")} onClick={close}>
+                <MsIcon name="close" />
               </button>
+            </div>
+            {groups.map(({ group, options }) => (
+              <div key={group} className={`walk-fab-group ${group}`}>
+                {options.map((option) => {
+                  const id = `${menuId}-${option.key}`;
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      className="walk-fab-option"
+                      disabled={option.disabled}
+                      aria-labelledby={id}
+                      aria-describedby={option.hint ? `${id}-hint` : undefined}
+                      onClick={() => option.onSelect(close)}
+                    >
+                      <MsIcon name={option.icon} className="walk-fab-option-icon" />
+                      <span className="walk-fab-option-text">
+                        <strong id={id}>{option.label}</strong>
+                        {option.hint && <span id={`${id}-hint`}>{option.hint}</span>}
+                      </span>
+                      <MsIcon name="chevron-right" className="walk-fab-option-chevron" />
+                    </button>
+                  );
+                })}
+              </div>
             ))}
           </div>
         )}

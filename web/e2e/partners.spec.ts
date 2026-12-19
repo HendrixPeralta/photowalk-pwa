@@ -385,7 +385,7 @@ test("the + button makes a room, and offers the same choices once you're in one"
   await page.goto("/");
   await page.getByRole("button", { name: /Start Photo Walk/ }).click();
   const menu = page.locator(".walk-fab-menu");
-  await expect(menu.getByRole("button")).toHaveText(["Create Room", "Join Room", "Challenge Walk", "Casual Walk", "Group Walk"]);
+  await expect(menu.locator(".walk-fab-option strong")).toHaveText(["Challenge Walk", "Casual Walk", "Group Walk", "Create Room", "Join Room"]);
 });
 
 test("the + button joins someone else's room by its code", async ({ page: aki, openAs }) => {

@@ -1166,6 +1166,14 @@ const ja: Record<string, string> = {
   "{name}'s marked-up copy": "{name}さんの書き込みコピー",
   "Not available offline.": "オフラインでは表示できません。",
   "Loading…": "読み込み中…",
+  "Quick Start": "クイックスタート",
+  "Timed prompt walk": "時間内にお題を撮るウォーク",
+  "Open-ended solo walk": "自由に歩くひとりウォーク",
+  "Walk together in a room": "ルームのみんなで歩く",
+  "Host a new room code": "新しいルームコードを発行",
+  "Enter an existing code": "ルームコードを入力して参加",
+  "Make a theme from scratch": "ゼロからテーマを作る",
+  "Browse themes others shared": "みんなが共有したテーマを見る",
 };
 
 export default ja;
