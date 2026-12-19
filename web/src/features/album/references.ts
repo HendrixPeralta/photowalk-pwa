@@ -38,8 +38,11 @@ export async function deleteReference(id: string): Promise<void> {
 /** The longest note a reference keeps. */
 export const NOTE_MAX = 500;
 
-/** Sets a reference's tags and note, as edited from its detail view. */
-export function updateReferenceInfo(id: string, info: { tags: string; note: string }): void {
+/**
+ * Sets a reference's tags and note, as edited from its detail view. `quiet`
+ * skips the toast, for a single tag added or removed in place.
+ */
+export function updateReferenceInfo(id: string, info: { tags: string; note: string }, { quiet = false } = {}): void {
   if (!getData().album.some((i) => i.id === id)) return;
   const tags = [...new Set(parseTags(info.tags))];
   const note = info.note.trim().slice(0, NOTE_MAX);
@@ -48,7 +51,7 @@ export function updateReferenceInfo(id: string, info: { tags: string; note: stri
     item.tags = tags;
     item.note = note || null;
   });
-  showToast(t("Reference updated."));
+  if (!quiet) showToast(t("Reference updated."));
 }
 
 /**
