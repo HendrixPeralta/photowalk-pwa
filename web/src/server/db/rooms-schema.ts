@@ -1,9 +1,10 @@
 // Walk Partners rooms: who is in each room, the photos posted to it (the
 // pictures themselves are in private Vercel Blob, under blob_pathname), and
-// the comments, likes, star ratings and critique notes on them, and the
-// room's group walk with each member's ticks. A room is deleted 30 days after
-// its last activity, or when its host closes it; everything in it goes with
-// it (on delete cascade), and its pictures are queued in blob_trash.
+// the comments (some carrying a marked-up copy of the photo, also in Blob),
+// likes, star ratings and critique notes on them, and the room's group walk
+// with each member's ticks. A room is deleted 30 days after its last
+// activity, or when its host closes it; everything in it goes with it (on
+// delete cascade), and its pictures are queued in blob_trash.
 
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
@@ -58,7 +59,16 @@ export const roomComments = pgTable("room_comments", {
   id: text("id").primaryKey(),
   photoId: text("photo_id").notNull().references(() => roomPhotos.id, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  /** Empty when the comment is only a marked-up picture. */
   text: text("text").notNull(),
+  /**
+   * A marked-up copy of the photo (drawn on and/or cropped), posted as
+   * feedback: its picture in Blob, and its size. Null for a text comment.
+   * The photo itself is never changed.
+   */
+  imagePathname: text("image_pathname"),
+  imageWidth: integer("image_width"),
+  imageHeight: integer("image_height"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("room_comments_photo_idx").on(table.photoId)]);
 
