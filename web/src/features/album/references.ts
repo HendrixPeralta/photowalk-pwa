@@ -10,7 +10,7 @@ import { deleteImage, putImage, revokeImageUrl } from "@/lib/db";
 import { readExif } from "@/lib/exif";
 import { t } from "@/lib/i18n/core";
 import { loadImage } from "@/lib/image";
-import { uid } from "@/lib/util";
+import { parseTags, uid } from "@/lib/util";
 import { getData, update } from "@/state/appStore";
 import type { AlbumItem } from "@/state/types";
 import { showToast } from "@/state/ui";
@@ -33,6 +33,22 @@ export async function deleteReference(id: string): Promise<void> {
   update((d) => { d.album = d.album.filter((i) => i.id !== id); });
   showToast(t("Removed from Reference Album."));
   await forget([item]);
+}
+
+/** The longest note a reference keeps. */
+export const NOTE_MAX = 500;
+
+/** Sets a reference's tags and note, as edited from its detail view. */
+export function updateReferenceInfo(id: string, info: { tags: string; note: string }): void {
+  if (!getData().album.some((i) => i.id === id)) return;
+  const tags = [...new Set(parseTags(info.tags))];
+  const note = info.note.trim().slice(0, NOTE_MAX);
+  update((d) => {
+    const item = d.album.find((i) => i.id === id)!;
+    item.tags = tags;
+    item.note = note || null;
+  });
+  showToast(t("Reference updated."));
 }
 
 /**

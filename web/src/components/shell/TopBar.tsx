@@ -1,68 +1,79 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useRef } from "react";
-import { Icon } from "@/components/icons/Icon";
-import { addPhotosToAlbum } from "@/features/album/addPhotos";
+import { MsIcon } from "@/components/icons/MsIcon";
+import type { SymbolName } from "@/components/icons/symbols";
+import { InviteModal } from "@/features/partners/InviteModal";
+import { createRoom } from "@/features/partners/rooms";
 import { install, useInstallPrompt } from "@/features/pwa/install";
-import { openReview } from "@/features/review/ReviewModal";
 import { t } from "@/lib/i18n/core";
 import { currentStreak } from "@/lib/walk";
-import { screenTitle, viewForPath } from "@/routes";
-import { useAppStore } from "@/state/appStore";
-import { openDrawer } from "@/state/ui";
+import { screenTitle, viewForPath, type View } from "@/routes";
+import { getData, useAppStore } from "@/state/appStore";
+import { openDrawer, openModal, showToast } from "@/state/ui";
 
+/** The icon each tab wears, repeated beside the screen's name up here. */
+const VIEW_ICONS: Partial<Record<View, SymbolName>> = {
+  walks: "explore",
+  hud: "photo-camera",
+  analyze: "grid-view",
+  album: "photo-library",
+};
+
+/** Invite: the room on screen (the group walk's, else this device's), made first if there is none. */
+async function invite() {
+  const d = getData();
+  let code = d.activeWalk?.group?.code ?? d.currentRoom;
+  if (!code) {
+    const problem = await createRoom();
+    if (problem) { showToast(problem); return; }
+    code = getData().currentRoom;
+  }
+  if (code) openModal(<InviteModal code={code} />);
+}
+
+/**
+ * The screen's name with its amber icon, and on the right what that screen
+ * needs: on a walk, Invite; elsewhere, the streak. Profile is always last
+ * (the menu behind it has the album upload and feedback).
+ */
 export function TopBar() {
-  const pathname = usePathname();
+  const view = viewForPath(usePathname());
   const streak = useAppStore((s) => currentStreak(s.profile));
-  const inputRef = useRef<HTMLInputElement>(null);
+  const walking = useAppStore((s) => Boolean(s.activeWalk?.startedAt));
+  const group = useAppStore((s) => Boolean(s.activeWalk?.group?.walkId));
   const installable = useInstallPrompt((s) => Boolean(s.event));
+  const onWalk = view === "hud" && walking;
+
+  let icon = view ? VIEW_ICONS[view] : undefined;
+  let title = screenTitle(view);
+  if (view === "walks") title = t("Walks & Activity");
+  if (onWalk && group) { icon = "group"; title = t("Group Walk"); }
 
   return (
     <header className="topbar" data-app-chrome>
-      <div className="brand">
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          className="visually-hidden"
-          aria-hidden="true"
-          tabIndex={-1}
-          onChange={(e) => {
-            const files = Array.from(e.target.files ?? []);
-            e.target.value = "";
-            if (files.length) void addPhotosToAlbum(files);
-          }}
-        />
-        <button
-          type="button"
-          className="brand-mark brand-add"
-          aria-label={t("Add photo to Reference Album")}
-          title={t("Add photo to Reference Album")}
-          onClick={() => inputRef.current?.click()}
-        >
-          <Icon name="image-plus" className="brand-icon" />
-        </button>
-        {/* Only the mark shows; the screen name stays for screen readers. */}
-        <h1 id="screenTitle" className="visually-hidden">{screenTitle(viewForPath(pathname))}</h1>
-      </div>
-
-      <button type="button" className="topbar-review" aria-label={t("Leave feedback")} onClick={openReview}>
-        <Icon name="star" className="topbar-review-star" />
-        <span className="topbar-review-label">{t("Feedback")}</span>
-      </button>
+      <h1 id="screenTitle" className="topbar-title">
+        {icon && <MsIcon name={icon} className="c-secondary" />}
+        <span className="t-label-lg">{title}</span>
+      </h1>
 
       <div className="topbar-actions">
-        <span className="streak-badge" title={t("{n}-day streak", { n: streak })} aria-label={t("{n}-day streak", { n: streak })}>
-          <Icon name="flame" />
-          <span aria-hidden="true">{streak}</span>
-        </span>
         {installable && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void install()}>{t("Install")}</button>
+          <button type="button" className="ds-btn ds-btn-secondary" onClick={() => void install()}>{t("Install")}</button>
         )}
-        <button type="button" id="profileBtn" className="icon-btn" aria-label={t("Profile")} onClick={openDrawer}>
-          <Icon name="user" />
+        {onWalk ? (
+          <button type="button" className="ds-btn ds-btn-secondary" onClick={() => void invite()}>
+            <MsIcon name="share" />
+            <span>{t("Invite")}</span>
+          </button>
+        ) : (
+          <span className="ds-chip-streak t-label-lg" title={t("{n}-day streak", { n: streak })} aria-label={t("{n}-day streak", { n: streak })}>
+            <MsIcon name="local-fire-department" />
+            <span className="t-num" aria-hidden="true">{streak}</span>
+          </span>
+        )}
+        <button type="button" id="profileBtn" className="ds-btn ds-btn-secondary ds-btn-icon" aria-label={t("Profile")} onClick={openDrawer}>
+          <MsIcon name="person" />
         </button>
       </div>
     </header>

@@ -151,3 +151,32 @@ test("a reference goes to other apps from its detail view, and Back returns to i
   expect(shared[0][0]).toMatchObject({ type: "image/jpeg", name: expect.stringMatching(/^photoeye_\d{8}_\d{6}\.jpg$/) });
   expect(shared[0][0].size).toBeGreaterThan(10_000);
 });
+
+test("a reference's tags and note can be edited from its detail view", async ({ page }) => {
+  await openAlbum(page);
+  await thumbs(page).first().click();
+  await dialog(page).getByRole("button", { name: "Edit tags and note" }).click();
+  await dialog(page).getByLabel("Tags").fill("pier, dusk, pier");
+  await dialog(page).getByLabel("Note").fill("Come back when the ferry lights are on.");
+  await dialog(page).getByRole("button", { name: "Save" }).click();
+
+  // Back on the detail view, which shows what was saved.
+  await expect(dialog(page).getByRole("button", { name: "Analyze this shot" })).toBeVisible();
+  await expect(dialog(page).locator(".tag-list .tag")).toHaveText(["pier", "dusk"]);
+  await expect(dialog(page).locator(".detail-note")).toHaveText("Come back when the ferry lights are on.");
+  expect((await saved(page)).album[0]).toMatchObject({ tags: ["pier", "dusk"], note: "Come back when the ferry lights are on." });
+
+  // Back leaves it as it was, and the edit form starts from what's saved.
+  await dialog(page).getByRole("button", { name: "Edit tags and note" }).click();
+  await expect(dialog(page).getByLabel("Tags")).toHaveValue("pier, dusk");
+  await dialog(page).getByLabel("Note").fill("");
+  await dialog(page).getByRole("button", { name: "Back" }).click();
+  await expect(dialog(page).locator(".detail-note")).toHaveText("Come back when the ferry lights are on.");
+
+  // It lasts, and the note is searchable.
+  await page.reload();
+  await page.getByPlaceholder("Search tags, camera, or settings").fill("ferry");
+  await expect(thumbs(page)).toHaveCount(1);
+  await thumbs(page).first().click();
+  await expect(dialog(page).locator(".tag-list .tag")).toHaveText(["pier", "dusk"]);
+});

@@ -74,6 +74,23 @@ describe("rooms API", () => {
     expect((await call("ana", "/api/rooms/likes/", json({ photoId: photo.id, liked: "yes" }))).status).toBe(400);
     expect((await call("ken", "/api/rooms/likes/", json({ photoId: photo.id, liked: true }))).status).toBe(403);
 
+    // A marked-up copy: posted as a comment, its picture fetched by the comment's id.
+    const markupForm = (meta: unknown) => {
+      const f = new FormData();
+      f.append("photo", new Blob([JPEG], { type: "image/jpeg" }));
+      f.append("meta", JSON.stringify(meta));
+      return { method: "POST", body: f };
+    };
+    const marked = await call("ana", `/api/rooms/markups/?photoId=${photo.id}`, markupForm({ note: "Crop here", width: 600, height: 600 }));
+    expect(marked.status).toBe(201);
+    const [markup] = (await marked.json()).room.photos[0].comments;
+    expect(markup).toMatchObject({ userId: "ana", text: "Crop here", image: { width: 600, height: 600 } });
+    const markupPicture = await call("ken", `/api/rooms/markups/?id=${markup.id}`);
+    expect(markupPicture.headers.get("content-type")).toBe("image/jpeg");
+    expect(new Uint8Array(await markupPicture.arrayBuffer())).toEqual(JPEG);
+    expect((await call("zoe", `/api/rooms/markups/?id=${markup.id}`)).status).toBe(403);
+    expect((await call("ana", `/api/rooms/markups/?photoId=${photo.id}`, markupForm({ note: "", width: 0, height: 600 }))).status).toBe(400);
+
     const poll = await (await call("ana", `/api/rooms/state/?code=${room.code}&since=0`)).json();
     expect(poll.changed).toBe(true);
     expect(await (await call("ana", `/api/rooms/state/?code=${room.code}&since=${poll.room.version}`)).json())

@@ -36,7 +36,7 @@ test("the sample photo opens with every readout filled in", async ({ page }) => 
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto("/");
   // Saved data is written once the app has started.
-  await expect(page.locator(".film-strip")).toBeVisible();
+  await expect(page.locator(".ds-heat-grid")).toBeVisible();
   const before = (await saved(page)).profile.photosAnalyzed;
   await page.getByRole("link", { name: "Analysis", exact: true }).click();
   await expect(page.locator(".shot-exposure")).toContainText("1/250s");
@@ -144,6 +144,10 @@ test("a picked photo is analyzed and saved to the album", async ({ page }) => {
   const item = state.album[0];
   expect(item.tags).toEqual(["sea", "people"]);
   expect(item.overlay).toEqual({ type: "thirds", flip: false, rotation: 0 });
+
+  // The tags stay after saving (#70), and saving again updates this reference.
+  await page.getByRole("button", { name: "Update Reference" }).click();
+  await expect(dialog(page).getByPlaceholder("Tags, comma separated (e.g. bridge, sunset)")).toHaveValue("sea, people");
 });
 
 test("the summary downloads, and Share to Room goes to Partners", async ({ page }) => {

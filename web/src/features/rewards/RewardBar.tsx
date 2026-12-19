@@ -1,5 +1,6 @@
 "use client";
 
+import { MsIcon } from "@/components/icons/MsIcon";
 import { t } from "@/lib/i18n/core";
 import { rewardTimeline } from "@/lib/rewards";
 import { totalActivityHours } from "@/lib/stats";
@@ -10,60 +11,60 @@ import { ManageRewardsModal } from "./ManageRewards";
 
 const openManage = () => openModal(<ManageRewardsModal />);
 
-/** Rewards ready to claim and the next ones due, each with its own progress bar. */
+/** Reward progress: rewards ready to claim and the next ones due, each with its own bar. */
 export function RewardBar() {
   const rewards = useAppStore((s) => s.rewards);
   const total = useAppStore((s) => totalActivityHours(s.activityLog));
   const { stops } = rewardTimeline(rewards, total);
 
-  if (!stops.length) {
-    // Every reward claimed is a different place from never having set one.
-    const allClaimed = rewards.length > 0;
-    return (
-      <div className="reward-bar">
-        <RewardTitle />
-        <p className="empty-state-sm">
-          {allClaimed
+  return (
+    <section className="ds-section reward-bar">
+      <header className="ds-row ds-row-sm">
+        <h2 className="ds-heading t-label-sm t-caps c-variant">{t("Reward progress")}</h2>
+      </header>
+
+      {stops.length ? (
+        <ul className="ds-list">
+          {stops.map((s, i) => (
+            <li key={s.id ?? `next-${i}`} className="reward-leg ds-col ds-gap-sm">
+              <div className="ds-row ds-row-sm">
+                <span className="t-label-lg c-on-surface">{s.title}</span>
+                <span className="ds-inline-sm">
+                  <span className="t-body-sm c-variant t-num">{s.note}</span>
+                  {s.ready && s.id && (
+                    <button type="button" className="ds-btn ds-btn-primary" onClick={() => claimReward(s.id!)}>{t("Claim")}</button>
+                  )}
+                </span>
+              </div>
+              <div
+                className="ds-track"
+                role="progressbar"
+                aria-label={s.title}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(s.progress)}
+              >
+                {/* A 2% floor, so any progress at all reads as a nub rather than a hairline. */}
+                <div className="ds-track-fill" style={{ width: `${s.progress > 0 ? Math.max(s.progress, 2) : 0}%` }} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="ds-text t-body-md c-variant">
+          {/* Every reward claimed is a different place from never having set one. */}
+          {rewards.length > 0
             ? t("Every reward is claimed. Set a new one to give your next walks a target.")
             : t("No rewards yet. Pick a treat and set how many hours of shooting it costs, to give your next walks a target.")}
         </p>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={openManage}>{t("Set a reward")}</button>
+      )}
+
+      <div>
+        <button type="button" className="ds-btn ds-btn-secondary" onClick={openManage}>
+          <MsIcon name="emoji-events" className="c-secondary" />
+          <span>{stops.length ? t("Manage rewards") : t("Set a reward")}</span>
+        </button>
       </div>
-    );
-  }
-
-  return (
-    <div className="reward-bar">
-      <RewardTitle />
-      <ul className="reward-bar-legend">
-        {stops.map((s, i) => (
-          <li key={s.id ?? `next-${i}`} className="reward-leg">
-            <div className="reward-leg-row">
-              <span className="reward-leg-title">{s.title}</span>
-              <span className="reward-leg-note">{s.note}</span>
-              {s.ready && s.id && (
-                <button type="button" className="btn btn-accent btn-sm" onClick={() => claimReward(s.id!)}>{t("Claim")}</button>
-              )}
-            </div>
-            <div
-              className="reward-leg-track"
-              role="progressbar"
-              aria-label={s.title}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(s.progress)}
-            >
-              {/* A 2% floor, so any progress at all reads as a nub rather than a hairline. */}
-              <div className="reward-leg-fill" style={{ width: `${s.progress > 0 ? Math.max(s.progress, 2) : 0}%` }} />
-            </div>
-          </li>
-        ))}
-      </ul>
-      <button type="button" className="btn btn-ghost btn-sm" onClick={openManage}>{t("Manage rewards")}</button>
-    </div>
+    </section>
   );
-}
-
-function RewardTitle() {
-  return <h2 className="label-caps reward-bar-title">{t("Reward progress")}</h2>;
 }

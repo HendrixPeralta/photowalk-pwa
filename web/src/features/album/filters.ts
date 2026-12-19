@@ -52,6 +52,7 @@ export function matchesFilters(item: AlbumItem, f: AlbumFilters): boolean {
     const haystack = [
       ...item.tags,
       ...(item.notes ?? []).map((n) => n.a),
+      item.note,
       item.exif?.make, item.exif?.model, item.exif?.focalLength, item.exif?.aperture,
       // Labels are stored in English (the filters match on them), so search
       // both the stored word and the one the chip shows.

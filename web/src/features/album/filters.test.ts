@@ -28,6 +28,7 @@ describe("album filters", () => {
     expect(matchesFilters(item, { ...NO_FILTERS, search: " x-t1 " })).toBe(true);
     expect(matchesFilters(item, { ...NO_FILTERS, search: "f/2" })).toBe(true);
     expect(matchesFilters(item, { ...NO_FILTERS, search: "portrait" })).toBe(false);
+    expect(matchesFilters({ ...item, note: "Wait for the ferry" }, { ...NO_FILTERS, search: "ferry" })).toBe(true);
   });
 
   it("finds a label by the word the chip shows in Japanese", () => {

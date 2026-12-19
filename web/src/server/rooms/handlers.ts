@@ -14,6 +14,8 @@
 //   GET    /api/rooms/photos/?id=          the picture         image/jpeg
 //   DELETE /api/rooms/photos/?id=          take down           { room }
 //   POST   /api/rooms/comments/ { photoId, text }              { room }
+//   POST   /api/rooms/markups/?photoId=   marked-up copy (multipart)  201 { room }
+//   GET    /api/rooms/markups/?id=        its picture (by comment id) image/jpeg
 //   POST   /api/rooms/ratings/  { photoId, stars }   rate (null: unrate)  { room }
 //   POST   /api/rooms/likes/    { photoId, liked }   like or unlike       { room }
 //   POST   /api/rooms/notes/  { code, text, tags }             { room }
@@ -23,7 +25,8 @@
 //   POST   /api/rooms/walks/close/ { walkId }       the starter finished { room }
 
 import type { Exif } from "@/lib/exif";
-import { isStars, LIMITS, type PhotoMeta } from "@/lib/rooms/protocol";
+import { isStars, LIMITS, type MarkupMeta, type PhotoMeta } from "@/lib/rooms/protocol";
+import type { StoredBlob } from "../blob";
 import { HttpError, jsonBody, stringField } from "../http";
 import * as service from "./service";
 import type { RoomDeps } from "./service";
@@ -66,24 +69,20 @@ export async function handleRoomsRequest(req: Request, deps: () => Promise<RoomD
       const { picture, meta } = await photoUpload(req);
       return Response.json(await service.addPhoto(await deps(), q("code"), picture, meta), { status: 201 });
     }
-    case "GET /api/rooms/photos": {
-      const stored = await service.readPhoto(await deps(), q("id"));
-      return new Response(stored.stream, {
-        headers: {
-          "content-type": stored.contentType,
-          "content-length": String(stored.size),
-          "x-content-type-options": "nosniff",
-          // A photo never changes under its id; only this person may keep it.
-          "cache-control": "private, max-age=31536000, immutable",
-        },
-      });
-    }
+    case "GET /api/rooms/photos":
+      return pictureResponse(await service.readPhoto(await deps(), q("id")));
     case "DELETE /api/rooms/photos":
       return Response.json({ room: await service.deletePhoto(await deps(), q("id")) });
     case "POST /api/rooms/comments": {
       const body = await jsonBody(req);
       return Response.json({ room: await service.addComment(await deps(), stringField(body, "photoId"), stringField(body, "text")) });
     }
+    case "POST /api/rooms/markups": {
+      const { picture, meta } = await jpegUpload(req);
+      return Response.json({ room: await service.addMarkup(await deps(), q("photoId"), picture, markupMeta(meta)) }, { status: 201 });
+    }
+    case "GET /api/rooms/markups":
+      return pictureResponse(await service.readMarkup(await deps(), q("id")));
     case "POST /api/rooms/ratings": {
       const body = await jsonBody(req);
       const stars = body.stars ?? null;
@@ -125,8 +124,26 @@ export async function handleRoomsRequest(req: Request, deps: () => Promise<RoomD
 /** Some headroom over the photo itself for the form's other parts. */
 const MAX_UPLOAD_REQUEST = 2_000_000;
 
+/** A stored picture. It never changes under its id; only this person may keep it. */
+function pictureResponse(stored: StoredBlob): Response {
+  return new Response(stored.stream, {
+    headers: {
+      "content-type": stored.contentType,
+      "content-length": String(stored.size),
+      "x-content-type-options": "nosniff",
+      "cache-control": "private, max-age=31536000, immutable",
+    },
+  });
+}
+
 /** A posted photo: a JPEG small enough, and its details. */
 export async function photoUpload(req: Request): Promise<{ picture: Blob; meta: PhotoMeta }> {
+  const { picture, meta } = await jpegUpload(req);
+  return { picture, meta: photoMeta(meta) };
+}
+
+/** A multipart upload: a JPEG under the size limit in "photo", and its details as JSON in "meta". */
+async function jpegUpload(req: Request): Promise<{ picture: Blob; meta: unknown }> {
   if (Number(req.headers.get("content-length") ?? 0) > MAX_UPLOAD_REQUEST) throw new HttpError(413, "photo_too_large");
   let form: FormData;
   try {
@@ -146,7 +163,7 @@ export async function photoUpload(req: Request): Promise<{ picture: Blob; meta: 
   } catch {
     throw new HttpError(400, "invalid");
   }
-  return { picture: new Blob([picture], { type: "image/jpeg" }), meta: photoMeta(meta) };
+  return { picture: new Blob([picture], { type: "image/jpeg" }), meta };
 }
 
 const side = (value: unknown) => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= LIMITS.photoSide;
@@ -158,6 +175,13 @@ function photoMeta(raw: unknown): PhotoMeta {
   const note = typeof m.note === "string" ? m.note : "";
   const themeId = typeof m.themeId === "string" && m.themeId.length <= LIMITS.themeId ? m.themeId : null;
   return { note, width: m.width as number, height: m.height as number, exif: sanitizeExif(m.exif), themeId };
+}
+
+function markupMeta(raw: unknown): MarkupMeta {
+  if (!raw || typeof raw !== "object") throw new HttpError(400, "invalid");
+  const m = raw as Record<string, unknown>;
+  if (!side(m.width) || !side(m.height)) throw new HttpError(400, "invalid");
+  return { note: typeof m.note === "string" ? m.note : "", width: m.width as number, height: m.height as number };
 }
 
 const EXIF_TEXT = ["make", "model", "aperture", "shutter", "iso", "focalLength", "dateTaken"] as const;

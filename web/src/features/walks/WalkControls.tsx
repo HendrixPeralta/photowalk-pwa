@@ -1,28 +1,47 @@
 "use client";
 
-import { Icon } from "@/components/icons/Icon";
+import { usePathname } from "next/navigation";
+import { MsIcon } from "@/components/icons/MsIcon";
 import { t } from "@/lib/i18n/core";
-import type { ActiveWalk } from "@/state/types";
-import { finishWalk, pauseWalk, resumeWalk } from "./actions";
+import { viewForPath } from "@/routes";
+import { useAppStore } from "@/state/appStore";
+import { finishWalk, pauseWalk, requestDiscardWalk, resumeWalk } from "./actions";
 
-/** Pause or resume (icon only), and finish. On Live Walk, and on Walks while a walk is open. */
-export function WalkControls({ walk, className = "" }: { walk: ActiveWalk; className?: string }) {
+/**
+ * The open walk's action dock, above the tabs on Walks and Live Walk: pause
+ * or resume, Finish Walk, and discard. Only once Start shooting is tapped; a
+ * walk still on its brief isn't under way.
+ */
+export function WalkDock() {
+  const view = viewForPath(usePathname());
+  const walk = useAppStore((s) => (s.activeWalk?.startedAt ? s.activeWalk : null));
+  if (!walk || (view !== "walks" && view !== "hud")) return null;
   const paused = Boolean(walk.pausedAt);
+
   return (
-    <div className={`hud-footer-row ${className}`.trim()}>
+    <div className="walk-dock">
       <button
         type="button"
-        className="btn btn-primary hud-pause"
+        className="ds-btn ds-btn-secondary ds-btn-icon"
         // A group walk keeps one clock for everyone.
-        disabled={!walk.startedAt || Boolean(walk.group?.walkId)}
+        disabled={Boolean(walk.group?.walkId)}
         aria-label={paused ? t("Resume Walk") : t("Pause Walk")}
         title={paused ? t("Resume Walk") : t("Pause Walk")}
         onClick={paused ? resumeWalk : pauseWalk}
       >
-        <Icon name={paused ? "play" : "pause"} />
+        <MsIcon name={paused ? "play-arrow" : "pause"} />
       </button>
-      <button type="button" className="btn btn-danger-solid" onClick={() => finishWalk(false)}>
+      <button type="button" className="ds-btn ds-btn-primary" onClick={() => finishWalk(false)}>
         {t("Finish Walk")}
+      </button>
+      <button
+        type="button"
+        className="ds-btn ds-btn-danger ds-btn-icon"
+        aria-label={t("Discard Walk")}
+        title={t("Discard Walk")}
+        onClick={requestDiscardWalk}
+      >
+        <MsIcon name="delete" />
       </button>
     </div>
   );

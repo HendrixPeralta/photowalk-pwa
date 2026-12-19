@@ -3,7 +3,7 @@ import { albumRecord } from "@/lib/analysis/album";
 import { getData, update, useAppStore } from "@/state/appStore";
 import { defaultState } from "@/state/defaults";
 import { useToasts } from "@/state/ui";
-import { clearStarterAlbum, deleteReference, maybeSeedStarterAlbum, STARTER_PHOTOS } from "./references";
+import { clearStarterAlbum, deleteReference, maybeSeedStarterAlbum, NOTE_MAX, STARTER_PHOTOS, updateReferenceInfo } from "./references";
 
 const stored = new Set<string>();
 vi.mock("@/lib/db", () => ({
@@ -83,5 +83,36 @@ describe("deleting a reference", () => {
     expect(getData().album).toHaveLength(STARTER_PHOTOS.length - 1);
     expect(stored.has(first.imageId)).toBe(false);
     expect(useToasts.getState().toasts.map((x) => x.message)).toEqual(["Removed from Reference Album."]);
+  });
+});
+
+describe("editing a reference's tags and note", () => {
+  const add = () => {
+    const record = albumRecord({ imageId: "img-1", width: 10, height: 10, avgLum: 100, palette: [], exif: null, tags: ["old"] });
+    update((d) => { d.album.unshift(record); });
+    return record.id;
+  };
+
+  it("replaces the tags, trimmed and without repeats, and keeps the note", () => {
+    const id = add();
+    updateReferenceInfo(id, { tags: " bridge, sunset ,, bridge ", note: "  Shot from the east end.\n" });
+    const item = getData().album[0];
+    expect(item.tags).toEqual(["bridge", "sunset"]);
+    expect(item.note).toBe("Shot from the east end.");
+    expect(useToasts.getState().toasts.map((t) => t.message)).toEqual(["Reference updated."]);
+  });
+
+  it("clears both when they're emptied, and caps a long note", () => {
+    const id = add();
+    updateReferenceInfo(id, { tags: " , ", note: "   " });
+    expect(getData().album[0]).toMatchObject({ tags: [], note: null });
+    updateReferenceInfo(id, { tags: "", note: "x".repeat(NOTE_MAX + 50) });
+    expect(getData().album[0].note).toHaveLength(NOTE_MAX);
+  });
+
+  it("does nothing for a reference that was deleted meanwhile", () => {
+    updateReferenceInfo("gone", { tags: "a", note: "b" });
+    expect(getData().album).toEqual([]);
+    expect(useToasts.getState().toasts).toEqual([]);
   });
 });

@@ -7,9 +7,9 @@ import { defaultState } from "@/state/defaults";
 import { closeModal, useModal, useToasts } from "@/state/ui";
 import {
   beginShooting, finishWalk, goLive, launchIfRequested, launchWalk, pauseWalk, putThemeOnHand,
-  removeSavedTheme, restoreActiveWalk, resumeWalk, setChallengeChecked, setGuidedDuration, setMode, tickWalk,
+  removeSavedTheme, requestDiscardWalk, restoreActiveWalk, resumeWalk, setChallengeChecked, setGuidedDuration, setMode, tickWalk,
 } from "./actions";
-import { ConfirmCompleteModal, ConfirmHoursModal } from "./modals/FinishModals";
+import { ConfirmCompleteModal, ConfirmDiscardModal, ConfirmHoursModal } from "./modals/FinishModals";
 import { WalkBriefModal } from "./modals/WalkBrief";
 import { WalkSummaryModal } from "./modals/WalkSummary";
 import { challengesFor, CHALLENGES_PER_WALK, useWalkUi, walkTheme } from "./walkUi";
@@ -238,6 +238,39 @@ describe("finishing", () => {
     modalProps().onConfirm(1.5);
     expect(getData().walkHistory[0].hours).toBe(1.5);
     expect(modal()!.element.type).toBe(WalkSummaryModal);
+  });
+
+  it("discards a walk started by mistake without logging anything", () => {
+    startShooting();
+    update((d) => {
+      d.activeWalk!.frames = [{ id: "f1", imageId: "img1", index: 1, at: START.getTime(), label: "", exposure: "", exif: null, fix: null }];
+      d.frameLog[localDateKey(START)] = 3;
+    });
+    vi.setSystemTime(START.getTime() + MIN);
+    requestDiscardWalk();
+    expect(modal()!.element.type).toBe(ConfirmDiscardModal);
+    expect(modalProps().photos).toBe(1);
+    modalProps().onConfirm();
+
+    const data = getData();
+    expect(data.activeWalk).toBeNull();
+    expect(data.walkHistory).toEqual([]);
+    expect(data.lastWalk).toBeNull();
+    expect(data.activityLog).toEqual({});
+    expect(data.frameLog[localDateKey(START)]).toBe(2);
+    expect(data.profile).toMatchObject({ walksCompleted: 0, streak: 0 });
+    expect(useWalkUi.getState().theme).toBeNull();
+    expect(modal()).toBeNull();
+    // Discarding closed the confirmation, so its "still walking" note didn't show.
+    expect(toasts()).toEqual(["Walk discarded."]);
+  });
+
+  it("asks before discarding, and backing out keeps walking", () => {
+    startShooting();
+    requestDiscardWalk();
+    closeModal();
+    expect(toasts()).toEqual(["Still on your walk."]);
+    expect(getData().activeWalk).not.toBeNull();
   });
 
   it("doesn't bank a walk another tab already finished", () => {

@@ -1,5 +1,10 @@
 import { getDateLocale, t } from "./i18n/core";
 
+/** "bridge, sunset , " -> ["bridge", "sunset"]: comma separated, trimmed, empties dropped. */
+export function parseTags(text: string): string[] {
+  return text.split(",").map((tag) => tag.trim()).filter(Boolean);
+}
+
 export function uid(): string {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
   return "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36);

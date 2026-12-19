@@ -69,6 +69,8 @@ export interface AlbumItem {
   seedName?: string;
   /** Study-checklist answers. */
   notes?: { q: string; a: string }[] | null;
+  /** The person's own note on the photo, edited from the Album. */
+  note?: string | null;
 }
 
 /** A GPS reading. */

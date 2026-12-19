@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./fixtures";
 
 const SCREENS = [
-  { path: "/", title: "Walks" },
+  { path: "/", title: "Walks & Activity" },
   { path: "/live/", title: "Live Walk" },
   { path: "/analysis/", title: "Analysis" },
   { path: "/album/", title: "Album" },

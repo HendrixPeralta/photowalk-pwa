@@ -51,7 +51,7 @@ export function ModalHost() {
     } else {
       card.removeAttribute("aria-labelledby");
     }
-    focusFirst(card, { skip: ".modal-close" });
+    focusFirst(card, { skip: ".modal-close, .ds-dialog-close" });
   }, [current]);
 
   // A screen change takes the pop-up with it. A layout effect, so it runs
@@ -68,12 +68,19 @@ export function ModalHost() {
 
   return (
     <div
-      className={`modal-root${current.alert ? " modal-root-alert" : ""}`}
+      className={`modal-root${current.alert ? " modal-root-alert" : ""}${current.bare ? " modal-root-bare" : ""}`}
       onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}
     >
-      <div ref={cardRef} className="modal-card" role="dialog" aria-modal="true" tabIndex={-1} key={current.id}>
-        {/* An alert is answered with its own buttons (or Escape, or a tap outside). */}
-        {!current.alert && (
+      <div
+        ref={cardRef}
+        className={`modal-card${current.bare ? ` ds-dialog${current.alert ? " ds-dialog-sm" : ""}` : ""}`}
+        role="dialog"
+        aria-modal="true"
+        tabIndex={-1}
+        key={current.id}
+      >
+        {/* An alert is answered with its own buttons (or Escape, or a tap outside); a bare one brings its own. */}
+        {!current.alert && !current.bare && (
           <button type="button" className="modal-close" aria-label={t("Close")} onClick={closeModal}>&times;</button>
         )}
         {current.element}
