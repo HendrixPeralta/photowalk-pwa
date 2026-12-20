@@ -19,7 +19,7 @@ import { openDrawer, openModal, showToast } from "@/state/ui";
 const VIEW_ICONS: Partial<Record<View, SymbolName>> = {
   walks: "explore",
   hud: "photo-camera",
-  analyze: "grid-view",
+  analyze: "image-search",
   album: "photo-library",
 };
 

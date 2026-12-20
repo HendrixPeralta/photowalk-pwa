@@ -113,7 +113,7 @@ export function WalkSummaryModal({ record, frames, auto, unlocked, milestones }:
       <footer className="ds-dialog-foot">
         <div className="ds-row ds-row-sm">
           <button type="button" className="ds-btn ds-btn-primary ds-grow" data-track="walk-summary.analyze-photo" onClick={() => openModal(<FramePickerModal frames={frames} />)}>
-            <MsIcon name="auto-awesome" />
+            <MsIcon name="image-search" />
             <span>{t("Analyze your best shots")}</span>
           </button>
           <button type="button" className="ds-btn ds-btn-secondary ds-btn-icon" aria-label={t("Share your shots")} data-track="walk-summary.share" onClick={share}>

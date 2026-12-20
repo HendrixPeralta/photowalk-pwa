@@ -163,7 +163,7 @@ function ViewerToolbar({ room, photo, isMine, canAnalyze }: { room: RoomSnapshot
               openAnalysis({ imageId: roomImageId(photo.id), exif: photo.exif, author }, "room");
             }}
           >
-            <MsIcon name="grid-view" />
+            <MsIcon name="image-search" />
           </button>
         )}
         <button
