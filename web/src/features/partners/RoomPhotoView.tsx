@@ -597,7 +597,7 @@ export function RoomComposer() {
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      <button type="submit" className="ds-btn ds-btn-primary" disabled={!canPost}>{t("Post")}</button>
+      <button type="submit" className="ds-btn ds-btn-ghost room-post" disabled={!canPost}>{t("Post")}</button>
     </form>
   );
 }

@@ -3651,6 +3651,10 @@ button.room-stat { cursor: pointer; }
 }
 .room-thread .room-comment-meta { margin: 0; }
 .room-thread .room-comment > .ds-col { flex: 1; min-width: 0; }
+/* Post as plain accent text beside the box, not a filled button. */
+.room-post { padding: 0 8px; color: var(--md-secondary); font-weight: 700; }
+.room-post:hover:not(:disabled) { background: none; color: var(--md-secondary); opacity: 0.85; }
+.room-post:disabled { color: var(--md-on-surface-variant); }
 /* The heart at a comment's end, as on a social feed: the count under it. */
 .room-comment-like {
   flex: none;
