@@ -169,7 +169,7 @@ function ShotStrip({ exif }: { exif: Exif | null }) {
 
 /**
  * The strip over the photo: the composition guide as a picker, Rotate or Flip
- * when the guide has them, then save, share, send to room and export.
+ * when the guide has them, then save, share (or download) and send to room.
  */
 function GuideToolbar({ overlay }: { overlay: Overlay }) {
   const updating = useAnalysis((s) => Boolean(s.albumItemId));
@@ -187,9 +187,8 @@ function GuideToolbar({ overlay }: { overlay: Overlay }) {
           label={updating ? t("Update Reference") : t("Save to Reference Album")}
           onClick={() => openModal(<SaveTagsModal updating={updating} />)}
         />
-        <ToolIcon name="share" label={t("Share to apps")} onClick={() => shareToApps("share")} />
+        <ToolIcon name="share" label={t("Share to apps")} onClick={shareToApps} />
         <ToolIcon name="near-me" label={t("Share to Room")} onClick={shareToRoom} />
-        <ToolIcon name="ios-share" label={t("Export")} onClick={() => shareToApps("download")} />
       </div>
     </div>
   );
@@ -256,9 +255,9 @@ function shareToRoom(): void {
 
 /**
  * The open photo as it is, with the guide drawn on, or as the breakdown
- * sheet: to other apps through the share sheet, or (Export) saved to the device.
+ * sheet: to other apps through the share sheet, or saved to the device.
  */
-function shareToApps(mode: "share" | "download"): void {
+function shareToApps(): void {
   const { frame, exif, overlay } = useAnalysis.getState();
   if (!frame) return;
   const choices: ShareChoice[] = [
@@ -278,7 +277,7 @@ function shareToApps(mode: "share" | "download"): void {
       exif,
     }),
   });
-  openModal(<ShareImageModal choices={choices} mode={mode} />);
+  openModal(<ShareImageModal choices={choices} />);
 }
 
 /** Asks for tags before the photo goes into the Reference Album. */

@@ -155,11 +155,17 @@ test("a picked photo is analyzed and saved to the album", async ({ page }) => {
   await expect(dialog(page).getByPlaceholder("Tags, comma separated (e.g. bridge, sunset)")).toHaveValue("sea, people");
 });
 
-test("the summary downloads, and Share to Room goes to Partners", async ({ page }) => {
+test("Share to apps can also save the photo, and Share to Room goes to Partners", async ({ page }) => {
+  await stubShareSheet(page);
   await openSample(page);
+  await page.getByRole("button", { name: "Share to apps" }).click();
+  await dialog(page).getByRole("button", { name: "Breakdown", exact: true }).click();
+  await expect(dialog(page).getByRole("img", { name: "What will be shared" })).toBeVisible();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download Summary" }).click();
+  await dialog(page).getByRole("button", { name: "Save", exact: true }).click();
   expect((await download).suggestedFilename()).toMatch(/^photoeye_breakdown_\d{8}_\d{6}\.jpg$/);
+  await expect(dialog(page)).toBeHidden();
+  expect(await sharedSoFar(page)).toEqual([]);
 
   await page.getByRole("button", { name: "Share to Room" }).click();
   await expect(page).toHaveURL(/\/partners\/$/);

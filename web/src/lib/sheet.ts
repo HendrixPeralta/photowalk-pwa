@@ -13,7 +13,6 @@ import type { HistogramBin } from "./analysis/histogram";
 import { byLightness } from "./color";
 import type { Exif } from "./exif";
 import { canvasToBlob } from "./image";
-import { downloadFile } from "./share";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -192,16 +191,4 @@ export async function renderBreakdownSheet(spec: BreakdownSpec): Promise<File> {
 export function fileStamp(date: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}_${p(date.getHours())}${p(date.getMinutes())}${p(date.getSeconds())}`;
-}
-
-/** Builds the sheet and starts its download. Resolves true once the download has started. */
-export async function exportBreakdownSheet(spec: BreakdownSpec): Promise<boolean> {
-  try {
-    const file = await renderBreakdownSheet(spec);
-    downloadFile(file, file.name);
-    return true;
-  } catch (err) {
-    console.warn("PhotoEYE: could not build the sheet.", err);
-    return false;
-  }
 }
