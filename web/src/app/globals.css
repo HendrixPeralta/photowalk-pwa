@@ -745,7 +745,6 @@ p.market-challenges { padding-left: 0; }
 .challenge-item input { flex-shrink: 0; margin-top: 3px; width: 16px; height: 16px; accent-color: var(--accent); }
 
 /* The theme builder page: own challenges first, then the filterable picklist. */
-.theme-editor-back { margin-top: 12px; }
 .theme-editor .subsection-title { margin: 0; }
 .theme-editor > .subsection-title { margin: 18px 0 8px; }
 .theme-editor .reward-form { flex-wrap: nowrap; }
@@ -2220,8 +2219,8 @@ body:has(.walk-fab-menu) .toast-root { z-index: 18; }
   opacity: 0.8;
 }
 
-.partners-back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 12px; padding-left: 6px; }
-.partners-back svg { width: 16px; height: 16px; }
+/* A screen's own way back: a plain arrow, no fill, lined up with the content edge. */
+.screen-back { margin: 0 0 8px -8px; }
 
 /* --- Analysis: diagnostic notes ------------------------------------------ */
 .diag-note {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { MsIcon } from "@/components/icons/MsIcon";
 import { ToolHelpBody } from "@/features/toolhelp/ToolHelp";
 import { TOOL_KEYS, toolHelp, type ToolKey } from "@/features/toolhelp/content";
 import { t } from "@/lib/i18n/core";
@@ -39,11 +40,8 @@ export function TutorialsScreen() {
     const info = toolHelp(open);
     return (
       <section className="view" data-view="learn">
-        <button type="button" className="btn btn-ghost btn-sm partners-back" onClick={() => show(null)}>
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M15 6l-6 6 6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          {t("Back")}
+        <button type="button" className="ds-btn ds-btn-ghost ds-btn-icon screen-back" aria-label={t("Back")} title={t("Back")} onClick={() => show(null)}>
+          <MsIcon name="arrow-back" />
         </button>
         <article className="theme-card tutorial-article">
           <h2 className="tutorial-title">{info.article}</h2>

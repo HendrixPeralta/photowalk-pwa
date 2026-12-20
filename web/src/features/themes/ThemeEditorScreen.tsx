@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { MsIcon } from "@/components/icons/MsIcon";
 import { isRunningWalkTheme, putThemeOnHand } from "@/features/walks/actions";
 import { useWalkUi } from "@/features/walks/walkUi";
 import { allChallenges, themeById, themes, type Theme } from "@/lib/content/themes";
@@ -114,7 +115,9 @@ export function ThemeEditorScreen({ themeId, fromWalk }: { themeId: string | nul
 
   return (
     <section className="view theme-editor" data-view="themes">
-      <button type="button" className="btn btn-ghost btn-sm theme-editor-back" onClick={leave}>{t("Back")}</button>
+      <button type="button" className="ds-btn ds-btn-ghost ds-btn-icon screen-back" aria-label={t("Back")} title={t("Back")} onClick={leave}>
+        <MsIcon name="arrow-back" />
+      </button>
       <h2 className="section-title">{existing ? t("Edit Theme") : t("Build a Custom Theme")}</h2>
       {isBuiltIn && <p className="muted">{t("This saves as a new custom theme. The original stays as it was.")}</p>}
       <input

@@ -117,7 +117,7 @@ export function RoomPhotoHeader() {
   return (
     <>
       <div className="ds-inline-sm topbar-lead">
-        <button type="button" className="ds-btn ds-btn-secondary ds-btn-icon" aria-label={t("Back to Room")} onClick={closeRoomPhoto}>
+        <button type="button" className="ds-btn ds-btn-ghost ds-btn-icon" aria-label={t("Back to Room")} onClick={closeRoomPhoto}>
           <MsIcon name="arrow-back" />
         </button>
         {room && photo && (

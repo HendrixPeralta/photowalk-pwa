@@ -75,7 +75,7 @@ export function TopBar() {
       <div className="ds-inline-sm topbar-lead">
         {/* The room opens from Live Walk or a room block, so it gets a way back. */}
         {view === "share" && (
-          <button type="button" className="ds-btn ds-btn-secondary ds-btn-icon" aria-label={t("Back")} onClick={goBack}>
+          <button type="button" className="ds-btn ds-btn-ghost ds-btn-icon" aria-label={t("Back")} onClick={goBack}>
             <MsIcon name="arrow-back" />
           </button>
         )}
