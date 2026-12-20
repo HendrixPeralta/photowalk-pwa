@@ -77,7 +77,7 @@ test("filters and search narrow the album", async ({ page }) => {
   const portraits = await thumbs(page).count();
   expect(portraits).toBeGreaterThan(0);
   expect(portraits).toBeLessThan(6);
-  await expect(thumbs(page).first()).toContainText("Portrait");
+  await expect(thumbs(page).first()).toHaveAccessibleName("Portrait");
 
   // Filters survive a trip to another tab.
   await page.getByRole("link", { name: "Walks", exact: true }).click();

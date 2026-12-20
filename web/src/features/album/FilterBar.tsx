@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
+import { Popover } from "@/components/Popover";
 import { Icon } from "@/components/icons/Icon";
 import { MsIcon } from "@/components/icons/MsIcon";
 import { t } from "@/lib/i18n/core";
@@ -46,38 +47,6 @@ const FILTERS: { key: FilterKey; name: () => string; options: () => [string, str
 ];
 
 const byKey = (key: FilterKey) => FILTERS.find((f) => f.key === key)!;
-
-/**
- * A menu hanging off its button. Closes on Escape (handing focus back to the
- * button) or on a press anywhere outside it.
- */
-function Popover({ open, onClose, anchor, children }: { open: boolean; onClose: () => void; anchor: ReactNode; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      onClose();
-      ref.current?.querySelector<HTMLButtonElement>("button")?.focus();
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose]);
-
-  return (
-    <div className="filter-pop" ref={ref}>
-      {anchor}
-      {open && <div className="filter-menu" role="menu">{children}</div>}
-    </div>
-  );
-}
 
 /** One filter in the bar: shows its value, and opens to change it, switch it off, or remove it. */
 function FilterPill({ filterKey, open, setOpen }: { filterKey: FilterKey; open: boolean; setOpen: (open: boolean) => void }) {

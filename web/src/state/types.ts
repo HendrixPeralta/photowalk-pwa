@@ -71,6 +71,14 @@ export interface AlbumItem {
   notes?: { q: string; a: string }[] | null;
   /** The person's own note on the photo, edited from the Album. */
   note?: string | null;
+  /** Who took the photo, when it was saved from someone else's shot in a room. */
+  author?: PhotoAuthor | null;
+}
+
+/** A room member whose photo was saved to the Album: their name and Google photo. */
+export interface PhotoAuthor {
+  name: string;
+  image: string | null;
 }
 
 /** A GPS reading. */

@@ -1158,6 +1158,28 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
   white-space: nowrap;
 }
 
+/* The Album screen's grid reads like a profile grid: edge to edge, square
+   tiles split by hairline gaps, no frames or labels. Pickers in dialogs keep
+   the framed tiles above. */
+.view .album-grid {
+  gap: 2px;
+  margin-inline: -16px;
+}
+.view .album-grid .album-thumb {
+  border: 0;
+  border-radius: 0;
+}
+.album-thumb-author {
+  position: absolute;
+  top: 6px; right: 6px;
+  display: flex;
+}
+.album-thumb-author .profile-avatar {
+  width: 24px; height: 24px;
+  font-size: 0.7rem;
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(0,0,0,0.45);
+}
+
 /* Share */
 .room-header {
   display: flex;
@@ -1619,7 +1641,7 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
 .toast-root {
   position: fixed;
   left: 50%;
-  bottom: 84px;
+  bottom: 64px;
   transform: translateX(-50%);
   width: min(90vw, 420px);
   display: flex;
@@ -2910,17 +2932,11 @@ a.drawer-item { text-decoration: none; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  /* Icons only: a 48px tile keeps a full-size touch target. */
+  height: 48px;
   min-width: 0;
-  padding: 4px 0;
   border-radius: 10px;
   color: var(--md-on-surface-variant);
-  font-family: var(--font-display);
-  font-size: 12px;
-  line-height: 14px;
-  letter-spacing: 0.6px;
-  font-weight: 600;
-  white-space: nowrap;
   text-decoration: none;
   transition: color 100ms ease-out;
 }
@@ -2929,18 +2945,18 @@ a.drawer-item { text-decoration: none; }
 /* The open walk's tell on the Live Walk tab. */
 .nav-btn .nav-live {
   position: absolute;
-  top: 4px;
+  top: 10px;
   left: calc(50% + 8px);
   width: 6px; height: 6px;
   border-radius: 50%;
   background: var(--md-secondary);
   animation: nav-pulse 1.6s ease-in-out infinite;
 }
-body:has(:is(.walk-dock, .analysis-dock, .room-dock)) .toast-root { bottom: calc(84px + 69px); }
+body:has(:is(.walk-dock, .analysis-dock, .room-dock)) .toast-root { bottom: calc(64px + 69px); }
 /* The page scrolls under the pinned footer, so scrolling something into view
    (focus, find, scrollIntoView) stops short of it rather than hiding it there. */
-html:has(.app-footer) { scroll-padding-bottom: 84px; }
-html:has(:is(.walk-dock, .analysis-dock, .room-dock)) { scroll-padding-bottom: calc(84px + 69px); }
+html:has(.app-footer) { scroll-padding-bottom: 64px; }
+html:has(:is(.walk-dock, .analysis-dock, .room-dock)) { scroll-padding-bottom: calc(64px + 69px); }
 
 /* The + that starts a walk: a white primary, in the design's rounding. */
 .walk-fab { border-radius: 16px; background: var(--md-primary); color: var(--md-on-primary); }
@@ -3111,15 +3127,50 @@ html:has(:is(.walk-dock, .analysis-dock, .room-dock)) { scroll-padding-bottom: c
   gap: 4px;
   min-width: 0;
   height: 40px;
-  padding-right: 8px;
+  padding: 0 8px 0 0;
+  background: none;
+  border: 0;
+  font: inherit;
   color: var(--md-on-surface);
   cursor: pointer;
 }
-.ds-guide:hover { color: var(--md-primary); }
+.ds-guide:hover, .ds-guide[aria-expanded="true"] { color: var(--md-primary); }
 .ds-guide-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The native picker lies over the label, invisible, so a tap opens it. */
-.ds-guide select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
-.ds-guide:has(select:focus-visible) { outline: 2px solid var(--md-secondary); outline-offset: 2px; border-radius: 6px; }
+.ds-guide:focus-visible { outline: 2px solid var(--md-secondary); outline-offset: 2px; border-radius: 6px; }
+.ds-toolbar-left .filter-pop { min-width: 0; }
+/* The guide picker's menu, in the redesign's colours: a quiet caps title, the
+   guide in use on a raised row with an amber check. */
+.guide-menu {
+  min-width: 220px;
+  padding: 6px;
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.guide-menu .filter-menu-title {
+  margin: 6px 10px 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--md-outline-variant);
+  color: var(--md-on-surface-variant);
+  letter-spacing: 0.08em;
+}
+.guide-menu .filter-menu-item {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--md-on-surface-variant);
+  font-family: var(--font-display);
+  font-size: 15px;
+}
+.guide-menu .filter-menu-item:hover,
+.guide-menu .filter-menu-item:focus-visible { background: var(--md-surface-container-high); color: var(--md-on-surface); }
+.guide-menu .filter-menu-item[aria-checked="true"] {
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+  font-weight: 600;
+}
+.guide-menu .filter-menu-item svg { width: 18px; height: 18px; color: var(--md-secondary); }
 .ds-photo .compare-strip { gap: 0; }
 .ds-photo .compare-pane { background: var(--md-surface-container-lowest); }
 .ds-photo .canvas-stack { border-radius: 0; background: var(--md-surface-container-lowest); }

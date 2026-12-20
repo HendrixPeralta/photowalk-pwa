@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { Popover } from "@/components/Popover";
 import { MsIcon } from "@/components/icons/MsIcon";
 import type { SymbolName } from "@/components/icons/symbols";
 import { useRedrawOnResize } from "@/components/useRedrawOnResize";
@@ -167,8 +168,7 @@ function ShotStrip({ exif }: { exif: Exif | null }) {
 }
 
 /**
- * The strip over the photo: the composition guide as a picker (a native
- * select laid over the label, so phones get their own wheel), Rotate or Flip
+ * The strip over the photo: the composition guide as a picker, Rotate or Flip
  * when the guide has them, then save, share, send to room and export.
  */
 function GuideToolbar({ overlay }: { overlay: Overlay }) {
@@ -177,19 +177,7 @@ function GuideToolbar({ overlay }: { overlay: Overlay }) {
   return (
     <div className="ds-toolbar">
       <div className="ds-inline ds-toolbar-left">
-        <label className="ds-guide">
-          <MsIcon name="grid-on" className="c-secondary" />
-          <span className="ds-guide-label t-label-lg">{overlayLabel(overlay.type)}</span>
-          <MsIcon name="expand-more" className="c-variant" />
-          <select
-            id="overlaySelect"
-            aria-label={t("Composition guide")}
-            value={overlay.type}
-            onChange={(e) => setOverlayType(e.target.value as OverlayType)}
-          >
-            {OVERLAY_TYPES.map((type) => <option key={type} value={type}>{overlayLabel(type)}</option>)}
-          </select>
-        </label>
+        <GuidePicker type={overlay.type} />
         {ROTATABLE_OVERLAYS.includes(overlay.type) && <ToolIcon name="rotate-right" label={t("Rotate")} onClick={rotateOverlay} />}
         {FLIPPABLE_OVERLAYS.includes(overlay.type) && <ToolIcon name="swap-horiz" label={t("Flip")} onClick={flipOverlay} />}
       </div>
@@ -204,6 +192,51 @@ function GuideToolbar({ overlay }: { overlay: Overlay }) {
         <ToolIcon name="ios-share" label={t("Export")} onClick={() => shareToApps("download")} />
       </div>
     </div>
+  );
+}
+
+/** The guide's name as a button; it opens a menu of every guide, the one in use checked. */
+function GuidePicker({ type }: { type: OverlayType }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover
+      open={open}
+      onClose={() => setOpen(false)}
+      menuClassName="guide-menu"
+      anchor={
+        <button
+          type="button"
+          className="ds-guide"
+          aria-label={t("Composition guide: {guide}", { guide: overlayLabel(type) })}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <MsIcon name="grid-on" className="c-secondary" />
+          <span className="ds-guide-label t-label-lg">{overlayLabel(type)}</span>
+          <MsIcon name="expand-more" className="c-variant" />
+        </button>
+      }
+    >
+      <p className="filter-menu-title">{t("Composition guide")}</p>
+      {OVERLAY_TYPES.map((v) => (
+        <button
+          key={v}
+          type="button"
+          role="menuitemradio"
+          aria-checked={v === type}
+          className="filter-menu-item"
+          autoFocus={v === type}
+          onClick={() => {
+            setOverlayType(v);
+            setOpen(false);
+          }}
+        >
+          <span>{overlayLabel(v)}</span>
+          {v === type && <MsIcon name="check" />}
+        </button>
+      ))}
+    </Popover>
   );
 }
 
