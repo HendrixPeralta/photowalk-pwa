@@ -111,6 +111,8 @@ export interface RoomComment {
   ts: number;
   /** A marked-up copy of the photo, posted as feedback. Missing on text comments and older servers. */
   image?: CommentImage | null;
+  /** Hearts on the comment. Missing from rooms cached before comment likes existed. */
+  likes?: RoomLikes;
 }
 
 /**

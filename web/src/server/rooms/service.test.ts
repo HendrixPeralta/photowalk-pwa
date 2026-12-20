@@ -175,6 +175,20 @@ describe("who may do what", () => {
     await expect(rooms.deleteComment(as("mia"), markup.id)).rejects.toMatchObject({ status: 404 });
   });
 
+  it("lets members heart any comment once, and take it back", async () => {
+    const room = await roomWith("ken");
+    const { photo } = await rooms.addPhoto(as("ken"), room.code, JPEG(), META);
+    const [comment] = (await rooms.addComment(as("ken"), photo.id, "Lovely light")).photos[0].comments;
+    expect(comment.likes).toEqual({ count: 0, mine: false });
+    await rooms.likeComment(as("ana"), comment.id, true);
+    await rooms.likeComment(as("ana"), comment.id, true);
+    const seenByKen = await rooms.likeComment(as("ken"), comment.id, true);
+    expect(seenByKen.photos[0].comments[0].likes).toEqual({ count: 2, mine: true });
+    const back = await rooms.likeComment(as("ana"), comment.id, false);
+    expect(back.photos[0].comments[0].likes).toEqual({ count: 1, mine: false });
+    await expect(rooms.likeComment(as("mia"), comment.id, true)).rejects.toMatchObject({ status: 403 });
+  });
+
   it("hands a photo's picture only to members", async () => {
     const room = await roomWith("ken");
     const { photo } = await rooms.addPhoto(as("ken"), room.code, JPEG(), META);

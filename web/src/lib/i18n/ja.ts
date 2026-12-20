@@ -762,6 +762,7 @@ const ja: Record<string, string> = {
   "Take down this photo?": "この写真を削除しますか？",
   "Delete": "削除",
   "Comment": "コメント",
+  "Like this comment": "このコメントにいいね",
   "Press and hold for options": "長押しでメニューを開きます",
   "Rate this photo": "この写真を評価",
   "1 star": "星1つ",

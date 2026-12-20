@@ -74,7 +74,11 @@ test("a shared shot opens full screen, takes comments, opens in Analysis, and it
   await expect(page.locator(".room-thread .room-comment")).toHaveText(new RegExp(`${TEST_USER.name}.*Lovely light`));
   await expect(box).toHaveValue("");
   await expect(page.getByLabel("1 comment")).toBeVisible();
-  // My own comment can go again from its menu (a long press on a phone, a right click here).
+  // My own comment can be liked, and it can go again from its menu
+  // (a long press on a phone, a right click here).
+  await page.getByRole("button", { name: "Like this comment" }).click();
+  await expect(page.getByRole("button", { name: "Like this comment" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".room-comment-like")).toHaveText("1");
   await page.locator(".room-thread .room-comment").click({ button: "right" });
   await expect(page.locator(".comment-menu-lifted")).toContainText("Lovely light");
   await page.keyboard.press("Escape");
@@ -227,9 +231,12 @@ test("a member draws on a shared shot, and the marked-up copy posts as feedback 
   await expect(aki.locator(".split-pane")).toHaveCount(1);
   await aki.locator(".split-pane-photo").first().click();
   await expect(aki.locator(".room-thread .room-comment-image img")).toHaveAttribute("src", /^blob:/, POLL);
-  // Ken's comment is his to delete, not Aki's.
+  // Ken's comment is his to delete, not Aki's; but Aki can like it, and Ken sees that.
   await aki.locator(".room-thread .room-comment").click({ button: "right" });
   await expect(aki.getByRole("menu")).toHaveCount(0);
+  await aki.getByRole("button", { name: "Like this comment" }).click();
+  await expect(aki.locator(".room-comment-like")).toHaveText("1");
+  await expect(ken.locator(".room-comment-like")).toHaveText("1", POLL);
 
   expect(errors).toEqual([]);
 });

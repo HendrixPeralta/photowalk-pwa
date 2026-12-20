@@ -22,7 +22,7 @@ import { initialsOf, likesOf, personName, ratingOf, settingsOf } from "./debrief
 import { CommentMenu, useLongPress } from "./CommentMenu";
 import { drawStrokes, FULL_CROP, renderMarkup, type Point } from "./markup";
 import { ensureRoomImage, roomImageId, useMarkupUrl, useRoomPhotoUrl } from "./roomImages";
-import { addComment, deleteComment, deletePhoto, likePhoto, postMarkup, ratePhoto } from "./rooms";
+import { addComment, deleteComment, deletePhoto, likeComment, likePhoto, postMarkup, ratePhoto } from "./rooms";
 import { useCurrentRoom } from "./roomStore";
 import { closeRoomPhoto, PEN, resetRoomViewer, useRoomViewer } from "./viewer";
 
@@ -463,7 +463,34 @@ function CommentRow({ room, comment, mine, onView, onHold }: {
       {...press}
     >
       <CommentBody room={room} comment={comment} onView={onView} />
+      <CommentLike comment={comment} />
     </li>
+  );
+}
+
+/** The heart at a comment's end, with how many have liked it under it. */
+function CommentLike({ comment }: { comment: RoomComment }) {
+  const likes = comment.likes ?? { count: 0, mine: false };
+  const [pending, setPending] = useState<boolean | null>(null);
+  const liked = pending ?? likes.mine;
+  const count = likes.count + (pending === null ? 0 : (pending ? 1 : 0) - (likes.mine ? 1 : 0));
+  return (
+    <button
+      type="button"
+      className={`room-comment-like${liked ? " on" : ""}`}
+      aria-label={t("Like this comment")}
+      aria-pressed={liked}
+      disabled={pending !== null}
+      data-track={liked ? "room.comment-like:off" : "room.comment-like:on"}
+      onClick={async () => {
+        setPending(!liked);
+        await likeComment(comment.id, !liked);
+        setPending(null);
+      }}
+    >
+      <MsIcon name={liked ? "favorite-fill" : "favorite"} />
+      {count > 0 && <span className="t-body-sm t-num">{count}</span>}
+    </button>
   );
 }
 

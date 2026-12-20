@@ -223,6 +223,15 @@ export async function likePhoto(photoId: string, liked: boolean): Promise<boolea
   return true;
 }
 
+/** Hearts a comment, or takes the heart back. */
+export async function likeComment(commentId: string, liked: boolean): Promise<boolean> {
+  const res = await roomsApi.likeComment(commentId, liked);
+  if (!res.ok) { handleRoomFailure(res.error); return false; }
+  applySnapshot(res.data.room);
+  nudgeRoomSync();
+  return true;
+}
+
 /** A feedback note on the room, filed under the critique tags picked for it. */
 export async function postNote(text: string, tags: readonly CritiqueTag[]): Promise<boolean> {
   const code = getData().currentRoom;

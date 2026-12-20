@@ -3652,6 +3652,18 @@ button.room-stat { cursor: pointer; }
 }
 .room-thread .room-comment-meta { margin: 0; }
 .room-thread .room-comment > .ds-col { flex: 1; min-width: 0; }
+/* The heart at a comment's end, as on a social feed: the count under it. */
+.room-comment-like {
+  flex: none;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-width: 40px; margin: -4px -8px 0 0; padding: 4px 8px;
+  background: none; border: 0;
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+}
+.room-comment-like svg { width: 18px; height: 18px; }
+.room-comment-like.on { color: var(--md-secondary); }
+.room-comment-like:disabled { cursor: default; }
 /* My own comments open a menu on a long press, so no text selection or callout. */
 .room-thread .room-comment.mine { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .room-thread .room-comment.mine:focus-visible { outline: 2px solid var(--md-secondary); outline-offset: -2px; }

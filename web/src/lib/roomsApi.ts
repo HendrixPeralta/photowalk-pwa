@@ -63,6 +63,7 @@ export const roomsApi = {
   /** 1 to 5 stars on someone else's photo; null takes your rating back. */
   rate: (photoId: string, stars: number | null) => call<{ room: RoomSnapshot }>("/api/rooms/ratings/", post({ photoId, stars })),
   like: (photoId: string, liked: boolean) => call<{ room: RoomSnapshot }>("/api/rooms/likes/", post({ photoId, liked })),
+  likeComment: (commentId: string, liked: boolean) => call<{ room: RoomSnapshot }>("/api/rooms/comments/likes/", post({ commentId, liked })),
   note: (code: string, text: string, tags: readonly CritiqueTag[]) =>
     call<{ room: RoomSnapshot }>("/api/rooms/notes/", post({ code, text, tags })),
   startWalk: (code: string, plan: GroupWalkPlan) => call<{ room: RoomSnapshot }>(`/api/rooms/walks/?code=${q(code)}`, post(plan)),
