@@ -91,5 +91,5 @@ test("the app is in Japanese when Japanese is chosen", async ({ page }) => {
   await page.goto("/album/");
   await expect(page.locator("html")).toHaveAttribute("lang", "ja");
   await expect(page.locator("#screenTitle")).toHaveText("アルバム");
-  await expect(page.locator(".bottom-nav")).toContainText("ウォーク");
+  await expect(page.locator(".bottom-nav").getByRole("link", { name: "ウォーク" })).toBeVisible();
 });

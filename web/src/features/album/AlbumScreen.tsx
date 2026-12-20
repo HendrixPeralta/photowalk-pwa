@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useId, useRef, useState } from "react";
+import { Avatar } from "@/components/Avatar";
 import { MsIcon } from "@/components/icons/MsIcon";
 import { useImageUrl, useThumbUrl } from "@/components/useImageUrl";
 import { openAnalysis } from "@/features/analysis/request";
@@ -46,10 +47,12 @@ function AlbumThumb({ item }: { item: AlbumItem }) {
     <button
       type="button"
       className="album-thumb"
+      aria-label={item.author ? t("{shape}, photo by {name}", { shape: t(item.aspectLabel), name: item.author.name }) : t(item.aspectLabel)}
       style={url ? { backgroundImage: `url("${url}")` } : undefined}
       onClick={() => openReference(item.id)}
     >
-      <span className="album-thumb-tag">{t(item.aspectLabel)}</span>
+      {/* Saved from someone else's shot in a room: their photo, like a tag on a post. */}
+      {item.author && <span className="album-thumb-author"><Avatar user={item.author} /></span>}
     </button>
   );
 }

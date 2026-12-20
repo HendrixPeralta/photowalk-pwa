@@ -67,7 +67,7 @@ export function RoomPhotoView() {
   return (
     <>
       <section className="ds-photo">
-        <ViewerToolbar photo={photo} canAnalyze={Boolean(url)} />
+        <ViewerToolbar room={room} photo={photo} isMine={isMine} canAnalyze={Boolean(url)} />
         <PhotoStage photo={photo} url={url} name={personName(room, photo.userId)} canLike={!isMine} />
       </section>
       <StatsRow photo={photo} isMine={isMine} />
@@ -140,7 +140,7 @@ export function RoomPhotoHeader() {
 /* ---------- The toolbar strip and the photo ---------- */
 
 /** Camera settings on the left; Analyze, Undo, Clear and the Draw switch on the right. */
-function ViewerToolbar({ photo, canAnalyze }: { photo: RoomPhoto; canAnalyze: boolean }) {
+function ViewerToolbar({ room, photo, isMine, canAnalyze }: { room: RoomSnapshot; photo: RoomPhoto; isMine: boolean; canAnalyze: boolean }) {
   const drawing = useRoomViewer((s) => s.drawing);
   const strokes = useRoomViewer((s) => s.strokes.length);
   const settings = settingsOf(photo);
@@ -157,7 +157,10 @@ function ViewerToolbar({ photo, canAnalyze }: { photo: RoomPhoto; canAnalyze: bo
             onClick={async () => {
               await ensureRoomImage(photo.id);
               resetRoomViewer();
-              openAnalysis({ imageId: roomImageId(photo.id), exif: photo.exif });
+              // Someone else's shot keeps their name and photo, so a copy saved
+              // to the Album still shows who took it.
+              const author = isMine ? null : { name: personName(room, photo.userId), image: room.people[photo.userId]?.image ?? null };
+              openAnalysis({ imageId: roomImageId(photo.id), exif: photo.exif, author });
             }}
           >
             <MsIcon name="grid-view" />
