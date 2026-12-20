@@ -99,6 +99,35 @@ test("a shared shot opens full screen, takes comments, opens in Analysis, and it
   await expect(page.locator(".room-photo-count")).toHaveText("1");
 });
 
+test("someone else's shot saved to the Album shows who took it", async ({ page: aki, openAs }) => {
+  const code = await createRoom(aki);
+  await upload(aki, ["a_1.jpg"]);
+
+  const ken = await openAs(PARTNER);
+  await ken.goto(`/partners/?room=${code}`);
+  await expect(ken.locator(".split-pane")).toHaveCount(1, POLL);
+  await upload(ken, ["a_33.jpg"]);
+  await expect(ken.locator(".split-pane")).toHaveCount(2);
+
+  // Ken saves Aki's shot and his own; only Aki's carries a photographer.
+  for (const who of [TEST_USER.name, PARTNER.name]) {
+    await ken.goto("/partners/");
+    await ken.locator(".split-pane").filter({ has: ken.locator(`.split-pane-who[title="${who}"]`) }).locator(".split-pane-photo").click();
+    await ken.getByRole("button", { name: "Analyze this shot" }).click();
+    await expect(ken.locator(".canvas-stack")).toBeVisible();
+    await ken.getByRole("button", { name: "Save to Reference Album" }).click();
+    await dialog(ken).getByRole("button", { name: "Save", exact: true }).click();
+    await expect(toast(ken, "Saved to your Reference Album.")).toBeVisible();
+  }
+
+  await ken.getByRole("link", { name: "Album", exact: true }).click();
+  const tiles = ken.locator(".view .album-grid .album-thumb");
+  await expect(tiles).toHaveCount(2);
+  await expect(tiles.locator(".album-thumb-author")).toHaveCount(1);
+  await expect(tiles.nth(1).locator(".album-thumb-author .profile-initial")).toHaveText("A");
+  await expect(tiles.nth(1)).toHaveAccessibleName(/photo by Aki Tanaka$/);
+});
+
 test("a member draws on a shared shot, and the marked-up copy posts as feedback in its thread", async ({ page: aki, openAs }) => {
   const errors: string[] = [];
   aki.on("pageerror", (err) => errors.push(err.message));

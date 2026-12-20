@@ -464,6 +464,7 @@ const ja: Record<string, string> = {
   "{n} active": "{n}件進行中",
   "Claimed": "受け取り済み",
   "Remove {title}": "「{title}」を削除",
+  "{shape}, photo by {name}": "{shape}・{name}さんの写真",
   "No rewards yet. Try “New 35mm lens” for 20 hours.": "ごほうびはまだありません。たとえば「新しい35mmレンズ」を20時間で設定してみましょう。",
   "Time behind the camera is the only thing that compounds.": "カメラを構えた時間こそが、積み重なって力になります。",
   "The habit is the point. The photos are the proof.": "大事なのは習慣です。写真はその証です。",
