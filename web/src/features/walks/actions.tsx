@@ -124,18 +124,7 @@ export function launchWalk(): void {
   openWalkBrief();
 }
 
-/**
- * The Live tab. With no walk running it starts one, but only once the Live
- * screen is showing: a pop-up opened before the screen changes would close
- * with the move. Opening /live/ any other way never starts a walk.
- */
-export function goLive(alreadyThere: boolean): void {
-  if (getData().activeWalk) return;
-  if (alreadyThere) launchWalk();
-  else useWalkUi.setState({ launchOnArrival: true });
-}
-
-/** Called by the Live screen when it appears. */
+/** Called by the Live screen when it appears: starts a walk asked for elsewhere (a custom theme's Start walk). */
 export function launchIfRequested(): void {
   if (!useWalkUi.getState().launchOnArrival) return;
   useWalkUi.setState({ launchOnArrival: false });

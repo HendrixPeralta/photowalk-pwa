@@ -109,11 +109,16 @@ test("a long casual walk asks for the hours, which can earn a reward", async ({ 
   await page.goto("/");
 
   await page.locator(".reward-bar").getByRole("button", { name: /Set a reward|Manage rewards/ }).click();
-  await dialog(page).getByPlaceholder("Reward (e.g. new camera strap)").fill("New lens");
-  await dialog(page).getByPlaceholder("Hours").fill("1");
+  await expect(dialog(page).getByRole("heading", { name: "Hour rewards" })).toBeVisible();
+  await dialog(page).getByLabel("Reward", { exact: true }).fill("New lens");
+  // A quick pick fills the hours; typing still overrides it.
+  await dialog(page).getByRole("button", { name: "5 hours" }).click();
+  await expect(dialog(page).getByLabel("Target hours")).toHaveValue("5");
+  await dialog(page).getByLabel("Target hours").fill("1");
   await dialog(page).getByRole("button", { name: "Set Reward" }).click();
   await expect(toast(page, "Reward set!")).toBeVisible();
   await expect(dialog(page)).toContainText("New lens");
+  await expect(dialog(page)).toContainText("1 active");
   await page.keyboard.press("Escape");
   await expect(page.locator(".reward-leg")).toHaveText([/New lens\s*1h of shooting to go/]);
   await expect(page.getByRole("progressbar", { name: "New lens" })).toHaveAttribute("aria-valuenow", "0");
@@ -232,15 +237,16 @@ test("the theme builder narrows the challenge list by theme, search and picks", 
   await expect(items).toHaveCount(1);
 });
 
-test("the Live tab starts a walk, but opening /live/ directly does not", async ({ page }) => {
-  await page.goto("/live/");
-  await expect(page.locator("#screenTitle")).toHaveText("Live Walk");
-  await expect(dialog(page)).toHaveCount(0);
-
-  await page.getByRole("link", { name: "Walks", exact: true }).click();
+test("the Live tab offers both walk modes and opens the brief for the one picked", async ({ page }) => {
+  await page.goto("/");
   await page.getByRole("link", { name: "Live Walk", exact: true }).click();
   await expect(page).toHaveURL(/\/live\/$/);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Casual Walk" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Challenge Walk" }).click();
   await expect(dialog(page).getByRole("button", { name: "Start shooting" })).toBeVisible();
+  await expect.poll(async () => (await saved(page)).activeWalk?.mode).toBe("guided");
 
   // A walk left on its brief comes back on its brief after a reload.
   await page.reload();
@@ -260,12 +266,13 @@ test("closing the brief without starting leaves no walk behind", async ({ page }
     await expect(page.getByRole("button", { name: /Start Photo Walk/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Finish Walk" })).toHaveCount(0);
     await expect.poll(async () => (await saved(page)).activeWalk).toBeNull();
-    // The Live tab sets up a walk too; backing out of its brief drops it the same way.
+    // Live offers the same two modes; backing out of its brief drops the walk the same way.
     await page.getByRole("link", { name: "Live Walk", exact: true }).click();
+    await page.getByRole("button", { name: mode }).click();
     await expect(dialog(page).getByRole("button", { name: "Start shooting" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Finish Walk" })).toHaveCount(0);
-    await expect(page.locator(".live-start")).toBeVisible();
+    await expect(page.getByRole("group", { name: "Start Photo Walk" })).toBeVisible();
     await expect(page.locator(".nav-live")).toHaveCount(0);
     await expect.poll(async () => (await saved(page)).activeWalk).toBeNull();
   }

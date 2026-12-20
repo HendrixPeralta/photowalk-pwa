@@ -17,7 +17,7 @@ import { ToneCurveModel } from "@/lib/tonecurve/model";
 import { parseTags, uid } from "@/lib/util";
 import { track } from "@/lib/usage";
 import { getData, update, warnIfStorageTight } from "@/state/appStore";
-import type { AlbumItem, Overlay, OverlayType } from "@/state/types";
+import type { AlbumItem, Overlay, OverlayType, PhotoAuthor } from "@/state/types";
 import { showToast } from "@/state/ui";
 
 export type ScopeKey = "waveform" | "parade" | "vectorscope" | "cie" | "tonecurve";
@@ -39,6 +39,8 @@ interface Session {
   exif: Exif | null;
   /** Set when a saved reference is open: saving updates it instead of adding a copy. */
   albumItemId: string | null;
+  /** Who took the photo on screen, when it came from someone else in a room. */
+  author: PhotoAuthor | null;
   overlay: Overlay;
   tags: string;
   /** A reference from the album shown beside the photo. */
@@ -55,6 +57,7 @@ export const useAnalysis = create<Session>(() => ({
   frame: null,
   exif: null,
   albumItemId: null,
+  author: null,
   overlay: DEFAULT_OVERLAY,
   tags: "",
   compare: null,
@@ -87,6 +90,8 @@ interface ShowOptions {
   /** A saved reference's guide and tags, put back as they were saved. */
   overlay?: Overlay | null;
   tags?: string[];
+  /** Someone else's room photo: who took it, kept when it's saved to the Album. */
+  author?: PhotoAuthor | null;
 }
 
 function show(image: HTMLImageElement, opts: ShowOptions = {}): void {
@@ -99,6 +104,7 @@ function show(image: HTMLImageElement, opts: ShowOptions = {}): void {
     frame,
     exif: opts.exif ?? null,
     albumItemId: opts.albumItemId ?? null,
+    author: opts.author ?? null,
     // Keep the user's chosen guide across photos, unless a reference brings its own.
     overlay: opts.overlay ? normalizeOverlay(opts.overlay) : s.overlay,
     tags: opts.tags?.join(", ") ?? "",
@@ -197,6 +203,7 @@ export function resetSession(): void {
     frame: null,
     exif: null,
     albumItemId: null,
+    author: null,
     overlay: DEFAULT_OVERLAY,
     tags: "",
     compare: null,
@@ -253,7 +260,7 @@ export function exitCompare(): void {
  * its guide and tags. A reference opened from the album is updated in place.
  */
 export async function saveToAlbum(): Promise<void> {
-  const { frame, exif, albumItemId, overlay, tags } = useAnalysis.getState();
+  const { frame, exif, albumItemId, author, overlay, tags } = useAnalysis.getState();
   if (!frame) return;
   const tagList = parseTags(tags);
   track("album.save-reference", albumItemId ? "update" : "new");
@@ -287,6 +294,7 @@ export async function saveToAlbum(): Promise<void> {
       overlay: { ...overlay },
       themeId: getData().activeWalk?.themeId ?? null,
     });
+    if (author) record.author = { ...author };
     update((d) => {
       d.album.unshift(record);
       addFrame(d);

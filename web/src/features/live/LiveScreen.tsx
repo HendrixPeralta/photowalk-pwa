@@ -6,11 +6,12 @@ import { useThumbUrl } from "@/components/useImageUrl";
 import { openGroupRoom } from "@/features/partners/groupWalk";
 import { NoRoomSection, RoomBlock, useRoomList } from "@/features/partners/WalkPartnersCard";
 import { ChallengeList } from "@/features/walks/ChallengeList";
-import { launchIfRequested, launchWalk, openWalkThemePicker } from "@/features/walks/actions";
+import { launchIfRequested, launchWalk, openWalkThemePicker, setMode } from "@/features/walks/actions";
+import { WALK_MODES } from "@/features/walks/QuickStart";
 import { challengesFor, useWalkTheme } from "@/features/walks/walkUi";
 import { t } from "@/lib/i18n/core";
 import { useNow } from "@/lib/useNow";
-import { clockText } from "@/lib/walk";
+import { clockText, modeTitle } from "@/lib/walk";
 import { useAppStore } from "@/state/appStore";
 import type { ActiveWalk, Frame } from "@/state/types";
 import { openModal } from "@/state/ui";
@@ -36,9 +37,7 @@ export function LiveScreen() {
   if (!walk?.startedAt) {
     return (
       <section className="view" data-view="hud">
-        <button type="button" className="live-start" onClick={launchWalk}>
-          {t("Start Photo Walk")}
-        </button>
+        <StartWalk />
       </section>
     );
   }
@@ -52,6 +51,39 @@ export function LiveScreen() {
       <Challenges walk={walk} />
       {frames.length > 0 && <Shots frames={frames} />}
     </section>
+  );
+}
+
+/**
+ * With no walk under way: the two walk modes, as rows like the + menu's.
+ * Picking one opens that walk's brief.
+ */
+function StartWalk() {
+  return (
+    <div className="live-modes" role="group" aria-labelledby="live-modes-title">
+      <h2 id="live-modes-title" className="live-modes-title t-title-md c-on-surface">{t("Start Photo Walk")}</h2>
+      {WALK_MODES.map(({ mode, icon, hint }) => (
+        <button
+          key={mode}
+          type="button"
+          className="walk-fab-option"
+          aria-labelledby={`live-mode-${mode}`}
+          aria-describedby={`live-mode-${mode}-hint`}
+          data-track={`live.start-mode:${mode}`}
+          onClick={() => {
+            setMode(mode);
+            launchWalk();
+          }}
+        >
+          <MsIcon name={icon} className="walk-fab-option-icon" />
+          <span className="walk-fab-option-text">
+            <strong id={`live-mode-${mode}`}>{modeTitle(mode)}</strong>
+            <span id={`live-mode-${mode}-hint`}>{t(hint)}</span>
+          </span>
+          <MsIcon name="chevron-right" className="walk-fab-option-chevron" />
+        </button>
+      ))}
+    </div>
   );
 }
 

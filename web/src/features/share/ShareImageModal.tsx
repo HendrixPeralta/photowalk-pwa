@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons/Icon";
 import type { IconName } from "@/components/icons/sprite";
 import { t } from "@/lib/i18n/core";
-import { canShareFiles, shareOrDownload } from "@/lib/share";
+import { canShareFiles, downloadFile, shareOrDownload } from "@/lib/share";
 import { closeModal, showToast } from "@/state/ui";
 
 interface Built { file: File; url: string }
@@ -21,9 +21,13 @@ export interface ShareChoice {
  * Shares one photo to other apps (Instagram, LINE, Messages…) through the
  * phone's share sheet, as whichever version the person picks, with a preview
  * of exactly what will be sent. Without a share sheet (most desktops) the
- * same button downloads it. `back` reopens whatever this was opened from.
+ * same button downloads it. Save keeps the picked version on the device
+ * instead. `back` reopens whatever this was opened from.
  */
-export function ShareImageModal({ choices, back }: { choices: readonly ShareChoice[]; back?: () => void }) {
+export function ShareImageModal({ choices, back }: {
+  choices: readonly ShareChoice[];
+  back?: () => void;
+}) {
   const [canShare] = useState(canShareFiles);
   const [key, setKey] = useState(choices[0]?.key);
   // The share sheet only opens straight from a tap, so each version is built
@@ -58,6 +62,13 @@ export function ShareImageModal({ choices, back }: { choices: readonly ShareChoi
 
   const done = () => (back ? back() : closeModal());
 
+  const save = () => {
+    if (!file) return;
+    downloadFile(file, file.name);
+    showToast(t("Saved to your downloads."));
+    done();
+  };
+
   const share = () => {
     if (!file) return;
     setBusy(true);
@@ -83,8 +94,8 @@ export function ShareImageModal({ choices, back }: { choices: readonly ShareChoi
               type="button"
               className={`segment${c.key === key ? " active" : ""}`}
               aria-pressed={c.key === key}
-              disabled={busy}
               data-track={`share-image.pick:${c.key}`}
+              disabled={busy}
               onClick={() => setKey(c.key)}
             >
               <Icon name={c.icon} />
@@ -95,7 +106,7 @@ export function ShareImageModal({ choices, back }: { choices: readonly ShareChoi
       )}
       <p className="hint share-hint">
         {canShare
-          ? t("Opens your phone's share sheet, so you can post it to Instagram or send it in any app.")
+          ? t("Share opens your phone's share sheet, so you can post it to Instagram or send it in any app. Save keeps it on this device.")
           : t("This browser can't share to apps, so the photo is downloaded instead.")}
       </p>
 
@@ -109,6 +120,12 @@ export function ShareImageModal({ choices, back }: { choices: readonly ShareChoi
         <button type="button" className="btn btn-ghost" disabled={busy} onClick={done}>
           {back ? t("Back") : t("Cancel")}
         </button>
+        {canShare && (
+          <button type="button" className="btn btn-ghost share-save" disabled={!file || busy} data-track={`share-image.save:${key}`} onClick={save}>
+            <Icon name="download" />
+            {t("Save")}
+          </button>
+        )}
         <button type="button" className="btn btn-accent share-send" disabled={!file || busy} data-track={`share-image.send:${key}`} onClick={share}>
           <Icon name={canShare ? "send" : "download"} />
           {busy ? t("Sharing…") : canShare ? t("Share") : t("Download")}

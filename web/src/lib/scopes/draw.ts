@@ -12,7 +12,7 @@ import {
 type Ctx = CanvasRenderingContext2D;
 type Tint = readonly [number, number, number] | ((x: number, y: number) => readonly [number, number, number]);
 
-const SCOPE_BG = "#0b0d10"; // scopes stay dark in both themes; a trace needs it
+const SCOPE_BG = "#0e0e0e"; // the plot well's neutral ground; a trace needs a dark one
 const GRID = "rgba(255,255,255,0.13)";
 const GRID_STRONG = "rgba(255,255,255,0.26)";
 const LABEL = "rgba(255,255,255,0.55)";

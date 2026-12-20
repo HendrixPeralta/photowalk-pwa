@@ -9,6 +9,7 @@ import type { RoomSnapshot, RoomSummary } from "@/lib/rooms/protocol";
 import { roomsApi, roomsEnabled } from "@/lib/roomsApi";
 import { getData, useAppStore } from "@/state/appStore";
 import { useAccount } from "@/state/account";
+import { initialsOf } from "./debrief";
 import { useCurrentRoom } from "./roomStore";
 import { closeModal, openModal, showToast } from "@/state/ui";
 import { startGroupWalk } from "./groupWalk";
@@ -182,14 +183,6 @@ function useRoomSnapshot(code: string): RoomSnapshot | null {
   return mine ?? fetched;
 }
 
-/** Two letters for an avatar: first and last name's initials, or a one-word name's first two. */
-function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return "?";
-  const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : words[0].slice(0, 2);
-  return letters.toUpperCase();
-}
-
 /** Joins this device to the room if need be, then opens it. */
 async function enterRoom(code: string) {
   if (code !== getData().currentRoom) {
@@ -254,7 +247,7 @@ export function RoomBlock({ code, summary, onEnter, track }: { code: string; sum
           {shown.length > 0 && (
             <span className="ds-avatars" aria-hidden="true">
               {shown.map((id, i) => (
-                <span key={id} className={`ds-avatar ds-avatar-${i}`}>{initials(room?.people[id]?.name ?? "")}</span>
+                <span key={id} className={`ds-avatar ds-avatar-${i}`}>{initialsOf(room?.people[id]?.name ?? "")}</span>
               ))}
               {more > 0 && <span className="ds-avatar ds-avatar-more">+{more}</span>}
             </span>

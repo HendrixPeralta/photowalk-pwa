@@ -9,7 +9,7 @@ import { openModal } from "@/state/ui";
 import { claimReward } from "./actions";
 import { ManageRewardsModal } from "./ManageRewards";
 
-const openManage = () => openModal(<ManageRewardsModal />);
+const openManage = () => openModal(<ManageRewardsModal />, { bare: true });
 
 /** Reward progress: rewards ready to claim and the next ones due, each with its own bar. */
 export function RewardBar() {

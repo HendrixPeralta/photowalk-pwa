@@ -2,10 +2,10 @@
 
 import { useCallback, useLayoutEffect, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Trans } from "@/components/Trans";
-import { Icon } from "@/components/icons/Icon";
+import { MsIcon } from "@/components/icons/MsIcon";
+import type { SymbolName } from "@/components/icons/symbols";
 import { useRedrawOnResize } from "@/components/useRedrawOnResize";
 import { ToolHelpButton } from "@/features/toolhelp/ToolHelp";
-import type { ToolKey } from "@/features/toolhelp/content";
 import { t } from "@/lib/i18n/core";
 import {
   chromaticitySummary, paradeSummary, vectorscopeSummary, waveformSummary, type Reading,
@@ -24,71 +24,66 @@ export function ReadingText({ reading }: { reading: Reading }) {
 
 interface ScopeInfo {
   key: Exclude<ScopeKey, "tonecurve">;
-  tab: () => string;
   help: () => string;
+  /** Vectorscope and CIE are round plots, drawn square; the rest fill the width. */
+  square: boolean;
   draw: (canvas: HTMLCanvasElement, scopes: Scopes) => void;
   read: (stats: ScopeStats) => Reading;
 }
 
 const SCOPES: ScopeInfo[] = [
-  {
-    key: "waveform", tab: () => t("Waveform"), help: () => t("About Waveform"),
-    draw: drawWaveform, read: waveformSummary,
-  },
-  {
-    key: "parade", tab: () => t("Parade"), help: () => t("About RGB Parade"),
-    draw: drawParade, read: paradeSummary,
-  },
-  {
-    key: "vectorscope", tab: () => t("Vector"), help: () => t("About Vectorscope"),
-    draw: drawVectorscope, read: vectorscopeSummary,
-  },
-  {
-    key: "cie", tab: () => t("CIE"), help: () => t("About CIE Chromaticity"),
-    draw: drawChromaticity, read: chromaticitySummary,
-  },
+  { key: "waveform", help: () => t("About Waveform"), square: false, draw: drawWaveform, read: waveformSummary },
+  { key: "parade", help: () => t("About RGB Parade"), square: false, draw: drawParade, read: paradeSummary },
+  { key: "vectorscope", help: () => t("About Vectorscope"), square: true, draw: drawVectorscope, read: vectorscopeSummary },
+  { key: "cie", help: () => t("About CIE Chromaticity"), square: true, draw: drawChromaticity, read: chromaticitySummary },
 ];
 
-const TABS: { view: ScopeKey; label: () => string }[] = [
-  { view: "tonecurve", label: () => t("Tone Curve") },
-  ...SCOPES.map((s) => ({ view: s.key, label: s.tab })),
+/** The strip's five tools: short label and icon, and the full name over the view. */
+const TOOLS: { view: ScopeKey; icon: SymbolName; label: () => string; title: () => string }[] = [
+  { view: "tonecurve", icon: "show-chart", label: () => t("Tone"), title: () => t("Tone Curve") },
+  { view: "waveform", icon: "graphic-eq", label: () => t("Wave"), title: () => t("Waveform") },
+  { view: "parade", icon: "bar-chart", label: () => t("Parade"), title: () => t("RGB Parade") },
+  { view: "vectorscope", icon: "track-changes", label: () => t("Vector"), title: () => t("Vectorscope") },
+  { view: "cie", icon: "change-history", label: () => t("CIE"), title: () => t("CIE 1931") },
 ];
 
 /**
- * The Tone Curve, Waveform, RGB Parade, Vectorscope and CIE, one at a time.
- * Nothing is drawn until its tab is open, since a hidden canvas
- * has no size to draw at.
+ * Advanced: the five tools as an icon strip, then the open one's view: its
+ * name (with Measured / Adjust on the tone curve), the plot, and its reading.
+ * Nothing is drawn until its tool is open, since a hidden canvas has no size
+ * to draw at.
  */
 export function AdvancedTools() {
   const scopes = useAnalysis((s) => s.frame!.scopes);
   const view = useAnalysis((s) => s.scopeView);
   const open = useAnalysis((s) => s.readoutTab === "advanced");
+  const tool = TOOLS.find((x) => x.view === view) ?? TOOLS[0];
 
   return (
     <>
-      <div className="sub-tab-bar" role="tablist" aria-label={t("Advanced Tools")}>
-        {TABS.map((tab) => (
+      <div className="ds-tools" role="tablist" aria-label={t("Advanced Tools")}>
+        {TOOLS.map((x) => (
           <button
-            key={tab.view}
+            key={x.view}
             type="button"
             role="tab"
-            id={`scope-tab-${tab.view}`}
-            aria-selected={view === tab.view}
+            id={`scope-tab-${x.view}`}
+            aria-selected={view === x.view}
             aria-controls="scope-panel"
-            className={`sub-tab${view === tab.view ? " active" : ""}`}
-            data-track={`analysis.scope:${tab.view}`}
-            onClick={() => useAnalysis.setState({ scopeView: tab.view })}
+            className={`ds-tool${view === x.view ? " active" : ""}`}
+            data-track={`analysis.scope:${x.view}`}
+            onClick={() => useAnalysis.setState({ scopeView: x.view })}
           >
-            {tab.label()}
+            <MsIcon name={x.icon} className={`ds-tool-icon${view === x.view ? " c-secondary" : ""}`} />
+            <span>{x.label()}</span>
           </button>
         ))}
       </div>
-      <div
-        id="scope-panel"
-        role="tabpanel"
-        aria-labelledby={`scope-tab-${view}`}
-        className="scope-grid"
-      >
+      <div id="scope-panel" role="tabpanel" aria-labelledby={`scope-tab-${view}`} className="ds-pad ds-gap-sm">
+        <header className="ds-row ds-row-sm ds-scope-head">
+          <h2 className="ds-heading t-label-sm t-caps c-variant">{tool.title()}</h2>
+          {view === "tonecurve" && <CurveModes />}
+        </header>
         <ToneCurveCell shown={open && view === "tonecurve"} />
         {SCOPES.map((scope) => (
           <ScopeCell key={scope.key} scope={scope} scopes={scopes} shown={open && view === scope.key} />
@@ -98,12 +93,34 @@ export function AdvancedTools() {
   );
 }
 
-/** The "Learn more" under a scope, after its reading. */
-function ScopeHelp({ help, tool }: { help: string; tool: ToolKey }) {
+/** Measured or Adjust, as the design's two-way switch; Reset beside it while adjusting. */
+function CurveModes() {
+  useAnalysis((s) => s.curveVersion);
+  const adjusting = toneCurve.mode === "adjust";
   return (
-    <div className="scope-help">
-      <ToolHelpButton tool={tool} label={help} />
-    </div>
+    <span className="ds-inline-sm">
+      {adjusting && (
+        <button
+          type="button"
+          className="ds-btn ds-btn-ghost ds-btn-icon ds-btn-sm"
+          aria-label={t("Reset curve")}
+          title={t("Reset curve")}
+          disabled={toneCurve.isIdentity()}
+          data-track="analysis.tone-curve:reset"
+          onClick={() => toneCurve.reset()}
+        >
+          <MsIcon name="restart-alt" />
+        </button>
+      )}
+      <span className="ds-segmented" role="group" aria-label={t("Tone Curve")}>
+        <button type="button" className={adjusting ? "" : "active"} aria-pressed={!adjusting} data-track="analysis.tone-curve:measured" onClick={() => toneCurve.setMode("measured")}>
+          {t("Measured")}
+        </button>
+        <button type="button" className={adjusting ? "active" : ""} aria-pressed={adjusting} data-track="analysis.tone-curve:adjust" onClick={() => toneCurve.setMode("adjust")}>
+          {t("Adjust")}
+        </button>
+      </span>
+    </span>
   );
 }
 
@@ -117,10 +134,12 @@ function ScopeCell({ scope, scopes, shown }: { scope: ScopeInfo; scopes: Scopes;
   useRedrawOnResize(ref, draw);
 
   return (
-    <figure className={`scope-cell${shown ? "" : " hidden"}`} data-scope={scope.key}>
-      <canvas ref={ref} className="scope-canvas" />
-      <p className="hint scope-caption">{shown && <ReadingText reading={scope.read(scopes.stats)} />}</p>
-      <ScopeHelp help={scope.help()} tool={scope.key} />
+    <figure className={`ds-scope${shown ? "" : " hidden"}`} data-scope={scope.key}>
+      <div className={`ds-scope-well${scope.square ? " ds-scope-well-square" : ""}`}>
+        <canvas ref={ref} className="scope-canvas ds-scope-canvas" />
+      </div>
+      <p className="ds-text ds-reading t-body-sm c-variant">{shown && <ReadingText reading={scope.read(scopes.stats)} />}</p>
+      <ToolHelpButton tool={scope.key} label={scope.help()} redesign />
     </figure>
   );
 }
@@ -133,11 +152,10 @@ function ScopeCell({ scope, scopes, shown }: { scope: ScopeInfo; scopes: Scopes;
 function ToneCurveCell({ shown }: { shown: boolean }) {
   const version = useAnalysis((s) => s.curveVersion);
   const ref = useRef<HTMLCanvasElement>(null);
-  const adjusting = toneCurve.mode === "adjust";
 
   const draw = useCallback(() => {
     const canvas = ref.current;
-    if (shown && canvas?.clientWidth) drawToneCurve(canvas, toneCurve);
+    if (shown && canvas?.clientWidth) drawToneCurve(canvas, toneCurve, { wide: true });
   }, [shown]);
   useLayoutEffect(draw, [draw, version]);
   useRedrawOnResize(ref, draw);
@@ -152,45 +170,25 @@ function ToneCurveCell({ shown }: { shown: boolean }) {
   };
 
   return (
-    <figure className={`scope-cell${shown ? "" : " hidden"}`} data-scope="tonecurve">
-      <div className="overlay-controls curve-modes">
-        <button type="button" className={`chip-btn${adjusting ? "" : " active"}`} aria-pressed={!adjusting} data-track="analysis.tone-curve:measured" onClick={() => toneCurve.setMode("measured")}>
-          {t("Measured")}
-        </button>
-        <button type="button" className={`chip-btn${adjusting ? " active" : ""}`} aria-pressed={adjusting} data-track="analysis.tone-curve:adjust" onClick={() => toneCurve.setMode("adjust")}>
-          {t("Adjust")}
-        </button>
-        {adjusting && (
-          <button
-            type="button"
-            className="chip-btn chip-btn-icon chip-btn-push"
-            aria-label={t("Reset curve")}
-            title={t("Reset curve")}
-            disabled={toneCurve.isIdentity()}
-            data-track="analysis.tone-curve:reset"
-            onClick={() => toneCurve.reset()}
-          >
-            <Icon name="reset" />
-          </button>
-        )}
-        <span className={adjusting ? undefined : "chip-btn-push"}>
-          <ToolHelpButton tool="tonecurve" label={t("About Tone Curve")} />
-        </span>
+    <figure className={`ds-scope${shown ? "" : " hidden"}`} data-scope="tonecurve">
+      <div className="ds-scope-well">
+        <canvas
+          ref={ref}
+          className="scope-canvas curve-canvas ds-scope-canvas"
+          onPointerDown={(e) => {
+            if (!toneCurve.pointerDown(...at(e))) return;
+            e.preventDefault();
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+          }}
+          onPointerMove={(e) => { if (toneCurve.pointerMove(...at(e))) e.preventDefault(); }}
+          onPointerUp={end}
+          onPointerCancel={end}
+          onDoubleClick={(e) => toneCurve.removeAt(...at(e))}
+        />
+        <div className="ds-scope-ends t-body-sm c-variant"><span>{t("shadows")}</span><span>{t("highlights")}</span></div>
       </div>
-      <canvas
-        ref={ref}
-        className="scope-canvas curve-canvas"
-        onPointerDown={(e) => {
-          if (!toneCurve.pointerDown(...at(e))) return;
-          e.preventDefault();
-          e.currentTarget.setPointerCapture?.(e.pointerId);
-        }}
-        onPointerMove={(e) => { if (toneCurve.pointerMove(...at(e))) e.preventDefault(); }}
-        onPointerUp={end}
-        onPointerCancel={end}
-        onDoubleClick={(e) => toneCurve.removeAt(...at(e))}
-      />
-      <p className="hint scope-caption">{shown && <ReadingText reading={toneCurve.summary()} />}</p>
+      <p className="ds-text ds-reading t-body-sm c-variant">{shown && <ReadingText reading={toneCurve.summary()} />}</p>
+      <ToolHelpButton tool="tonecurve" label={t("About Tone Curve")} redesign />
     </figure>
   );
 }

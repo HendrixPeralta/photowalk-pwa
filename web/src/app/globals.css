@@ -306,10 +306,6 @@ button, input, select {
 .btn-icon-only { flex: 0 0 auto; width: 44px; padding: 11px; }
 /* Analyze, then edit, share and delete as icons: one line, the icons a fixed
    44px whatever the label beside them does. */
-.detail-actions { margin-top: 14px; align-items: center; gap: 8px; }
-.detail-actions > .btn-accent { min-width: 0; padding-inline: 12px; white-space: nowrap; }
-.detail-actions > .btn-icon-only { height: 44px; }
-.detail-actions > .btn-danger { margin-top: 0; }
 
 /* Home */
 .banner {
@@ -1162,6 +1158,28 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
   white-space: nowrap;
 }
 
+/* The Album screen's grid reads like a profile grid: edge to edge, square
+   tiles split by hairline gaps, no frames or labels. Pickers in dialogs keep
+   the framed tiles above. */
+.view .album-grid {
+  gap: 2px;
+  margin-inline: -16px;
+}
+.view .album-grid .album-thumb {
+  border: 0;
+  border-radius: 0;
+}
+.album-thumb-author {
+  position: absolute;
+  top: 6px; right: 6px;
+  display: flex;
+}
+.album-thumb-author .profile-avatar {
+  width: 24px; height: 24px;
+  font-size: 0.7rem;
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(0,0,0,0.45);
+}
+
 /* Share */
 .room-header {
   display: flex;
@@ -1596,12 +1614,6 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
 .concept-credit { margin: 5px 0 0; font-size: 0.62rem; color: var(--text-dim); }
 
 .detail-image { width: 100%; border-radius: var(--radius-md); display: block; margin-bottom: 12px; }
-/* Clear of the pop-up's close button, which sits in the same top-right corner. */
-.detail-date { display: flex; justify-content: flex-end; margin: 0 28px 8px 0; }
-.detail-strip { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.detail-strip .swatch-row { margin-bottom: 0; }
-.detail-settings { display: flex; gap: 10px; margin: 0; font-family: var(--font-data); font-size: 12px; font-weight: 600; }
-.detail-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .chip {
   background: var(--surface-0);
   border: 1px solid var(--border);
@@ -1611,8 +1623,6 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
   font-size: 11px;
 }
 .chip-muted { color: var(--text-dim); }
-.swatch-row { display: flex; gap: 6px; margin-bottom: 10px; }
-.swatch-sm { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border); }
 .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
 .detail-note { margin: 0 0 12px; font-size: 0.88rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Editing a reference's tags and note. */
@@ -1631,7 +1641,7 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
 .toast-root {
   position: fixed;
   left: 50%;
-  bottom: 84px;
+  bottom: 64px;
   transform: translateX(-50%);
   width: min(90vw, 420px);
   display: flex;
@@ -1909,7 +1919,6 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
   transition: background 0.15s ease, transform 0.1s ease;
 }
 /* Toasts clear the walk dock above the tabs. */
-body:has(.walk-dock) .toast-root { bottom: calc(84px + 64px); }
 /* Toasts clear the button instead of covering it. */
 body:has(.walk-fab-wrap) .toast-root {
   bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 16px + 56px + 12px);
@@ -1938,31 +1947,8 @@ body:has(.walk-fab-menu) .toast-root { z-index: 18; }
   .walk-fab-menu { animation: none; }
   .walk-fab svg { transition: none; }
 }
-/* Title bar, then flat full-width rows split by hairlines: the main group
-   first, the "aside" group (rooms) in a darker band below it. */
-.walk-fab-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 12px 12px 12px 16px;
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
-}
-.walk-fab-head h2 { margin: 0; color: var(--text); text-transform: none; }
-.walk-fab-close {
-  width: 40px; height: 40px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  background: var(--surface-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  cursor: pointer;
-  transition: background 0.1s ease-out;
-}
-.walk-fab-close:hover { background: var(--surface-4); }
+/* Flat full-width rows split by hairlines: the main group first, the
+   "aside" group (rooms) in a darker band below it. */
 .walk-fab-group + .walk-fab-group { border-top: 1px solid var(--border); }
 .walk-fab-group.aside { background: var(--surface-0); }
 .walk-fab-option {
@@ -2035,7 +2021,7 @@ body:has(.walk-fab-menu) .toast-root { z-index: 18; }
 /* One photo to other apps: a preview of exactly what goes out. */
 .share-preview { min-height: 120px; display: grid; place-items: center; margin-bottom: 12px; }
 .share-preview .detail-image { max-height: 52dvh; width: auto; max-width: 100%; object-fit: contain; margin-bottom: 0; }
-.share-send svg { width: 16px; height: 16px; }
+:is(.share-send, .share-save) svg { width: 16px; height: 16px; }
 
 .share-rooms { margin-bottom: 12px; }
 .room-chips {
@@ -2212,6 +2198,17 @@ body:has(.walk-fab-menu) .toast-root { z-index: 18; }
   cursor: pointer;
 }
 .live-start:hover { background: var(--primary-hover); }
+/* Live with no walk: the two walk modes in a card, rows styled like the + menu's. */
+.view:has(> .live-modes) { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.views:has(> .view > .live-modes) { display: flex; flex-direction: column; }
+.live-modes {
+  width: min(340px, 100%);
+  overflow: hidden;
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+}
+.live-modes-title { margin: 0; padding: 14px 16px; border-bottom: 1px solid var(--md-outline-variant); }
 /* Analysis's empty state: the same square, with what it's for written under the title. */
 .live-start-note { flex-direction: column; gap: 12px; width: min(260px, 70%); }
 .live-start-note small {
@@ -2867,6 +2864,35 @@ a.drawer-item { text-decoration: none; }
 .ds-track { height: 4px; border-radius: 9999px; background: var(--md-surface-container-high); overflow: hidden; }
 .ds-track-fill { height: 100%; border-radius: 9999px; background: var(--md-secondary); }
 
+/* Hour rewards pop-up: header, the new-reward form, then the rewards as cards. */
+.rw-head { padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rw-head .ds-dialog-close { width: 36px; height: 36px; }
+.rw-section { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.rw-form { display: flex; flex-direction: column; gap: 12px; }
+.rw-field { display: flex; flex-direction: column; gap: 6px; }
+.rw-field > .ds-input { flex: none; }
+.rw-hours { display: flex; align-items: center; gap: 6px; }
+.rw-hours-input { position: relative; flex: 1; min-width: 0; display: flex; }
+.rw-hours-input .ds-input { padding-right: 40px; }
+.rw-hours-unit { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.rw-preset { height: 44px; padding: 0 12px; flex-shrink: 0; }
+.rw-preset:hover:not(:disabled), .rw-preset.active { border-color: var(--md-secondary); }
+.rw-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.rw-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+  background: var(--md-surface);
+}
+.rw-item.ready { border-color: var(--md-secondary); }
+.rw-item.claimed { gap: 4px; }
+.rw-title { min-width: 0; overflow-wrap: anywhere; }
+.rw-remove { flex-shrink: 0; height: 28px; padding: 0 10px; font-family: var(--font-body); font-size: 12px; line-height: 16px; font-weight: 400; }
+.rw-remove .ms { font-size: 16px; }
+
 /* --- Live Walk extras, in the design's parts -------------------------------- */
 .ds-pips { display: flex; gap: 4px; }
 .ds-pip { width: 10px; height: 10px; border-radius: 6px; background: var(--md-surface-container-high); }
@@ -2906,17 +2932,11 @@ a.drawer-item { text-decoration: none; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  /* Icons only: a 48px tile keeps a full-size touch target. */
+  height: 48px;
   min-width: 0;
-  padding: 4px 0;
   border-radius: 10px;
   color: var(--md-on-surface-variant);
-  font-family: var(--font-display);
-  font-size: 12px;
-  line-height: 14px;
-  letter-spacing: 0.6px;
-  font-weight: 600;
-  white-space: nowrap;
   text-decoration: none;
   transition: color 100ms ease-out;
 }
@@ -2925,14 +2945,19 @@ a.drawer-item { text-decoration: none; }
 /* The open walk's tell on the Live Walk tab. */
 .nav-btn .nav-live {
   position: absolute;
-  top: 4px;
+  top: 10px;
   left: calc(50% + 8px);
   width: 6px; height: 6px;
   border-radius: 50%;
   background: var(--md-secondary);
   animation: nav-pulse 1.6s ease-in-out infinite;
 }
-body:has(.walk-dock) .toast-root { bottom: calc(84px + 69px); }
+body:has(:is(.walk-dock, .analysis-dock, .room-dock)) .toast-root { bottom: calc(64px + 69px); }
+/* The page scrolls under the pinned footer, so scrolling something into view
+   (focus, find, scrollIntoView) stops short of it rather than hiding it there. */
+html { scroll-padding-top: 72px; }
+html:has(.app-footer) { scroll-padding-bottom: 64px; }
+html:has(:is(.walk-dock, .analysis-dock, .room-dock)) { scroll-padding-bottom: calc(64px + 69px); }
 
 /* The + that starts a walk: a white primary, in the design's rounding. */
 .walk-fab { border-radius: 16px; background: var(--md-primary); color: var(--md-on-primary); }
@@ -2987,6 +3012,53 @@ body:has(.walk-dock) .toast-root { bottom: calc(84px + 69px); }
 .ds-section.ds-split > .ds-col:first-child { flex: 1 1 auto; }
 .ds-section.ds-split > :last-child { flex-shrink: 0; }
 .ds-main > :is(.walk-fab-wrap, .walk-fab-backdrop) { border-top: 0; }
+
+/* --- Album reference pop-up ------------------------------------------------ */
+.ref-detail-head { padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ref-detail-head .ms { font-size: 18px; }
+.ref-detail-head .ds-dialog-close { width: 36px; height: 36px; }
+.ref-detail-section { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.ref-detail .detail-image {
+  width: 100%;
+  max-height: 52dvh;
+  margin: 0;
+  object-fit: contain;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+  background: var(--md-surface);
+}
+.ref-detail-strip { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ref-detail-settings { display: flex; align-items: center; gap: 6px; margin: 0; }
+/* The palette as one joined strip, darkest to lightest. */
+.ref-detail-palette { display: flex; flex-shrink: 0; margin-left: auto; overflow: hidden; border: 1px solid var(--md-outline-variant); border-radius: 6px; }
+.ref-detail-palette > span { width: 20px; height: 20px; }
+.ref-detail-palette > span + span { border-left: 1px solid var(--md-outline-variant); }
+.ref-detail-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ref-detail .ref-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.ref-detail .ref-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 999px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 16px;
+}
+.ref-detail .ref-chip .ms { font-size: 14px; }
+.ref-chip-action { gap: 4px; color: var(--md-on-surface-variant); cursor: pointer; transition: color 100ms ease-out; }
+.ref-chip-action:hover { color: var(--md-on-surface); }
+.ref-chip-remove { display: inline-grid; place-items: center; margin-right: -4px; padding: 2px; border: 0; border-radius: 999px; background: none; color: var(--md-on-surface-variant); cursor: pointer; }
+.ref-chip-remove:hover { color: var(--md-on-surface); }
+.ref-detail .ref-chip-input { width: 112px; outline: none; }
+.ref-detail .ref-chip-input:focus { border-color: var(--md-primary); }
+.ref-detail .ref-chip-input::placeholder { color: var(--md-on-surface-variant); }
+.ref-detail .detail-note { margin: 0; }
+.ref-detail-actions { padding: 14px 16px; display: flex; align-items: center; gap: 8px; }
 /* The checklist in the design's parts: square amber checks on the grey well. */
 :is(.mission-card, .walk-brief-challenges) .challenges-list { gap: 12px; }
 :is(.mission-card, .walk-brief-challenges) .challenge-item { gap: 12px; font-family: var(--font-body); font-size: 14px; line-height: 20px; color: var(--md-on-surface); }
@@ -3020,7 +3092,590 @@ body:has(.walk-dock) .toast-root { bottom: calc(84px + 69px); }
   cursor: auto;
 }
 
-/* The page scrolls under a sticky top bar and a sticky footer (dock + tabs).
-   Anything the browser scrolls into view (keyboard focus, an anchor, a test
-   tapping a control) stops clear of both instead of landing underneath. */
-html { scroll-padding-top: 72px; scroll-padding-bottom: 160px; }
+/* ==========================================================================
+   Redesign: Analysis
+   ========================================================================== */
+.t-mono-md { font-family: var(--font-data); font-size: 15px; line-height: 20px; letter-spacing: 0.5px; font-weight: 600; }
+.ds-gap-0 { gap: 0; }
+.ds-pad { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.ds-inline-tight { display: inline-flex; align-items: center; flex-shrink: 0; }
+
+/* The quiet button: no fill until hovered (the toolbar icons, Learn more). */
+.ds-btn-ghost { background: none; color: var(--md-on-surface-variant); }
+.ds-btn-ghost:hover:not(:disabled) { background: var(--md-surface-container-high); color: var(--md-on-surface); }
+.ds-btn-sm { height: 32px; }
+.ds-btn-sm.ds-btn-icon { width: 32px; }
+.ds-learn { flex-shrink: 0; padding: 0 8px; align-self: flex-start; }
+.ds-learn .ds-learn-icon { font-size: 18px; }
+.ds-scope .ds-learn { margin-left: -8px; }
+
+/* --- Photo: toolbar strip, edge-to-edge canvas, exposure strip ------------- */
+.ds-photo { display: flex; flex-direction: column; }
+.ds-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--md-surface-container-low);
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.ds-toolbar-left { flex: 1 1 auto; min-width: 0; }
+.ds-guide {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 8px 0 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: var(--md-on-surface);
+  cursor: pointer;
+}
+.ds-guide:hover, .ds-guide[aria-expanded="true"] { color: var(--md-primary); }
+.ds-guide-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-guide:focus-visible { outline: 2px solid var(--md-secondary); outline-offset: 2px; border-radius: 6px; }
+.ds-toolbar-left .filter-pop { min-width: 0; }
+/* The guide picker's menu, in the redesign's colours: a quiet caps title, the
+   guide in use on a raised row with an amber check. */
+.guide-menu {
+  min-width: 220px;
+  padding: 6px;
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.guide-menu .filter-menu-title {
+  margin: 6px 10px 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--md-outline-variant);
+  color: var(--md-on-surface-variant);
+  letter-spacing: 0.08em;
+}
+.guide-menu .filter-menu-item {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--md-on-surface-variant);
+  font-family: var(--font-display);
+  font-size: 15px;
+}
+.guide-menu .filter-menu-item:hover,
+.guide-menu .filter-menu-item:focus-visible { background: var(--md-surface-container-high); color: var(--md-on-surface); }
+.guide-menu .filter-menu-item[aria-checked="true"] {
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+  font-weight: 600;
+}
+.guide-menu .filter-menu-item svg { width: 18px; height: 18px; color: var(--md-secondary); }
+.ds-photo .compare-strip { gap: 0; }
+.ds-photo .compare-pane { background: var(--md-surface-container-lowest); }
+.ds-photo .canvas-stack { border-radius: 0; background: var(--md-surface-container-lowest); }
+.ds-photo .ds-compare { grid-template-columns: 1fr 1fr; }
+.ds-photo .ds-compare .compare-label { display: block; margin: 0; padding: 8px 16px 4px; }
+.ds-exif {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+}
+.ds-exif .ds-learn { align-self: center; }
+.ds-exif .shot-missing { color: var(--md-on-surface-variant); }
+
+/* --- Readout tabs ----------------------------------------------------------- */
+.ds-readouts > * + * { border-top: 1px solid var(--md-outline-variant); }
+.ds-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--md-surface-container-low); }
+.ds-tab {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--md-on-surface-variant);
+  text-align: center;
+  cursor: pointer;
+  transition: color 100ms ease-out;
+}
+.ds-tab:hover { color: var(--md-on-surface); }
+.ds-tab.active { color: var(--md-primary); border-bottom-color: var(--md-primary); }
+.ds-readout-panel > * + * { border-top: 1px solid var(--md-outline-variant); }
+
+/* --- Color ------------------------------------------------------------------- */
+.ds-swatches { display: grid; overflow: hidden; }
+.ds-swatch {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 64px;
+  min-width: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+.ds-swatch-hex {
+  padding: 0 4px;
+  border-radius: 6px;
+  background: rgba(14, 14, 14, 0.8);
+  color: var(--md-primary);
+  font-family: var(--font-data);
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A row that opens to explain itself (Color Harmony, the tonal key). */
+.ds-explain-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  list-style: none;
+  cursor: pointer;
+}
+.ds-explain-row::-webkit-details-marker { display: none; }
+.ds-explain-row:hover { background: var(--md-surface-container-low); }
+.ds-explain-row:focus-visible { outline: 2px solid var(--md-secondary); outline-offset: -2px; }
+.ds-explain[open] .ds-explain-chevron { transform: rotate(180deg); }
+.ds-explain > .ds-reading { padding: 0 16px 16px 44px; }
+.ds-reading strong { color: var(--md-on-surface); font-weight: 600; }
+
+/* --- Light and Advanced: the plot well ------------------------------------- */
+.ds-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ds-scope-well { padding: 8px; background: var(--md-surface-container-lowest); }
+.ds-scope-well-square { display: flex; justify-content: center; }
+.ds-scope-canvas.scope-canvas,
+.ds-scope-canvas.histogram-canvas,
+.ds-scope-canvas.curve-canvas {
+  display: block;
+  width: 100%;
+  height: 128px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.ds-scope-well-square .ds-scope-canvas.scope-canvas { width: 128px; }
+/* Advanced Tools has the panel to itself, so its scopes get room to read:
+   the wide ones taller, the round ones (Vector, CIE) as big squares. */
+.ds-scope[data-scope] .ds-scope-canvas.scope-canvas,
+.ds-scope[data-scope] .ds-scope-canvas.curve-canvas { height: 168px; }
+.ds-scope[data-scope] .ds-scope-well-square .ds-scope-canvas.scope-canvas { width: min(100%, 240px); height: auto; aspect-ratio: 1; }
+.ds-scope-ends { display: flex; justify-content: space-between; margin-top: 4px; }
+.ds-scope { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.ds-scope.hidden { display: none; }
+
+/* The advanced tools strip: five icon + label cells split by hairlines. */
+.ds-tools { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--md-surface-container-lowest); }
+.ds-tools > * + * { border-left: 1px solid var(--md-outline-variant); }
+.ds-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--md-on-surface-variant);
+  font-family: var(--font-display);
+  font-size: 12px;
+  line-height: 14px;
+  letter-spacing: 0.6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ds-tool:hover { color: var(--md-on-surface); background: var(--md-surface-container-low); }
+.ds-tool.active { color: var(--md-primary); background: var(--md-surface-container-high); }
+.ds-tool .ds-tool-icon { font-size: 18px; }
+
+/* Measured / Adjust: the design's two-way switch. */
+.ds-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 10px;
+  background: var(--md-surface-container-low);
+}
+.ds-segmented button {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--md-on-surface-variant);
+  font-family: var(--font-display);
+  font-size: 12px;
+  line-height: 14px;
+  letter-spacing: 0.6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ds-segmented button:hover { color: var(--md-on-surface); }
+.ds-segmented button.active { background: var(--md-surface-container-highest); color: var(--md-primary); }
+
+/* --- Analysis dock ------------------------------------------------------- */
+.analysis-dock {
+  display: grid;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.analysis-dock .ds-btn { height: 44px; }
+/* In a section's header row, Learn more is a text link the height of the label. */
+.ds-row > .ds-learn { height: 20px; padding: 0; }
+.ds-row > .ds-learn:hover { background: none; }
+
+/* ==========================================================================
+   Redesign: the room (Group Room)
+   ========================================================================== */
+.topbar-lead { min-width: 0; }
+.topbar-lead .topbar-title { min-width: 0; }
+
+/* The photo count: amber container, mono number, icon after. */
+.ds-chip-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.ds-chip-count .ds-chip-icon { font-size: 18px; }
+
+/* Faces in the summary strip are buttons (tap for the person). */
+button.ds-avatar { padding: 0; cursor: pointer; }
+.ds-avatars .room-person + .room-person { margin-left: -8px; }
+
+/* "Group walk": the design's small label, a link; amber while one is going. */
+.ds-walk-link {
+  flex-shrink: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+}
+.ds-walk-link:hover { color: var(--md-on-surface); }
+.ds-walk-link.live { color: var(--md-secondary); }
+
+/* Notices sit in the column like a slim section. */
+.ds-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface-variant);
+}
+
+/* The room's group walk. */
+.ds-section.group-walk { margin-top: 0; }
+.group-walk .group-walk-list { margin: 0; gap: 0; }
+.group-walk .ds-walk-row { padding: 12px 0; }
+.group-walk .ds-walk-row:first-child { padding-top: 0; }
+.group-walk .ds-walk-row:last-child { padding-bottom: 0; }
+.group-walk .group-walk-challenge { min-width: 0; }
+.group-walk .ds-walk-row.done .group-walk-challenge { color: var(--md-on-surface-variant); }
+
+/* Shared Photos: the sort bar, then the hairline grid. */
+.ds-shared { display: flex; flex-direction: column; }
+.ds-sortbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 16px;
+  background: var(--md-surface-container-low);
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.ds-sortbar h2 { padding: 12px 0; }
+.ds-sorts { display: flex; align-items: center; gap: 16px; }
+.ds-sort {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+}
+.ds-sort:hover { color: var(--md-on-surface); }
+.ds-sort.active { color: var(--md-primary); border-bottom-color: var(--md-primary); }
+.ds-photo-grid.split-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--md-outline-variant);
+}
+.ds-photo-grid.ds-photo-grid-1 { grid-template-columns: minmax(0, 1fr); }
+.ds-shot.split-pane { display: flex; flex-direction: column; border: 0; border-radius: 0; background: var(--md-surface); }
+.ds-shot-photo.split-pane-photo { aspect-ratio: 3 / 4; background: var(--md-surface-container-lowest); overflow: hidden; }
+.ds-shot-who.split-pane-who {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 1px solid var(--md-outline-variant);
+  background: rgba(14, 14, 14, 0.85);
+  color: var(--md-primary);
+}
+.ds-shot-meta { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--md-surface); }
+.ds-shot-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-shot .split-pane-exif { border: 0; padding: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-shot .split-pane-rating { flex-shrink: 0; }
+.ds-shot .split-pane-rating-count { color: var(--md-on-surface-variant); }
+
+/* --- Room dock ----------------------------------------------------------- */
+.room-dock {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.room-dock .ds-btn { position: relative; height: 44px; }
+.room-dock .room-add-count { background: var(--md-secondary); color: var(--md-on-primary); }
+
+/* ==========================================================================
+   Redesign: the side menu
+   ========================================================================== */
+.drawer-backdrop { background: rgba(14, 14, 14, 0.75); }
+.drawer {
+  width: min(312px, 82vw);
+  justify-content: space-between;
+  padding: 0;
+  background: var(--md-surface);
+  border-left: 1px solid var(--md-outline-variant);
+  box-shadow: none;
+}
+.drawer-top { display: flex; flex-direction: column; }
+.drawer-top > * + * { border-top: 1px solid var(--md-outline-variant); }
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  background: var(--md-surface-container-low);
+}
+/* The design's close: the grey 40px icon button, not the old amber "×". */
+.drawer .drawer-close {
+  position: static;
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  border-color: var(--md-outline-variant);
+  border-radius: 10px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+}
+.drawer .drawer-close:hover { border-color: var(--md-outline-variant); background: var(--md-surface-container-highest); }
+.drawer-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.drawer-section { display: flex; flex-direction: column; padding: 8px 0; }
+.drawer-section-label { padding: 4px 16px; }
+.drawer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 100ms ease-out;
+}
+.drawer-row:hover { background: var(--md-surface-container-low); }
+.drawer-row.active { background: var(--md-surface-container-high); }
+.drawer-row:focus-visible { outline: 2px solid var(--md-secondary); outline-offset: -2px; }
+.drawer-row-lead { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
+.drawer-row .drawer-row-chevron { font-size: 18px; }
+.drawer-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container-low);
+  color: inherit;
+  text-decoration: none;
+}
+.drawer-account:focus-visible { outline: 2px solid var(--md-secondary); outline-offset: -2px; }
+.drawer-account-who { min-width: 0; }
+.drawer-account-names { min-width: 0; }
+.drawer-account-names > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawer-account-initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.drawer-account-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--md-on-surface-variant);
+}
+.drawer-account:hover .drawer-account-more { background: var(--md-surface-container-high); color: var(--md-on-surface); }
+
+/* ==========================================================================
+   Redesign: a room photo, full screen
+   ========================================================================== */
+.room-photo-who {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.room-photo-by { min-width: 0; }
+.room-photo-by .topbar-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ds-toolbar-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Draw: a quiet button that lights up while the pen is on. */
+.ds-draw { padding: 0 8px; background: none; color: var(--md-on-surface-variant); }
+.ds-draw:hover { background: var(--md-surface-container-high); color: var(--md-on-surface); }
+.ds-draw.on { background: var(--md-surface-container-high); color: var(--md-primary); }
+
+/* The photo at its own shape, with the pen layer over it. */
+.room-photo-stage {
+  position: relative;
+  width: 100%;
+  min-height: 160px;
+  max-height: 70vh;
+  margin: 0 auto;
+  background: var(--md-surface-container-lowest);
+  overflow: hidden;
+  user-select: none;
+  touch-action: pan-y;
+}
+.room-photo-stage .detail-image { display: block; width: 100%; height: 100%; max-height: none; margin: 0; object-fit: contain; border-radius: 0; }
+.room-photo-stage .room-pen { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Pen on: the finger draws instead of scrolling. */
+.room-photo-stage.drawing { touch-action: none; cursor: crosshair; }
+.room-photo-stage.drawing .room-pen { pointer-events: auto; }
+.room-photo-stage .room-like-burst { color: var(--md-primary); }
+
+/* Likes, comments and the stars. */
+.room-stats-left { display: inline-flex; align-items: center; gap: 16px; }
+.room-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--md-on-surface);
+}
+button.room-stat { cursor: pointer; }
+.room-rate-open {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+}
+.room-rate-open:hover, .room-rate-open[aria-expanded="true"] { color: var(--md-on-surface); }
+.room-rate { background: var(--md-surface-container-lowest); }
+.room-rate-stars { display: inline-flex; gap: 4px; }
+.room-rate-star {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--md-surface-container-highest);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+.room-rate-star:hover { background: var(--md-surface-container-high); }
+.room-rate-star.on { color: var(--md-secondary); }
+
+/* The thread. */
+.room-thread .room-comment { display: flex; align-items: flex-start; gap: 8px; padding: 12px 16px; }
+.room-comment-who {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+}
+.room-thread .room-comment-meta { margin: 0; }
+.room-thread .room-comment-image { margin-top: 8px; max-width: 100%; border-radius: 10px; border: 1px solid var(--md-outline-variant); background: var(--md-surface-container-lowest); }
+
+/* The feedback box in the dock. */
+.room-composer-dock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.ds-input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 10px;
+  background: var(--md-surface-container-lowest);
+  color: var(--md-on-surface);
+  font-family: var(--font-body);
+  font-size: 16px;
+}
+.ds-input::placeholder { color: var(--md-on-surface-variant); }
+.ds-input:focus { outline: none; border-color: var(--md-primary); }
+.ds-input:focus-visible { box-shadow: 0 0 0 2px var(--md-primary); }
+.room-composer-dock .ds-btn { height: 44px; padding: 0 16px; flex-shrink: 0; }
+/* Full size over everything, the dock and tabs included. */
+.room-markup-view { z-index: 70; }

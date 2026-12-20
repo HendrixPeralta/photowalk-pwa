@@ -25,6 +25,13 @@ const canvasHash = (canvas: Locator) =>
     return h;
   });
 
+/** The guide picker: its button opens a menu of every guide. */
+async function pickGuide(page: Page, name: string) {
+  await page.getByRole("button", { name: /^Composition guide:/ }).click();
+  await page.getByRole("menuitemradio", { name }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
 async function openSample(page: Page) {
   await page.goto("/analysis/");
   await expect(page.locator(".canvas-stack")).toBeVisible();
@@ -44,9 +51,9 @@ test("the sample photo opens with every readout filled in", async ({ page }) => 
   expect(await paintedPixels(page.locator(".canvas-inner canvas").first())).toBeGreaterThan(1000);
   expect(await paintedPixels(page.locator(".histogram-canvas").first())).toBeGreaterThan(1000);
   await expect(page.locator(".gamut-bar-swatch")).toHaveCount(6);
-  await expect(page.locator(".harmony-row")).toContainText("Color Harmony");
+  await expect(page.locator(".ds-harmony")).toContainText("Color Harmony");
   await page.getByRole("tab", { name: "Light" }).click();
-  await expect(page.locator(".diag-note-head strong")).toHaveText(/^Tonal key: /);
+  await expect(page.locator(".ds-tonal strong")).toHaveText(/^Tonal key: /);
   // The sample isn't counted as a photo the user analyzed.
   expect((await saved(page)).profile.photosAnalyzed).toBe(before);
   expect(errors).toEqual([]);
@@ -57,29 +64,29 @@ test("guides change, flip and rotate, and stay put across screens", async ({ pag
   const guides = page.locator(".canvas-inner canvas").nth(1);
   const thirds = await canvasHash(guides);
 
-  await page.getByLabel("Composition guide", { exact: true }).selectOption("golden-spiral");
+  await pickGuide(page, "Golden Spiral");
   await expect(page.getByRole("button", { name: "Rotate" })).toBeVisible();
   const spiral = await canvasHash(guides);
   expect(spiral).not.toBe(thirds);
   await page.getByRole("button", { name: "Rotate" }).click();
   expect(await canvasHash(guides)).not.toBe(spiral);
 
-  await page.getByLabel("Composition guide", { exact: true }).selectOption("golden-triangles");
+  await pickGuide(page, "Golden Triangles");
   await expect(page.getByRole("button", { name: "Flip" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Rotate" })).toHaveCount(0);
 
   // Leaving the tab and coming back keeps the photo and the guide.
   await page.getByRole("link", { name: "Album", exact: true }).click();
   await page.getByRole("link", { name: "Analysis", exact: true }).click();
-  await expect(page.getByLabel("Composition guide", { exact: true })).toHaveValue("golden-triangles");
+  await expect(page.getByRole("button", { name: "Composition guide: Golden Triangles" })).toBeVisible();
   expect(await paintedPixels(guides)).toBeGreaterThan(0);
 });
 
-test("the upload chip opens the picker and analyzes the new photo", async ({ page }) => {
+test("Upload Photo opens the picker and analyzes the new photo", async ({ page }) => {
   await openSample(page);
   const before = (await saved(page)).profile.photosAnalyzed;
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Upload New Photo" }).click();
+  await page.getByRole("button", { name: "Upload Photo" }).click();
   await (await chooser).setFiles(join(PHOTOS, "a_1.jpg"));
   await expect.poll(async () => (await saved(page)).profile.photosAnalyzed).toBe(before + 1);
   await expect(page.getByRole("button", { name: /Compare/ })).toHaveCount(0);
@@ -100,7 +107,7 @@ test("a tool's help links to its tutorial by title", async ({ page }) => {
 test("bending the tone curve previews it on the photo", async ({ page }) => {
   await openSample(page);
   await page.getByRole("tab", { name: "Advanced" }).click();
-  await page.getByRole("tab", { name: "Tone Curve", exact: true }).click();
+  await page.getByRole("tab", { name: "Tone", exact: true }).click();
   const curve = page.locator(".curve-canvas");
   const photo = page.locator(".canvas-inner canvas").first();
   await expect(photo).not.toHaveAttribute("style", /filter/);
@@ -130,8 +137,6 @@ test("a picked photo is analyzed and saved to the album", async ({ page }) => {
   await openSample(page);
 
   const before = (await saved(page)).profile.photosAnalyzed;
-  await page.getByRole("button", { name: "Upload Photo" }).click();
-  await expect(page.getByRole("button", { name: "Choose Photo" })).toBeVisible();
   await page.getByRole("main").locator("input[type=file]").setInputFiles(join(PHOTOS, "a_1.jpg"));
   await expect(page.locator(".canvas-stack")).toBeVisible();
   await expect.poll(async () => (await saved(page)).profile.photosAnalyzed).toBe(before + 1);
@@ -150,11 +155,17 @@ test("a picked photo is analyzed and saved to the album", async ({ page }) => {
   await expect(dialog(page).getByPlaceholder("Tags, comma separated (e.g. bridge, sunset)")).toHaveValue("sea, people");
 });
 
-test("the summary downloads, and Share to Room goes to Partners", async ({ page }) => {
+test("Share to apps can also save the photo, and Share to Room goes to Partners", async ({ page }) => {
+  await stubShareSheet(page);
   await openSample(page);
+  await page.getByRole("button", { name: "Share to apps" }).click();
+  await dialog(page).getByRole("button", { name: "Breakdown", exact: true }).click();
+  await expect(dialog(page).getByRole("img", { name: "What will be shared" })).toBeVisible();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download Summary" }).click();
+  await dialog(page).getByRole("button", { name: "Save", exact: true }).click();
   expect((await download).suggestedFilename()).toMatch(/^photoeye_breakdown_\d{8}_\d{6}\.jpg$/);
+  await expect(dialog(page)).toBeHidden();
+  expect(await sharedSoFar(page)).toEqual([]);
 
   await page.getByRole("button", { name: "Share to Room" }).click();
   await expect(page).toHaveURL(/\/partners\/$/);
@@ -224,7 +235,7 @@ test("the photo goes to other apps as it is, with its guide drawn on, or as the 
 
 test("with no guide picked there is no guide version, and without a share sheet the photo downloads", async ({ page }) => {
   await openSample(page);
-  await page.locator("#overlaySelect").selectOption("none");
+  await pickGuide(page, "No Guide");
   await page.getByRole("button", { name: "Share to apps" }).click();
   await expect(dialog(page).getByRole("button", { name: "Photo", exact: true })).toBeVisible();
   await expect(dialog(page).getByRole("button", { name: "With guide", exact: true })).toHaveCount(0);
@@ -246,9 +257,9 @@ test("the screens and tools used are noted for the usage counts, by name only", 
     return route.fulfill({ status: 204 });
   });
   await openSample(page);
-  await page.locator("#overlaySelect").selectOption("golden-spiral");
+  await pickGuide(page, "Golden Spiral");
   await page.getByRole("tab", { name: "Advanced" }).click();
-  await page.getByRole("tab", { name: "Tone Curve", exact: true }).click();
+  await page.getByRole("tab", { name: "Tone", exact: true }).click();
   const queued = await page.evaluate(() => JSON.parse(localStorage.getItem("photoeye:usage-queue") || "[]"));
   const names = [...sent, ...queued].map((e: { name: string; detail?: string }) => [e.name, e.detail]);
   expect(names).toContainEqual(["app.open", "browser"]);

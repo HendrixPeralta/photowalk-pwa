@@ -13,8 +13,8 @@ import type { WalkMode } from "@/state/types";
 import { openModal, showToast } from "@/state/ui";
 import { launchWalk, setMode } from "./actions";
 
-// Challenge first: it's the one with the most to it.
-const MODES: { mode: WalkMode; icon: SymbolName; hint: string }[] = [
+/** The two walk modes, as the + menu and the Live screen offer them. Challenge first: it's the one with the most to it. */
+export const WALK_MODES: { mode: WalkMode; icon: SymbolName; hint: string }[] = [
   { mode: "guided", icon: "timer", hint: "Timed prompt walk" },
   { mode: "casual", icon: "directions-walk", hint: "Open-ended solo walk" },
 ];
@@ -45,7 +45,7 @@ export function QuickStart() {
   }
 
   const options: FabOption[] = [
-    ...MODES.map(({ mode, icon, hint }) => ({ key: mode, icon, label: modeTitle(mode), hint: t(hint), onSelect: (close: () => void) => start(mode, close) })),
+    ...WALK_MODES.map(({ mode, icon, hint }) => ({ key: mode, icon, label: modeTitle(mode), hint: t(hint), onSelect: (close: () => void) => start(mode, close) })),
     ...(roomsEnabled()
       ? [
           // A Challenge Walk for a room: asks which one first.

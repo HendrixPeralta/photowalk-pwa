@@ -25,8 +25,8 @@ test("two people share a room from their own phones: photos with their camera se
   const errors: string[] = [];
   aki.on("pageerror", (err) => errors.push(err.message));
   const code = await createRoom(aki);
-  // The QR beside the code opens the invite; tapping the QR copies it as an image.
-  await aki.getByRole("button", { name: "Invite your walk partners" }).click();
+  // Invite in the dock opens the QR code; tapping the QR copies it as an image.
+  await aki.getByRole("button", { name: "Invite", exact: true }).click();
   await expect(dialog(aki).locator(".room-qr svg")).toBeVisible();
   const link = (await dialog(aki).locator(".invite-link").textContent())!;
   expect(link).toMatch(new RegExp(`/partners/\\?room=${code}$`));
@@ -43,7 +43,7 @@ test("two people share a room from their own phones: photos with their camera se
   await ken.goto(link);
   await expect(ken.locator(".debrief-title")).toHaveText(code);
   await expect(ken).toHaveURL(/\/partners\/$/);
-  await expect(ken.getByRole("button", { name: /, 1 photo$/ })).toBeVisible();
+  await expect(ken.locator(".room-photo-count")).toHaveText("1");
   await expect(ken.locator(".room-person")).toHaveCount(2);
   await expect(ken.getByRole("button", { name: "Aki Tanaka (host)" })).toBeVisible();
   await expect(ken.getByRole("button", { name: "Ken Ito", exact: true })).toBeVisible();
@@ -60,44 +60,75 @@ test("two people share a room from their own phones: photos with their camera se
   expect(errors).toEqual([]);
 });
 
-test("a shared shot takes comments, opens in Analysis, and its poster can take it down", async ({ page }) => {
+test("a shared shot opens full screen, takes comments, opens in Analysis, and its poster can take it down", async ({ page }) => {
   await createRoom(page);
   await upload(page, ["a_1.jpg", "a_33.jpg"]);
   await page.locator(".split-pane-photo").first().click();
-  await expect(dialog(page).locator(".detail-image")).toHaveAttribute("src", /^blob:/);
-  // Opening a photo leaves the keyboard down: the comment box isn't focused.
-  await expect(dialog(page).getByLabel("Add a comment")).not.toBeFocused();
-  await expect(dialog(page)).toContainText("No comments yet. Be the first!");
-  // A quick reaction goes into the box; Post sends it, and the comments slide up.
-  await dialog(page).getByLabel("Add a comment").fill("Lovely light ");
-  await dialog(page).getByRole("button", { name: "🔥" }).click();
-  await dialog(page).getByRole("button", { name: "Post" }).click();
-  const sheet = dialog(page).getByRole("region", { name: "Comments" });
-  await expect(sheet.locator(".room-comment")).toHaveText(new RegExp(`${TEST_USER.name}.*Lovely light 🔥`));
-  await expect(sheet).toHaveClass(/is-half/);
-  // The handle takes it over the whole photo, the chevron puts it away.
-  await sheet.getByRole("button", { name: "Expand comments" }).click();
-  await expect(sheet).toHaveClass(/is-full/);
-  await sheet.getByRole("button", { name: "Close comments" }).click();
-  // Put away, it's hidden from screen readers too.
-  await expect(dialog(page).locator(".room-comment-sheet")).toHaveClass(/is-closed/);
-  await expect(sheet).toHaveCount(0);
-  await expect(dialog(page).locator(".comment")).toHaveText(`${TEST_USER.name} Lovely light 🔥`);
-  // Your own photo: no heart to tap.
-  await expect(dialog(page).getByRole("button", { name: "Like this photo" })).toHaveCount(0);
+  await expect(page.locator(".room-photo-stage .detail-image")).toHaveAttribute("src", /^blob:/);
+  // Opening a photo leaves the keyboard down: the feedback box isn't focused.
+  const box = page.getByLabel("Add feedback", { exact: true });
+  await expect(box).not.toBeFocused();
+  await expect(page.locator(".room-thread-empty")).toContainText("No comments yet");
+  await box.fill("Lovely light");
+  await page.getByRole("button", { name: "Post", exact: true }).click();
+  await expect(page.locator(".room-thread .room-comment")).toHaveText(new RegExp(`${TEST_USER.name}.*Lovely light`));
+  await expect(box).toHaveValue("");
+  await expect(page.getByLabel("1 comment")).toBeVisible();
+  // Your own photo: no heart to tap, and no stars to give.
+  await expect(page.getByRole("button", { name: "Like this photo" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Rate this photo/ })).toHaveCount(0);
 
-  await dialog(page).getByRole("button", { name: "Analyze this shot" }).click();
+  // Back to Room, or the phone's Back, returns to the grid.
+  await page.getByRole("button", { name: "Back to Room" }).click();
+  await expect(page.locator(".split-pane")).toHaveCount(2);
+  await page.locator(".split-pane-photo").first().click();
+  await expect(page.locator(".room-photo-stage")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator(".split-pane")).toHaveCount(2);
+  await expect(page).toHaveURL(/\/partners\/$/);
+
+  await page.locator(".split-pane-photo").first().click();
+  await page.getByRole("button", { name: "Analyze this shot" }).click();
   await expect(page).toHaveURL(/\/analysis\/$/);
   await expect(page.locator(".canvas-stack")).toBeVisible();
 
   await page.goto("/partners/");
   await page.locator(".split-pane-photo").first().click();
-  await dialog(page).getByRole("button", { name: "Take down this photo" }).click();
+  await page.getByRole("button", { name: "Take down this photo" }).click();
   await dialog(page).getByRole("button", { name: "Delete for everyone" }).click();
-  await expect(page.getByRole("button", { name: /, 1 photo$/ })).toBeVisible();
+  await expect(page.locator(".room-photo-count")).toHaveText("1");
 });
 
-test("a member marks up a shared shot, drawn on and cropped, and the copy posts as feedback in its thread", async ({ page: aki, openAs }) => {
+test("someone else's shot saved to the Album shows who took it", async ({ page: aki, openAs }) => {
+  const code = await createRoom(aki);
+  await upload(aki, ["a_1.jpg"]);
+
+  const ken = await openAs(PARTNER);
+  await ken.goto(`/partners/?room=${code}`);
+  await expect(ken.locator(".split-pane")).toHaveCount(1, POLL);
+  await upload(ken, ["a_33.jpg"]);
+  await expect(ken.locator(".split-pane")).toHaveCount(2);
+
+  // Ken saves Aki's shot and his own; only Aki's carries a photographer.
+  for (const who of [TEST_USER.name, PARTNER.name]) {
+    await ken.goto("/partners/");
+    await ken.locator(".split-pane").filter({ has: ken.locator(`.split-pane-who[title="${who}"]`) }).locator(".split-pane-photo").click();
+    await ken.getByRole("button", { name: "Analyze this shot" }).click();
+    await expect(ken.locator(".canvas-stack")).toBeVisible();
+    await ken.getByRole("button", { name: "Save to Reference Album" }).click();
+    await dialog(ken).getByRole("button", { name: "Save", exact: true }).click();
+    await expect(toast(ken, "Saved to your Reference Album.")).toBeVisible();
+  }
+
+  await ken.getByRole("link", { name: "Album", exact: true }).click();
+  const tiles = ken.locator(".view .album-grid .album-thumb");
+  await expect(tiles).toHaveCount(2);
+  await expect(tiles.locator(".album-thumb-author")).toHaveCount(1);
+  await expect(tiles.nth(1).locator(".album-thumb-author .profile-initial")).toHaveText("A");
+  await expect(tiles.nth(1)).toHaveAccessibleName(/photo by Aki Tanaka$/);
+});
+
+test("a member draws on a shared shot, and the marked-up copy posts as feedback in its thread", async ({ page: aki, openAs }) => {
   const errors: string[] = [];
   aki.on("pageerror", (err) => errors.push(err.message));
   const code = await createRoom(aki);
@@ -108,135 +139,126 @@ test("a member marks up a shared shot, drawn on and cropped, and the copy posts 
   await ken.goto(`/partners/?room=${code}`);
   await expect(ken.locator(".split-pane")).toHaveCount(1, POLL);
   await ken.locator(".split-pane-photo").first().click();
-  const original = await dialog(ken).locator(".detail-image").evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]);
+  const photo = ken.locator(".room-photo-stage .detail-image");
+  await expect(photo).toHaveAttribute("src", /^blob:/);
+  const stage = ken.locator(".room-photo-stage");
+  // Laid out at the photo's own shape once it has loaded.
+  await expect(stage).toHaveAttribute("style", /aspect-ratio/);
+  const original = await photo.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]);
 
-  // Cancel goes back to the photo; nothing to post until something changed.
-  await dialog(ken).getByRole("button", { name: "Mark up this shot" }).click();
-  const post = dialog(ken).getByRole("button", { name: "Post markup" });
-  await expect(dialog(ken).locator(".markup-canvas")).toBeVisible();
+  // Nothing to post or undo until something is drawn or typed.
+  const post = ken.getByRole("button", { name: "Post", exact: true });
+  const undo = ken.getByRole("button", { name: "Undo" });
+  const draw = ken.getByRole("button", { name: "Draw", exact: true });
   await expect(post).toBeDisabled();
-  await dialog(ken).getByRole("button", { name: "Cancel" }).click();
-  await expect(dialog(ken).getByRole("button", { name: "Mark up this shot" })).toBeVisible();
+  await expect(undo).toBeDisabled();
+  await draw.click();
+  await expect(draw).toHaveAttribute("aria-pressed", "true");
 
-  // Draw a line, undo it, draw another in yellow.
-  await dialog(ken).getByRole("button", { name: "Mark up this shot" }).click();
-  const stage = dialog(ken).locator(".markup-stage");
-  await expect(stage.locator("canvas")).toBeVisible();
-  const box = (await stage.boundingBox())!;
   const line = async () => {
+    const box = (await stage.boundingBox())!;
     await ken.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.5);
     await ken.mouse.down();
     await ken.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6, { steps: 5 });
     await ken.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.5, { steps: 5 });
     await ken.mouse.up();
   };
+  // Draw a line and undo it; draw one and clear it; then draw the one to post.
   await line();
-  const undo = dialog(ken).getByRole("button", { name: "Undo" });
   await expect(undo).toBeEnabled();
+  await expect(post).toBeEnabled();
   await undo.click();
   await expect(undo).toBeDisabled();
   await expect(post).toBeDisabled();
-  await dialog(ken).getByRole("radio", { name: "Yellow" }).click();
   await line();
-  await expect(post).toBeEnabled();
+  await ken.getByRole("button", { name: "Clear drawing" }).click();
+  await expect(undo).toBeDisabled();
+  await line();
 
-  // Crop it square, then drag a corner in: it stays square.
-  await dialog(ken).getByRole("button", { name: "Crop", exact: true }).click();
-  await dialog(ken).getByRole("button", { name: "1:1" }).click();
-  const crop = dialog(ken).locator(".markup-crop");
-  const square = (await crop.boundingBox())!;
-  expect(Math.abs(square.width - square.height)).toBeLessThan(2);
-  const corner = (await crop.locator(".markup-handle.is-se").boundingBox())!;
-  await ken.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2);
-  await ken.mouse.down();
-  await ken.mouse.move(corner.x - 40, corner.y - 10, { steps: 5 });
-  await ken.mouse.up();
-  const smaller = (await crop.boundingBox())!;
-  expect(smaller.width).toBeLessThan(square.width - 10);
-  expect(Math.abs(smaller.width - smaller.height)).toBeLessThan(2);
-
-  await dialog(ken).getByLabel("Add a note (optional)").fill("Horizon lower, crop tighter");
+  await ken.getByLabel("Add feedback", { exact: true }).fill("Horizon lower");
   await post.click();
 
-  // Back on the photo with the comments open: the copy is in the thread, square, with the note.
-  const sheet = dialog(ken).getByRole("region", { name: "Comments" });
-  await expect(sheet).toHaveClass(/is-half/);
-  await expect(sheet.locator(".room-comment")).toContainText(`${PARTNER.name}`);
-  await expect(sheet.locator(".room-comment")).toContainText("Horizon lower, crop tighter");
-  const copy = sheet.locator(".room-comment-image img");
+  // The copy is in the thread with the note, the whole frame; the pen is put away.
+  const thread = ken.locator(".room-thread");
+  await expect(thread.locator(".room-comment")).toContainText(PARTNER.name);
+  await expect(thread.locator(".room-comment")).toContainText("Horizon lower");
+  const copy = thread.locator(".room-comment-image img");
   await expect(copy).toHaveAttribute("src", /^blob:/);
   const [w, h] = await copy.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]);
-  expect(Math.abs(w - h)).toBeLessThanOrEqual(1);
+  expect(Math.abs(w / h - original[0] / original[1])).toBeLessThan(0.02);
+  await expect(draw).toHaveAttribute("aria-pressed", "false");
+  await expect(undo).toBeDisabled();
   // The photo itself didn't change.
-  expect(await dialog(ken).locator(".detail-image").evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual(original);
+  expect(await photo.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual(original);
 
   // A tap opens it full size; another puts it away.
-  await sheet.getByRole("button", { name: `Open ${PARTNER.name}'s marked-up copy` }).click();
+  await thread.getByRole("button", { name: `Open ${PARTNER.name}'s marked-up copy` }).click();
   const view = ken.getByRole("dialog", { name: `${PARTNER.name}'s marked-up copy` });
   await expect(view.locator("img")).toHaveAttribute("src", /^blob:/);
-  await expect(view).toContainText("Horizon lower, crop tighter");
+  await expect(view).toContainText("Horizon lower");
   await view.getByRole("button", { name: "Close" }).click();
   await expect(view).toHaveCount(0);
 
   // Aki sees it on her phone, downloaded from the room.
   await expect(aki.locator(".split-pane")).toHaveCount(1);
   await aki.locator(".split-pane-photo").first().click();
-  await expect(dialog(aki).locator(".comment")).toContainText("Marked-up copy", POLL);
-  await dialog(aki).getByRole("button", { name: "Marked-up copy" }).click();
-  await expect(dialog(aki).getByRole("region", { name: "Comments" }).locator(".room-comment-image img")).toHaveAttribute("src", /^blob:/);
+  await expect(aki.locator(".room-thread .room-comment-image img")).toHaveAttribute("src", /^blob:/, POLL);
 
   expect(errors).toEqual([]);
 });
 
-test("members rate each other's shots, and the room sorts by top rated", async ({ page: aki, openAs }) => {
+test("members like and rate each other's shots, and the room sorts by top rated", async ({ page: aki, openAs }) => {
   const code = await createRoom(aki);
   await upload(aki, ["a_1.jpg", "a_33.jpg"]);
   const ken = await openAs(PARTNER);
   await ken.goto(`/partners/?room=${code}`);
   await expect(ken.locator(".split-pane")).toHaveCount(2);
+  const back = (page: Page) => page.getByRole("button", { name: "Back to Room" }).click();
 
   // Ken likes the newest shot with a double tap, then the heart takes it back.
   await ken.locator(".split-pane-photo").first().click();
-  const heart = dialog(ken).getByRole("button", { name: "Like this photo" });
-  await dialog(ken).locator(".room-photo-frame").dblclick();
+  const heart = ken.getByRole("button", { name: "Like this photo" });
+  await ken.locator(".room-photo-stage").dblclick();
   await expect(heart).toHaveAttribute("aria-pressed", "true");
-  await expect(dialog(ken)).toContainText("1 like");
+  await expect(heart).toHaveText("1");
   await heart.click();
   await expect(heart).toHaveAttribute("aria-pressed", "false");
-  await expect(dialog(ken).locator(".room-like-count")).toHaveCount(0);
+  await expect(heart).toHaveText("0");
   await heart.click();
-  await expect(dialog(ken)).toContainText("1 like");
-  await ken.keyboard.press("Escape");
+  await expect(heart).toHaveText("1");
+  await back(ken);
 
-  // Ken rates the older shot (second, newest first) four stars.
+  // Ken rates the older shot (second, newest first) four stars, from the ratings row.
   await ken.locator(".split-pane-photo").nth(1).click();
-  const stars = dialog(ken).getByRole("radiogroup", { name: "Rate this photo" });
-  await expect(dialog(ken)).toContainText("No ratings yet.");
+  await expect(ken.locator(".room-stats")).toContainText("No ratings yet");
+  await ken.getByRole("button", { name: /Rate this photo/ }).click();
+  const stars = ken.getByRole("radiogroup", { name: "Rate this photo" });
   await stars.getByRole("radio", { name: "4 stars" }).click();
   await expect(stars.getByRole("radio", { name: "4 stars" })).toHaveAttribute("aria-checked", "true");
-  await expect(dialog(ken)).toContainText("Average 4.0 stars from 1 rating");
-  await ken.keyboard.press("Escape");
+  await expect(ken.locator(".room-stats")).toContainText("★ 4.0 (1)");
+  await back(ken);
   await expect(ken.getByRole("img", { name: "Average 4.0 stars from 1 rating" })).toBeVisible();
 
   // Top rated puts it first.
-  await ken.getByRole("button", { name: "Top rated" }).click();
+  await ken.getByRole("tab", { name: "Top rated" }).click();
   await expect(ken.locator(".split-pane").first().locator(".split-pane-rating")).toHaveText("★ 4.0 (1)");
 
   // Aki sees the totals on her own shot, but can't rate it.
   await expect(aki.locator(".split-pane-rating")).toHaveText("★ 4.0 (1)", POLL);
   await aki.locator(".split-pane-photo").nth(1).click();
-  await expect(dialog(aki)).toContainText("Average 4.0 stars from 1 rating");
-  await expect(dialog(aki).getByRole("radiogroup")).toHaveCount(0);
-  await aki.keyboard.press("Escape");
+  await expect(aki.locator(".room-stats")).toContainText("★ 4.0 (1)");
+  await expect(aki.getByRole("button", { name: /Rate this photo/ })).toHaveCount(0);
+  await back(aki);
   // ...and Ken's like on her newest shot.
   await aki.locator(".split-pane-photo").first().click();
-  await expect(dialog(aki)).toContainText("1 like", POLL);
-  await aki.keyboard.press("Escape");
+  await expect(aki.getByLabel("1 like")).toBeVisible(POLL);
+  await back(aki);
 
   // Tapping the same star again takes the rating back.
   await ken.locator(".split-pane-photo").first().click();
+  await ken.getByRole("button", { name: /Rate this photo/ }).click();
   await stars.getByRole("radio", { name: "4 stars" }).click();
-  await expect(dialog(ken)).toContainText("No ratings yet.");
+  await expect(ken.locator(".room-stats")).toContainText("No ratings yet");
 });
 
 test("a member starts a group walk from the room, others join with the same challenges and clock, and the room shows who did what", async ({ page: aki, openAs }) => {

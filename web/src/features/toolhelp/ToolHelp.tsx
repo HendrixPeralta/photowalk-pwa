@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { MsIcon } from "@/components/icons/MsIcon";
 import { Trans } from "@/components/Trans";
 import { interpolate, t } from "@/lib/i18n/core";
 import { ROUTES } from "@/routes";
@@ -66,11 +67,12 @@ export function ToolHelpBody({ info }: { info: ToolHelpInfo }) {
  * The "Learn more" beside a tool. If one sits inside a <summary>, the click must not
  * also open or close the panel around it.
  */
-export function ToolHelpButton({ tool, label }: { tool: ToolKey; label: string }) {
+export function ToolHelpButton({ tool, label, redesign = false }: { tool: ToolKey; label: string; redesign?: boolean }) {
   return (
     <button
       type="button"
-      className="tool-help-btn"
+      // The redesigned screens draw it as their quiet ghost button with a chevron.
+      className={redesign ? "ds-btn ds-btn-ghost ds-learn" : "tool-help-btn"}
       aria-label={label}
       data-track={`help.tool:${tool}`}
       onClick={(e) => {
@@ -79,7 +81,7 @@ export function ToolHelpButton({ tool, label }: { tool: ToolKey; label: string }
         openModal(<ToolHelpModal tool={tool} />);
       }}
     >
-      {t("Learn more")}
+      {redesign ? <><span>{t("Learn more")}</span><MsIcon name="chevron-right" className="ds-learn-icon" /></> : t("Learn more")}
     </button>
   );
 }

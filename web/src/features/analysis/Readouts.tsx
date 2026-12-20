@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
-import { Icon } from "@/components/icons/Icon";
+import { useCallback, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { MsIcon } from "@/components/icons/MsIcon";
+import type { SymbolName } from "@/components/icons/symbols";
 import { useRedrawOnResize } from "@/components/useRedrawOnResize";
 import { ToolHelpButton } from "@/features/toolhelp/ToolHelp";
 import { drawHistogram } from "@/lib/analysis/drawHistogram";
@@ -22,11 +23,42 @@ function copyHex(hex: string): void {
   }
 }
 
-/** The handful of colors that fill most of the photo, sized by share, and the scheme they make. */
+/**
+ * A row that opens to explain itself, as the design's Color Harmony row: an
+ * amber icon, a small caps label over the value in amber, and a chevron.
+ * Keyed by photo where it's used, so a new photo starts folded.
+ */
+function ExplainRow({ icon, label, value, className, track, children }: {
+  icon: SymbolName;
+  label: string;
+  value: string;
+  className?: string;
+  /** Usage name noted when the explanation is opened. */
+  track?: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className={`ds-explain ${className ?? ""}`}>
+      <summary className="ds-explain-row" data-track={track}>
+        <span className="ds-inline-sm">
+          <MsIcon name={icon} className="c-secondary" />
+          <span className="ds-col ds-gap-0">
+            <span className="t-label-sm t-caps c-variant">{label}</span>
+            <strong className="t-title-md c-secondary">{value}</strong>
+          </span>
+        </span>
+        <MsIcon name="expand-more" className="c-variant ds-explain-chevron" />
+      </summary>
+      <p className="ds-text ds-reading t-body-sm c-variant">{children}</p>
+    </details>
+  );
+}
+
+/** Main Colors: the handful of colors that fill most of the photo, darkest to lightest, and the scheme they make. */
 export function MainColors() {
   const frameId = useAnalysis((s) => s.frame!.id);
   const palette = useAnalysis((s) => s.frame!.palette);
-  // Laid out by value, darkest to lightest, so the bar reads like a tonal scale.
+  // Laid out by value, darkest to lightest, so the row reads like a tonal scale.
   const clusters = gamutClusters(palette)
     .map((c, i) => ({ ...c, value: rgbToLab(palette[i].r, palette[i].g, palette[i].b).l }))
     .sort((a, b) => a.value - b.value);
@@ -34,39 +66,31 @@ export function MainColors() {
 
   return (
     <>
-      <div className="help-head">
-        <h4 className="subsection-title">{t("Main Colors")}</h4>
-        <ToolHelpButton tool="gamut" label={t("About Main Colors")} />
-      </div>
-      <div className="gamut-bar">
-        {clusters.map((c, i) => (
-          <button
-            key={i}
-            type="button"
-            className="gamut-bar-swatch"
-            style={{ background: c.hex, width: `${(c.share * 100).toFixed(2)}%` }}
-            title={t("{hex}, {pct}%. Click to copy.", { hex: c.hex, pct: Math.round(c.share * 100) })}
-            data-track="analysis.copy-color"
-            onClick={() => copyHex(c.hex)}
-          >
-            <span className="gamut-bar-hex">{c.hex}</span>
-          </button>
-        ))}
+      <div className="ds-pad">
+        <header className="ds-row ds-row-sm">
+          <h2 className="ds-heading t-label-sm t-caps c-variant">{t("Main Colors")}</h2>
+          <ToolHelpButton tool="gamut" label={t("About Main Colors")} redesign />
+        </header>
+        <div className="ds-swatches" style={{ gridTemplateColumns: `repeat(${clusters.length || 1}, minmax(0, 1fr))` }}>
+          {clusters.map((c, i) => (
+            <button
+              key={i}
+              type="button"
+              className="gamut-bar-swatch ds-swatch"
+              style={{ background: c.hex }}
+              title={t("{hex}, {pct}%. Click to copy.", { hex: c.hex, pct: Math.round(c.share * 100) })}
+              data-track="analysis.copy-color"
+              onClick={() => copyHex(c.hex)}
+            >
+              <span className="ds-swatch-hex">{c.hex}</span>
+            </button>
+          ))}
+        </div>
       </div>
       {relation && (
-        <details key={frameId} className="harmony-note">
-          <summary className="collapse-summary harmony-row" data-track="analysis.note:harmony">
-            <Icon name="compare" />
-            <div>
-              <span className="label-caps">{t("Color Harmony")}</span>
-              <strong>{relation.label}</strong>
-            </div>
-            <svg className="collapse-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </summary>
-          <p className="hint"><ReadingText reading={relation} /></p>
-        </details>
+        <ExplainRow key={frameId} icon="palette" label={t("Color Harmony")} value={relation.label} className="ds-harmony" track="analysis.note:harmony">
+          <ReadingText reading={relation} />
+        </ExplainRow>
       )}
     </>
   );
@@ -79,12 +103,12 @@ function HistogramCanvas({ bins, canvasRef }: { bins: HistogramBin[]; canvasRef:
   }, [canvasRef, bins]);
   useLayoutEffect(draw, [draw]);
   useRedrawOnResize(canvasRef, draw);
-  return <canvas ref={canvasRef} className="histogram-canvas" />;
+  return <canvas ref={canvasRef} className="histogram-canvas ds-scope-canvas" />;
 }
 
 /**
- * The brightness chart (with the reference's beside it when comparing), and
- * the tonal key it adds up to.
+ * Light: the brightness chart (with the reference's beside it when
+ * comparing), its reading, and the tonal key it adds up to.
  */
 export function Brightness() {
   const frameId = useAnalysis((s) => s.frame!.id);
@@ -97,39 +121,34 @@ export function Brightness() {
 
   return (
     <>
-      <div className="help-head">
-        <h4 className="subsection-title">{t("Brightness Chart")}</h4>
-        <ToolHelpButton tool="histogram" label={t("About Brightness Chart")} />
-      </div>
-      <div className="hist-grid">
-        <div>
-          <p className="compare-label">{t("Yours")}</p>
-          <HistogramCanvas bins={bins} canvasRef={histogramRef} />
-          <p className="hint">{summary.caption}</p>
-        </div>
-        {compareBins && (
-          <div>
-            <p className="compare-label">{t("Reference")}</p>
-            <HistogramCanvas bins={compareBins} canvasRef={compareRef} />
-            <p className="hint">{histogramSummary(compareBins).caption}</p>
+      <div className="ds-pad">
+        <header className="ds-row ds-row-sm">
+          <h2 className="ds-heading t-label-sm t-caps c-variant">{t("Brightness Chart")}</h2>
+          <ToolHelpButton tool="histogram" label={t("About Brightness Chart")} redesign />
+        </header>
+        <div className={compareBins ? "ds-pair" : undefined}>
+          <div className="ds-col ds-gap-sm">
+            {compareBins && <span className="t-label-sm t-caps c-variant">{t("Yours")}</span>}
+            <div className="ds-scope-well">
+              <HistogramCanvas bins={bins} canvasRef={histogramRef} />
+            </div>
+            <p className="ds-text t-body-sm c-variant">{summary.caption}</p>
           </div>
-        )}
+          {compareBins && (
+            <div className="ds-col ds-gap-sm">
+              <span className="t-label-sm t-caps c-variant">{t("Reference")}</span>
+              <div className="ds-scope-well">
+                <HistogramCanvas bins={compareBins} canvasRef={compareRef} />
+              </div>
+              <p className="ds-text t-body-sm c-variant">{histogramSummary(compareBins).caption}</p>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Keyed by photo, so a new photo starts with the note folded. */}
-      <details key={frameId} className="diag-note">
-        <summary className="collapse-summary diag-note-summary" data-track="analysis.note:tones">
-          <Icon name="contrast" className="diag-note-icon" />
-          <div className="diag-note-head">
-            <strong>{note.title}</strong>
-            <span className="diag-note-tag">{note.tag}</span>
-          </div>
-          <svg className="collapse-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </summary>
-        <p>{note.text}</p>
-      </details>
+      <ExplainRow key={frameId} icon="contrast" label={note.tag} value={note.title} className="ds-tonal" track="analysis.note:tones">
+        {note.text}
+      </ExplainRow>
     </>
   );
 }
