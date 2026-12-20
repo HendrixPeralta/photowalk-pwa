@@ -2,7 +2,7 @@
 
 // One shared shot, full screen on the room page, as the design draws it: the
 // top bar turns into back, who posted it and (for them or the host) take it
-// down; under it the toolbar strip (camera settings, Analyze, Undo, Clear,
+// down; under it the toolbar strip (camera settings, Save, Analyze, Undo,
 // Draw), the photo edge to edge with a pen layer, the likes / comments /
 // rating row, and the thread. The feedback box docks above the tabs; with a
 // drawing on the photo, Post sends a marked-up copy with the text as its note.
@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { MsIcon } from "@/components/icons/MsIcon";
+import { addRoomPhotoToAlbum } from "@/features/album/addPhotos";
 import { openAnalysis } from "@/features/analysis/request";
 import { t } from "@/lib/i18n/core";
 import { canvasToBlob, loadImage } from "@/lib/image";
@@ -18,9 +19,10 @@ import { formatTime } from "@/lib/util";
 import { useAccount } from "@/state/account";
 import { closeModal, openModal } from "@/state/ui";
 import { initialsOf, likesOf, personName, ratingOf, settingsOf } from "./debrief";
+import { CommentMenu, useLongPress } from "./CommentMenu";
 import { drawStrokes, FULL_CROP, renderMarkup, type Point } from "./markup";
 import { ensureRoomImage, roomImageId, useMarkupUrl, useRoomPhotoUrl } from "./roomImages";
-import { addComment, deletePhoto, likePhoto, postMarkup, ratePhoto } from "./rooms";
+import { addComment, deleteComment, deletePhoto, likeComment, likePhoto, postMarkup, ratePhoto } from "./rooms";
 import { useCurrentRoom } from "./roomStore";
 import { closeRoomPhoto, PEN, resetRoomViewer, useRoomViewer } from "./viewer";
 
@@ -115,7 +117,7 @@ export function RoomPhotoHeader() {
   return (
     <>
       <div className="ds-inline-sm topbar-lead">
-        <button type="button" className="ds-btn ds-btn-secondary ds-btn-icon" aria-label={t("Back to Room")} onClick={closeRoomPhoto}>
+        <button type="button" className="ds-btn ds-btn-ghost ds-btn-icon" aria-label={t("Back to Room")} onClick={closeRoomPhoto}>
           <MsIcon name="arrow-back" />
         </button>
         {room && photo && (
@@ -139,15 +141,32 @@ export function RoomPhotoHeader() {
 
 /* ---------- The toolbar strip and the photo ---------- */
 
-/** Camera settings on the left; Analyze, Undo, Clear and the Draw switch on the right. */
+/** Camera settings on the left; Save, Analyze, Undo and the Draw switch on the right. */
 function ViewerToolbar({ room, photo, isMine, canAnalyze }: { room: RoomSnapshot; photo: RoomPhoto; isMine: boolean; canAnalyze: boolean }) {
   const drawing = useRoomViewer((s) => s.drawing);
   const strokes = useRoomViewer((s) => s.strokes.length);
   const settings = settingsOf(photo);
+  // Someone else's shot keeps their name and photo, so a copy in the Album
+  // still shows who took it.
+  const author = () => (isMine ? null : { name: personName(room, photo.userId), image: room.people[photo.userId]?.image ?? null });
   return (
     <div className="ds-toolbar">
       <span className="t-body-sm t-mono c-variant t-num ds-toolbar-text">{settings || t("no camera data")}</span>
       <div className="ds-inline-tight">
+        {canAnalyze && (
+          <button
+            type="button"
+            className="ds-btn ds-btn-ghost ds-btn-icon"
+            aria-label={t("Save to Reference Album")}
+            title={t("Save to Reference Album")}
+            onClick={async () => {
+              await ensureRoomImage(photo.id);
+              await addRoomPhotoToAlbum(roomImageId(photo.id), { exif: photo.exif, themeId: photo.themeId, author: author() });
+            }}
+          >
+            <MsIcon name="bookmark" />
+          </button>
+        )}
         {canAnalyze && (
           <button
             type="button"
@@ -157,13 +176,10 @@ function ViewerToolbar({ room, photo, isMine, canAnalyze }: { room: RoomSnapshot
             onClick={async () => {
               await ensureRoomImage(photo.id);
               resetRoomViewer();
-              // Someone else's shot keeps their name and photo, so a copy saved
-              // to the Album still shows who took it.
-              const author = isMine ? null : { name: personName(room, photo.userId), image: room.people[photo.userId]?.image ?? null };
-              openAnalysis({ imageId: roomImageId(photo.id), exif: photo.exif, author }, "room");
+              openAnalysis({ imageId: roomImageId(photo.id), exif: photo.exif, author: author() }, "room");
             }}
           >
-            <MsIcon name="grid-view" />
+            <MsIcon name="image-search" />
           </button>
         )}
         <button
@@ -178,22 +194,13 @@ function ViewerToolbar({ room, photo, isMine, canAnalyze }: { room: RoomSnapshot
         </button>
         <button
           type="button"
-          className="ds-btn ds-btn-ghost ds-btn-icon"
-          aria-label={t("Clear drawing")}
-          title={t("Clear drawing")}
-          disabled={!strokes}
-          onClick={() => useRoomViewer.setState({ strokes: [] })}
-        >
-          <MsIcon name="layers-clear" />
-        </button>
-        <button
-          type="button"
-          className={`ds-btn ds-draw${drawing ? " on" : ""}`}
+          className={`ds-btn ds-btn-icon ds-draw${drawing ? " on" : ""}`}
+          aria-label={t("Draw")}
+          title={t("Draw")}
           aria-pressed={drawing}
           onClick={() => useRoomViewer.setState({ drawing: !drawing })}
         >
           <MsIcon name="edit" className={drawing ? "c-secondary" : undefined} />
-          <span>{t("Draw")}</span>
         </button>
       </div>
     </div>
@@ -398,6 +405,8 @@ function RatePicker({ photo }: { photo: RoomPhoto }) {
 
 /** Every comment, oldest first; a marked-up copy shows at its own shape and opens full size. */
 function Thread({ room, photo, onView }: { room: RoomSnapshot; photo: RoomPhoto; onView: (c: RoomComment) => void }) {
+  const me = useAccount((s) => s.user?.id);
+  const [held, setHeld] = useState<{ comment: RoomComment; el: HTMLElement } | null>(null);
   if (!photo.comments.length) {
     return (
       <section className="ds-section ds-gap-sm room-thread-empty">
@@ -409,23 +418,96 @@ function Thread({ room, photo, onView }: { room: RoomSnapshot; photo: RoomPhoto;
   return (
     <section className="room-thread" aria-label={t("Comments")}>
       <ul className="ds-rows ds-list-flat">
-        {photo.comments.map((c) => {
-          const name = personName(room, c.userId);
-          return (
-            <li key={c.id} className="room-comment">
-              <span className="room-comment-who t-label-sm" aria-hidden="true">{initialsOf(name)}</span>
-              <div className="ds-col">
-                <p className="ds-text room-comment-meta">
-                  <span className="t-label-sm c-on-surface">{name}</span> <span className="t-body-sm c-variant t-num">{formatTime(c.ts)}</span>
-                </p>
-                {c.text && <p className="ds-text room-comment-text t-body-md c-on-surface">{c.text}</p>}
-                {c.image && <CommentImage room={room} comment={c} onOpen={() => onView(c)} />}
-              </div>
-            </li>
-          );
-        })}
+        {photo.comments.map((c) => (
+          <CommentRow
+            key={c.id}
+            room={room}
+            comment={c}
+            mine={c.userId === me}
+            onView={() => onView(c)}
+            onHold={(el) => setHeld({ comment: c, el })}
+          />
+        ))}
       </ul>
+      <span id="comment-hold-hint" className="visually-hidden">{t("Press and hold for options")}</span>
+      {held && (
+        <CommentMenu
+          anchor={held.el}
+          onClose={() => setHeld(null)}
+          onDelete={() => {
+            setHeld(null);
+            void deleteComment(held.comment.id);
+          }}
+        >
+          <CommentBody room={room} comment={held.comment} />
+        </CommentMenu>
+      )}
     </section>
+  );
+}
+
+/** One comment in the thread; my own open the Delete menu on a long press. */
+function CommentRow({ room, comment, mine, onView, onHold }: {
+  room: RoomSnapshot;
+  comment: RoomComment;
+  mine: boolean;
+  onView: () => void;
+  onHold: (el: HTMLElement) => void;
+}) {
+  const press = useLongPress(onHold, mine);
+  return (
+    <li
+      className={`room-comment${mine ? " mine" : ""}`}
+      tabIndex={mine ? 0 : undefined}
+      aria-describedby={mine ? "comment-hold-hint" : undefined}
+      {...press}
+    >
+      <CommentBody room={room} comment={comment} onView={onView} />
+      <CommentLike comment={comment} />
+    </li>
+  );
+}
+
+/** The heart at a comment's end, with how many have liked it under it. */
+function CommentLike({ comment }: { comment: RoomComment }) {
+  const likes = comment.likes ?? { count: 0, mine: false };
+  const [pending, setPending] = useState<boolean | null>(null);
+  const liked = pending ?? likes.mine;
+  const count = likes.count + (pending === null ? 0 : (pending ? 1 : 0) - (likes.mine ? 1 : 0));
+  return (
+    <button
+      type="button"
+      className={`room-comment-like${liked ? " on" : ""}`}
+      aria-label={t("Like this comment")}
+      aria-pressed={liked}
+      disabled={pending !== null}
+      data-track={liked ? "room.comment-like:off" : "room.comment-like:on"}
+      onClick={async () => {
+        setPending(!liked);
+        await likeComment(comment.id, !liked);
+        setPending(null);
+      }}
+    >
+      <MsIcon name={liked ? "favorite-fill" : "favorite"} />
+      {count > 0 && <span className="t-body-sm t-num">{count}</span>}
+    </button>
+  );
+}
+
+/** Who wrote it and when, the words, and a marked-up copy if there is one. */
+function CommentBody({ room, comment, onView }: { room: RoomSnapshot; comment: RoomComment; onView?: () => void }) {
+  const name = personName(room, comment.userId);
+  return (
+    <>
+      <span className="room-comment-who t-label-sm" aria-hidden="true">{initialsOf(name)}</span>
+      <div className="ds-col">
+        <p className="ds-text room-comment-meta">
+          <span className="t-label-sm c-on-surface">{name}</span> <span className="t-body-sm c-variant t-num">{formatTime(comment.ts)}</span>
+        </p>
+        {comment.text && <p className="ds-text room-comment-text t-body-md c-on-surface">{comment.text}</p>}
+        {comment.image && <CommentImage room={room} comment={comment} onOpen={onView ?? (() => {})} />}
+      </div>
+    </>
   );
 }
 
@@ -515,7 +597,7 @@ export function RoomComposer() {
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      <button type="submit" className="ds-btn ds-btn-primary" disabled={!canPost}>{t("Post")}</button>
+      <button type="submit" className="ds-btn ds-btn-ghost room-post" disabled={!canPost}>{t("Post")}</button>
     </form>
   );
 }

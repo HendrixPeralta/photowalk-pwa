@@ -157,6 +157,38 @@ describe("who may do what", () => {
     expect((await rooms.deletePhoto(as("ken"), own.id)).photos).toEqual([]);
   });
 
+  it("lets only a comment's writer delete it, with its marked-up copy", async () => {
+    const room = await roomWith("ken", "mia");
+    const { photo } = await rooms.addPhoto(as("ken"), room.code, JPEG(), META);
+    await rooms.addComment(as("mia"), photo.id, "Lovely light");
+    const marked = await rooms.addMarkup(as("mia"), photo.id, JPEG(), { note: "Here", width: 600, height: 600 });
+    const [text, markup] = marked.photos[0].comments;
+    await settle();
+    expect(blobs.files.size).toBe(2);
+    // Not the photo's poster, not the host: only Mia.
+    await expect(rooms.deleteComment(as("ken"), text.id)).rejects.toMatchObject({ status: 403, code: "forbidden" });
+    await expect(rooms.deleteComment(as("ana"), text.id)).rejects.toMatchObject({ status: 403, code: "forbidden" });
+    expect((await rooms.deleteComment(as("mia"), text.id)).photos[0].comments.map((c) => c.id)).toEqual([markup.id]);
+    expect((await rooms.deleteComment(as("mia"), markup.id)).photos[0].comments).toEqual([]);
+    await settle();
+    expect(blobs.files.size).toBe(1);
+    await expect(rooms.deleteComment(as("mia"), markup.id)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("lets members heart any comment once, and take it back", async () => {
+    const room = await roomWith("ken");
+    const { photo } = await rooms.addPhoto(as("ken"), room.code, JPEG(), META);
+    const [comment] = (await rooms.addComment(as("ken"), photo.id, "Lovely light")).photos[0].comments;
+    expect(comment.likes).toEqual({ count: 0, mine: false });
+    await rooms.likeComment(as("ana"), comment.id, true);
+    await rooms.likeComment(as("ana"), comment.id, true);
+    const seenByKen = await rooms.likeComment(as("ken"), comment.id, true);
+    expect(seenByKen.photos[0].comments[0].likes).toEqual({ count: 2, mine: true });
+    const back = await rooms.likeComment(as("ana"), comment.id, false);
+    expect(back.photos[0].comments[0].likes).toEqual({ count: 1, mine: false });
+    await expect(rooms.likeComment(as("mia"), comment.id, true)).rejects.toMatchObject({ status: 403 });
+  });
+
   it("hands a photo's picture only to members", async () => {
     const room = await roomWith("ken");
     const { photo } = await rooms.addPhoto(as("ken"), room.code, JPEG(), META);
