@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FabMenu } from "@/components/FabMenu";
+import { MsIcon } from "@/components/icons/MsIcon";
 import { chooseSavedTheme, openThemeEditor, removeSavedTheme } from "@/features/walks/actions";
 import { t } from "@/lib/i18n/core";
 import { navigateTo } from "@/lib/nav";
@@ -29,7 +30,9 @@ export function MyThemesScreen() {
   if (marketEnabled() && params.get("view") === "community") {
     return (
       <section className="view" data-view="themes">
-        <button type="button" className="btn btn-ghost btn-sm theme-editor-back" onClick={() => navigateTo("/themes")}>{t("Back")}</button>
+        <button type="button" className="ds-btn ds-btn-ghost ds-btn-icon screen-back" aria-label={t("Back")} title={t("Back")} onClick={() => navigateTo("/themes")}>
+          <MsIcon name="arrow-back" />
+        </button>
         <h2 className="section-title">{t("Community Themes")}</h2>
         <CommunityScreen />
       </section>

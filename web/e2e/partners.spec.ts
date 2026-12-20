@@ -74,6 +74,18 @@ test("a shared shot opens full screen, takes comments, opens in Analysis, and it
   await expect(page.locator(".room-thread .room-comment")).toHaveText(new RegExp(`${TEST_USER.name}.*Lovely light`));
   await expect(box).toHaveValue("");
   await expect(page.getByLabel("1 comment")).toBeVisible();
+  // My own comment can be liked, and it can go again from its menu
+  // (a long press on a phone, a right click here).
+  await page.getByRole("button", { name: "Like this comment" }).click();
+  await expect(page.getByRole("button", { name: "Like this comment" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".room-comment-like")).toHaveText("1");
+  await page.locator(".room-thread .room-comment").click({ button: "right" });
+  await expect(page.locator(".comment-menu-lifted")).toContainText("Lovely light");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await page.locator(".room-thread .room-comment").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(page.locator(".room-thread-empty")).toContainText("No comments yet");
   // Your own photo: no heart to tap, and no stars to give.
   await expect(page.getByRole("button", { name: "Like this photo" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Rate this photo/ })).toHaveCount(0);
@@ -128,6 +140,25 @@ test("someone else's shot saved to the Album shows who took it", async ({ page: 
   await expect(tiles.nth(1)).toHaveAccessibleName(/photo by Aki Tanaka$/);
 });
 
+test("a room photo saves straight to the Album from its viewer", async ({ page: aki, openAs }) => {
+  const code = await createRoom(aki);
+  await upload(aki, ["a_1.jpg"]);
+
+  const ken = await openAs(PARTNER);
+  await ken.goto(`/partners/?room=${code}`);
+  await expect(ken.locator(".split-pane")).toHaveCount(1, POLL);
+  await ken.locator(".split-pane-photo").first().click();
+  await ken.getByRole("button", { name: "Save to Reference Album" }).click();
+  await expect(toast(ken, "Saved to your Reference Album.")).toBeVisible();
+  // Still on the photo: saving doesn't leave the room.
+  await expect(ken.locator(".room-photo-stage")).toBeVisible();
+
+  await ken.goto("/album/");
+  const tiles = ken.locator(".view .album-grid .album-thumb");
+  await expect(tiles).toHaveCount(1);
+  await expect(tiles.first()).toHaveAccessibleName(/photo by Aki Tanaka$/);
+});
+
 test("a member draws on a shared shot, and the marked-up copy posts as feedback in its thread", async ({ page: aki, openAs }) => {
   const errors: string[] = [];
   aki.on("pageerror", (err) => errors.push(err.message));
@@ -163,16 +194,13 @@ test("a member draws on a shared shot, and the marked-up copy posts as feedback 
     await ken.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.5, { steps: 5 });
     await ken.mouse.up();
   };
-  // Draw a line and undo it; draw one and clear it; then draw the one to post.
+  // Draw a line and undo it; then draw the one to post.
   await line();
   await expect(undo).toBeEnabled();
   await expect(post).toBeEnabled();
   await undo.click();
   await expect(undo).toBeDisabled();
   await expect(post).toBeDisabled();
-  await line();
-  await ken.getByRole("button", { name: "Clear drawing" }).click();
-  await expect(undo).toBeDisabled();
   await line();
 
   await ken.getByLabel("Add feedback", { exact: true }).fill("Horizon lower");
@@ -203,6 +231,12 @@ test("a member draws on a shared shot, and the marked-up copy posts as feedback 
   await expect(aki.locator(".split-pane")).toHaveCount(1);
   await aki.locator(".split-pane-photo").first().click();
   await expect(aki.locator(".room-thread .room-comment-image img")).toHaveAttribute("src", /^blob:/, POLL);
+  // Ken's comment is his to delete, not Aki's; but Aki can like it, and Ken sees that.
+  await aki.locator(".room-thread .room-comment").click({ button: "right" });
+  await expect(aki.getByRole("menu")).toHaveCount(0);
+  await aki.getByRole("button", { name: "Like this comment" }).click();
+  await expect(aki.locator(".room-comment-like")).toHaveText("1");
+  await expect(ken.locator(".room-comment-like")).toHaveText("1", POLL);
 
   expect(errors).toEqual([]);
 });

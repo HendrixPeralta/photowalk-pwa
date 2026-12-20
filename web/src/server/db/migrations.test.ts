@@ -17,7 +17,7 @@ describe("migrations", () => {
       "select table_name from information_schema.tables where table_schema = 'public' order by table_name",
     );
     expect(rows.map((r) => r.table_name)).toEqual([
-      "account", "blob_trash", "blob_usage", "room_comments", "room_likes", "room_members", "room_notes",
+      "account", "blob_trash", "blob_usage", "room_comment_likes", "room_comments", "room_likes", "room_members", "room_notes",
       "room_photos", "room_ratings", "room_walk_ticks", "room_walks", "rooms", "session", "shared_themes", "theme_adds", "theme_reports", "usage_events", "user", "verification",
     ]);
   });

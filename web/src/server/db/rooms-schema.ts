@@ -95,6 +95,16 @@ export const roomLikes = pgTable("room_likes", {
   index("room_likes_user_idx").on(table.userId),
 ]);
 
+/** A heart on a comment: one per person per comment. */
+export const roomCommentLikes = pgTable("room_comment_likes", {
+  commentId: text("comment_id").notNull().references(() => roomComments.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  primaryKey({ columns: [table.commentId, table.userId] }),
+  index("room_comment_likes_user_idx").on(table.userId),
+]);
+
 /**
  * The room's group walk: one theme, one list of mini-challenges and one clock
  * for everyone who joins. A room has at most one; starting the next replaces

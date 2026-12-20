@@ -18,6 +18,8 @@
 //   GET    /api/rooms/markups/?id=        its picture (by comment id) image/jpeg
 //   POST   /api/rooms/ratings/  { photoId, stars }   rate (null: unrate)  { room }
 //   POST   /api/rooms/likes/    { photoId, liked }   like or unlike       { room }
+//   DELETE /api/rooms/comments/?id=  delete my own comment         { room }
+//   POST   /api/rooms/comments/likes/ { commentId, liked } heart a comment { room }
 //   POST   /api/rooms/notes/  { code, text, tags }             { room }
 //   POST   /api/rooms/walks/?code= GroupWalkPlan  start a group walk  201 { room }
 //   POST   /api/rooms/walks/join/  { walkId }       join it              { room }
@@ -77,6 +79,8 @@ export async function handleRoomsRequest(req: Request, deps: () => Promise<RoomD
       const body = await jsonBody(req);
       return Response.json({ room: await service.addComment(await deps(), stringField(body, "photoId"), stringField(body, "text")) });
     }
+    case "DELETE /api/rooms/comments":
+      return Response.json({ room: await service.deleteComment(await deps(), q("id")) });
     case "POST /api/rooms/markups": {
       const { picture, meta } = await jpegUpload(req);
       return Response.json({ room: await service.addMarkup(await deps(), q("photoId"), picture, markupMeta(meta)) }, { status: 201 });
@@ -93,6 +97,11 @@ export async function handleRoomsRequest(req: Request, deps: () => Promise<RoomD
       const body = await jsonBody(req);
       if (typeof body.liked !== "boolean") throw new HttpError(400, "invalid");
       return Response.json({ room: await service.likePhoto(await deps(), stringField(body, "photoId"), body.liked) });
+    }
+    case "POST /api/rooms/comments/likes": {
+      const body = await jsonBody(req);
+      if (typeof body.liked !== "boolean") throw new HttpError(400, "invalid");
+      return Response.json({ room: await service.likeComment(await deps(), stringField(body, "commentId"), body.liked) });
     }
     case "POST /api/rooms/notes": {
       const body = await jsonBody(req);

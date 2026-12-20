@@ -55,6 +55,7 @@ export const roomsApi = {
   uploadPhoto: (code: string, jpeg: Blob, meta: PhotoMeta) =>
     call<{ photo: RoomPhoto; room: RoomSnapshot }>(`/api/rooms/photos/?code=${q(code)}`, jpegForm(jpeg, meta), 30_000),
   deletePhoto: (photoId: string) => call<{ room: RoomSnapshot }>(`/api/rooms/photos/?id=${q(photoId)}`, { method: "DELETE" }),
+  deleteComment: (commentId: string) => call<{ room: RoomSnapshot }>(`/api/rooms/comments/?id=${q(commentId)}`, { method: "DELETE" }),
   comment: (photoId: string, text: string) => call<{ room: RoomSnapshot }>("/api/rooms/comments/", post({ photoId, text })),
   /** A marked-up copy of the photo, posted as a comment on it. */
   markup: (photoId: string, jpeg: Blob, meta: MarkupMeta) =>
@@ -62,6 +63,7 @@ export const roomsApi = {
   /** 1 to 5 stars on someone else's photo; null takes your rating back. */
   rate: (photoId: string, stars: number | null) => call<{ room: RoomSnapshot }>("/api/rooms/ratings/", post({ photoId, stars })),
   like: (photoId: string, liked: boolean) => call<{ room: RoomSnapshot }>("/api/rooms/likes/", post({ photoId, liked })),
+  likeComment: (commentId: string, liked: boolean) => call<{ room: RoomSnapshot }>("/api/rooms/comments/likes/", post({ commentId, liked })),
   note: (code: string, text: string, tags: readonly CritiqueTag[]) =>
     call<{ room: RoomSnapshot }>("/api/rooms/notes/", post({ code, text, tags })),
   startWalk: (code: string, plan: GroupWalkPlan) => call<{ room: RoomSnapshot }>(`/api/rooms/walks/?code=${q(code)}`, post(plan)),

@@ -20,7 +20,7 @@ import {
 import type { BlobStore, StoredBlob } from "../blob";
 import type { Db } from "../db";
 import { user as users } from "../db/auth-schema";
-import { blobTrash, blobUsage, roomComments, roomMembers, roomNotes, roomLikes, roomPhotos, roomRatings, rooms, roomWalks, roomWalkTicks } from "../db/rooms-schema";
+import { blobTrash, blobUsage, roomCommentLikes, roomComments, roomMembers, roomNotes, roomLikes, roomPhotos, roomRatings, rooms, roomWalks, roomWalkTicks } from "../db/rooms-schema";
 import { HttpError } from "../http";
 import type { SessionUser } from "../session";
 
@@ -269,6 +269,26 @@ export async function addComment(deps: RoomDeps, photoId: string, text: string):
   });
 }
 
+/** Only the person who wrote a comment can delete it; a marked-up copy goes with it. */
+export async function deleteComment(deps: RoomDeps, commentId: string): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  const [found] = await db.select({ comment: roomComments, roomId: rooms.id }).from(roomComments)
+    .innerJoin(roomPhotos, eq(roomPhotos.id, roomComments.photoId))
+    .innerJoin(rooms, eq(rooms.id, roomPhotos.roomId))
+    .where(and(eq(roomComments.id, commentId), gt(rooms.lastActivityAt, cutoff(now))));
+  if (!found) throw new HttpError(404, "not_found");
+  await requireMember(db, found.roomId, user.id);
+  if (found.comment.userId !== user.id) throw new HttpError(403, "forbidden");
+  const paths = found.comment.imagePathname ? [found.comment.imagePathname] : [];
+  const snap = await db.transaction(async (tx) => {
+    if (paths.length) await tx.insert(blobTrash).values(paths.map((pathname) => ({ pathname, createdAt: now }))).onConflictDoNothing();
+    await tx.delete(roomComments).where(eq(roomComments.id, commentId));
+    return snapshot(tx, await bump(tx, found.roomId), user.id);
+  });
+  if (paths.length) deps.later(() => drainTrash(db, deps.blobs(), paths));
+  return snap;
+}
+
 /**
  * Posts a marked-up copy of a photo (drawn on and/or cropped in the app) as a
  * comment on it, with optional words. The photo itself is never changed:
@@ -338,6 +358,25 @@ export async function likePhoto(deps: RoomDeps, photoId: string, liked: boolean)
       await tx.delete(roomLikes).where(and(eq(roomLikes.photoId, photo.id), eq(roomLikes.userId, user.id)));
     }
     return snapshot(tx, await bump(tx, room.id), user.id);
+  });
+}
+
+/** A heart on any comment in a room I'm in, mine included, or taking it back. */
+export async function likeComment(deps: RoomDeps, commentId: string, liked: boolean): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  const [found] = await db.select({ roomId: rooms.id }).from(roomComments)
+    .innerJoin(roomPhotos, eq(roomPhotos.id, roomComments.photoId))
+    .innerJoin(rooms, eq(rooms.id, roomPhotos.roomId))
+    .where(and(eq(roomComments.id, commentId), gt(rooms.lastActivityAt, cutoff(now))));
+  if (!found) throw new HttpError(404, "not_found");
+  await requireMember(db, found.roomId, user.id);
+  return db.transaction(async (tx) => {
+    if (liked) {
+      await tx.insert(roomCommentLikes).values({ commentId, userId: user.id, createdAt: now }).onConflictDoNothing();
+    } else {
+      await tx.delete(roomCommentLikes).where(and(eq(roomCommentLikes.commentId, commentId), eq(roomCommentLikes.userId, user.id)));
+    }
+    return snapshot(tx, await bump(tx, found.roomId), user.id);
   });
 }
 
@@ -584,6 +623,10 @@ async function snapshot(db: Q, room: RoomRow, viewerId: string): Promise<RoomSna
     ? await db.select({ photoId: roomLikes.photoId, userId: roomLikes.userId })
       .from(roomLikes).where(inArray(roomLikes.photoId, photos.map((p) => p.id)))
     : [];
+  const commentLikes = comments.length
+    ? await db.select({ commentId: roomCommentLikes.commentId, userId: roomCommentLikes.userId })
+      .from(roomCommentLikes).where(inArray(roomCommentLikes.commentId, comments.map((c) => c.id)))
+    : [];
   const [walk] = await db.select().from(roomWalks).where(eq(roomWalks.roomId, room.id));
   const ticks = walk
     ? await db.select().from(roomWalkTicks).where(eq(roomWalkTicks.walkId, walk.id)).orderBy(asc(roomWalkTicks.joinedAt))
@@ -633,6 +676,10 @@ async function snapshot(db: Q, room: RoomRow, viewerId: string): Promise<RoomSna
       comments: comments.filter((c) => c.photoId === p.id).map((c) => ({
         id: c.id, userId: c.userId, text: c.text, ts: c.createdAt.getTime(),
         image: c.imagePathname && c.imageWidth && c.imageHeight ? { width: c.imageWidth, height: c.imageHeight } : null,
+        likes: {
+          count: commentLikes.filter((l) => l.commentId === c.id).length,
+          mine: commentLikes.some((l) => l.commentId === c.id && l.userId === viewerId),
+        },
       })),
       rating: ratingOf(p.id),
       likes: likesOf(p.id),

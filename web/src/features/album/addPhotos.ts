@@ -7,7 +7,7 @@ import { canvasToBlob, drawToCanvas, loadImage, readFileAsDataUrl } from "@/lib/
 import { track } from "@/lib/usage";
 import { uid } from "@/lib/util";
 import { update, warnIfStorageTight } from "@/state/appStore";
-import type { AlbumItem, Frame } from "@/state/types";
+import type { AlbumItem, Frame, PhotoAuthor } from "@/state/types";
 import { showToast } from "@/state/ui";
 
 /**
@@ -106,4 +106,28 @@ export async function addFramesToAlbum(frames: readonly Frame[], onProgress?: (d
       : t("Added {n} photos to your Reference Album.", { n: saved.length }));
   void warnIfStorageTight();
   return saved.map((s) => s.id);
+}
+
+/**
+ * Saves a room photo, already on this device, straight into the Reference
+ * Album. Someone else's shot keeps who took it, for the badge on its tile.
+ */
+export async function addRoomPhotoToAlbum(imageId: string, extra: { exif: Exif | null; themeId: string | null; author: PhotoAuthor | null }): Promise<void> {
+  let record: AlbumItem | null = null;
+  try {
+    const source = await getImage(imageId);
+    record = source ? await photoRecord(source, extra.exif) : null;
+  } catch (err) {
+    console.warn("PhotoEYE: could not save the room photo.", err);
+  }
+  if (!record) {
+    showToast(t("Couldn't save this reference. Your device may be out of storage."));
+    return;
+  }
+  record.themeId = extra.themeId;
+  if (extra.author) record.author = { ...extra.author };
+  update((d) => { d.album.unshift(record); });
+  track("album.add-room-photo", extra.author ? "theirs" : "mine");
+  showToast(t("Saved to your Reference Album."));
+  void warnIfStorageTight();
 }
