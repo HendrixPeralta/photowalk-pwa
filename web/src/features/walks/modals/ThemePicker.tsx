@@ -41,7 +41,7 @@ export function ThemePickerModal({ midWalk = false }: { midWalk?: boolean }) {
   };
 
   const row = (theme: Theme, isCustom: boolean) => (
-    <button key={theme.id} type="button" className="quick-card theme-pick-item" onClick={() => choose(theme, isCustom)}>
+    <button key={theme.id} type="button" className="quick-card theme-pick-item" data-track={`walk.theme-pick:${isCustom ? "custom" : theme.id}`} onClick={() => choose(theme, isCustom)}>
       <strong>{theme.title}</strong>
       <span className="muted card-text">{theme.brief}</span>
     </button>
@@ -53,6 +53,7 @@ export function ThemePickerModal({ midWalk = false }: { midWalk?: boolean }) {
       <button
         type="button"
         className="btn btn-accent btn-block"
+        data-track="walk.theme-random"
         onClick={randomize}
       >
         {t("Randomize")}
@@ -62,6 +63,7 @@ export function ThemePickerModal({ midWalk = false }: { midWalk?: boolean }) {
           type="button"
           className="btn btn-ghost btn-block"
           style={{ marginTop: 8 }}
+          data-track="walk.theme-create"
           onClick={() => openThemeEditor(null, { fromWalk: true })}
         >
           {t("Build a Custom Theme")}

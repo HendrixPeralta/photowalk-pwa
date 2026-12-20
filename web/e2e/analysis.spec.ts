@@ -155,11 +155,17 @@ test("a picked photo is analyzed and saved to the album", async ({ page }) => {
   await expect(dialog(page).getByPlaceholder("Tags, comma separated (e.g. bridge, sunset)")).toHaveValue("sea, people");
 });
 
-test("the summary downloads, and Share to Room goes to Partners", async ({ page }) => {
+test("Share to apps can also save the photo, and Share to Room goes to Partners", async ({ page }) => {
+  await stubShareSheet(page);
   await openSample(page);
+  await page.getByRole("button", { name: "Share to apps" }).click();
+  await dialog(page).getByRole("button", { name: "Breakdown", exact: true }).click();
+  await expect(dialog(page).getByRole("img", { name: "What will be shared" })).toBeVisible();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download Summary" }).click();
+  await dialog(page).getByRole("button", { name: "Save", exact: true }).click();
   expect((await download).suggestedFilename()).toMatch(/^photoeye_breakdown_\d{8}_\d{6}\.jpg$/);
+  await expect(dialog(page)).toBeHidden();
+  expect(await sharedSoFar(page)).toEqual([]);
 
   await page.getByRole("button", { name: "Share to Room" }).click();
   await expect(page).toHaveURL(/\/partners\/$/);
@@ -241,4 +247,24 @@ test("with no guide picked there is no guide version, and without a share sheet 
   expect((await download).suggestedFilename()).toMatch(/^photoeye_\d{8}_\d{6}\.jpg$/);
   await expect(toast(page, "Saved to your downloads.")).toBeVisible();
   await expect(dialog(page)).toBeHidden();
+});
+
+test("the screens and tools used are noted for the usage counts, by name only", async ({ page }) => {
+  // What already went out (the open goes at launch) plus what is still queued.
+  const sent: { name: string; detail?: string }[] = [];
+  await page.route(/\/api\/usage\/?$/, (route) => {
+    sent.push(...route.request().postDataJSON().events);
+    return route.fulfill({ status: 204 });
+  });
+  await openSample(page);
+  await pickGuide(page, "Golden Spiral");
+  await page.getByRole("tab", { name: "Advanced" }).click();
+  await page.getByRole("tab", { name: "Tone", exact: true }).click();
+  const queued = await page.evaluate(() => JSON.parse(localStorage.getItem("photoeye:usage-queue") || "[]"));
+  const names = [...sent, ...queued].map((e: { name: string; detail?: string }) => [e.name, e.detail]);
+  expect(names).toContainEqual(["app.open", "browser"]);
+  expect(names).toContainEqual(["view", "analyze"]);
+  expect(names).toContainEqual(["analysis.guide", "golden-spiral"]);
+  expect(names).toContainEqual(["analysis.readout", "advanced"]);
+  expect(names).toContainEqual(["analysis.scope", "tonecurve"]);
 });

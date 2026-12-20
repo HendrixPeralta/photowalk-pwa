@@ -169,7 +169,7 @@ function ShotStrip({ exif }: { exif: Exif | null }) {
 
 /**
  * The strip over the photo: the composition guide as a picker, Rotate or Flip
- * when the guide has them, then save, share, send to room and export.
+ * when the guide has them, then save, share (or download) and send to room.
  */
 function GuideToolbar({ overlay }: { overlay: Overlay }) {
   const updating = useAnalysis((s) => Boolean(s.albumItemId));
@@ -178,18 +178,18 @@ function GuideToolbar({ overlay }: { overlay: Overlay }) {
     <div className="ds-toolbar">
       <div className="ds-inline ds-toolbar-left">
         <GuidePicker type={overlay.type} />
-        {ROTATABLE_OVERLAYS.includes(overlay.type) && <ToolIcon name="rotate-right" label={t("Rotate")} onClick={rotateOverlay} />}
-        {FLIPPABLE_OVERLAYS.includes(overlay.type) && <ToolIcon name="swap-horiz" label={t("Flip")} onClick={flipOverlay} />}
+        {ROTATABLE_OVERLAYS.includes(overlay.type) && <ToolIcon name="rotate-right" label={t("Rotate")} track="analysis.guide-rotate" onClick={rotateOverlay} />}
+        {FLIPPABLE_OVERLAYS.includes(overlay.type) && <ToolIcon name="swap-horiz" label={t("Flip")} track="analysis.guide-flip" onClick={flipOverlay} />}
       </div>
       <div className="ds-inline-tight">
         <ToolIcon
           name="bookmark"
           label={updating ? t("Update Reference") : t("Save to Reference Album")}
+          track={updating ? "analysis.save-reference:update" : "analysis.save-reference"}
           onClick={() => openModal(<SaveTagsModal updating={updating} />)}
         />
-        <ToolIcon name="share" label={t("Share to apps")} onClick={() => shareToApps("share")} />
-        <ToolIcon name="near-me" label={t("Share to Room")} onClick={shareToRoom} />
-        <ToolIcon name="ios-share" label={t("Export")} onClick={() => shareToApps("download")} />
+        <ToolIcon name="share" label={t("Share to apps")} track="analysis.share-apps" onClick={shareToApps} />
+        <ToolIcon name="near-me" label={t("Share to Room")} track="analysis.share-room" onClick={shareToRoom} />
       </div>
     </div>
   );
@@ -227,6 +227,7 @@ function GuidePicker({ type }: { type: OverlayType }) {
           aria-checked={v === type}
           className="filter-menu-item"
           autoFocus={v === type}
+          data-track={`analysis.guide:${v}`}
           onClick={() => {
             setOverlayType(v);
             setOpen(false);
@@ -241,9 +242,9 @@ function GuidePicker({ type }: { type: OverlayType }) {
 }
 
 /** The toolbar's quiet icon button. */
-function ToolIcon({ name, label, onClick }: { name: SymbolName; label: string; onClick: () => void }) {
+function ToolIcon({ name, label, track, onClick }: { name: SymbolName; label: string; track: string; onClick: () => void }) {
   return (
-    <button type="button" className="ds-btn ds-btn-ghost ds-btn-icon" aria-label={label} title={label} onClick={onClick}>
+    <button type="button" className="ds-btn ds-btn-ghost ds-btn-icon" aria-label={label} title={label} data-track={track} onClick={onClick}>
       <MsIcon name={name} />
     </button>
   );
@@ -256,9 +257,9 @@ function shareToRoom(): void {
 
 /**
  * The open photo as it is, with the guide drawn on, or as the breakdown
- * sheet: to other apps through the share sheet, or (Export) saved to the device.
+ * sheet: to other apps through the share sheet, or saved to the device.
  */
-function shareToApps(mode: "share" | "download"): void {
+function shareToApps(): void {
   const { frame, exif, overlay } = useAnalysis.getState();
   if (!frame) return;
   const choices: ShareChoice[] = [
@@ -278,7 +279,7 @@ function shareToApps(mode: "share" | "download"): void {
       exif,
     }),
   });
-  openModal(<ShareImageModal choices={choices} mode={mode} />);
+  openModal(<ShareImageModal choices={choices} />);
 }
 
 /** Asks for tags before the photo goes into the Reference Album. */

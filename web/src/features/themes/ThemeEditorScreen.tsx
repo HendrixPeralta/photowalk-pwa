@@ -202,7 +202,7 @@ export function ThemeEditorScreen({ themeId, fromWalk }: { themeId: string | nul
       )}
 
       <div className="theme-actions">
-        <button type="button" className="btn btn-accent btn-block" onClick={save}>
+        <button type="button" className="btn btn-accent btn-block" data-track="theme-editor.save" onClick={save}>
           {existing ? t("Save Changes") : t("Save Theme")}
         </button>
       </div>

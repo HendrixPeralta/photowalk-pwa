@@ -107,6 +107,7 @@ export function WalkPhotosModal() {
       <button
         type="button"
         className="btn btn-primary btn-sm"
+        data-track="live.share-photos"
         onClick={() => openModal(<ShareFramesModal frames={frames} back={() => openModal(<WalkPhotosModal />)} />)}
       >
         {t("Share or save")}

@@ -71,6 +71,7 @@ export function AdvancedTools() {
             aria-selected={view === x.view}
             aria-controls="scope-panel"
             className={`ds-tool${view === x.view ? " active" : ""}`}
+            data-track={`analysis.scope:${x.view}`}
             onClick={() => useAnalysis.setState({ scopeView: x.view })}
           >
             <MsIcon name={x.icon} className={`ds-tool-icon${view === x.view ? " c-secondary" : ""}`} />
@@ -105,16 +106,17 @@ function CurveModes() {
           aria-label={t("Reset curve")}
           title={t("Reset curve")}
           disabled={toneCurve.isIdentity()}
+          data-track="analysis.tone-curve:reset"
           onClick={() => toneCurve.reset()}
         >
           <MsIcon name="restart-alt" />
         </button>
       )}
       <span className="ds-segmented" role="group" aria-label={t("Tone Curve")}>
-        <button type="button" className={adjusting ? "" : "active"} aria-pressed={!adjusting} onClick={() => toneCurve.setMode("measured")}>
+        <button type="button" className={adjusting ? "" : "active"} aria-pressed={!adjusting} data-track="analysis.tone-curve:measured" onClick={() => toneCurve.setMode("measured")}>
           {t("Measured")}
         </button>
-        <button type="button" className={adjusting ? "active" : ""} aria-pressed={adjusting} onClick={() => toneCurve.setMode("adjust")}>
+        <button type="button" className={adjusting ? "active" : ""} aria-pressed={adjusting} data-track="analysis.tone-curve:adjust" onClick={() => toneCurve.setMode("adjust")}>
           {t("Adjust")}
         </button>
       </span>

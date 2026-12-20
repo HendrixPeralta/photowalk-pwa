@@ -196,8 +196,9 @@ async function enterRoom(code: string) {
  * One room as the design draws it: "Active Room" (and "Host" if it's yours)
  * over the code with a copy button, Enter Room on the right; under them the
  * first three walkers' initials, how many walkers, and the shared photos.
+ * `track` names its Enter Room for usage counts.
  */
-export function RoomBlock({ code, summary, onEnter }: { code: string; summary?: RoomSummary; onEnter?: () => void }) {
+export function RoomBlock({ code, summary, onEnter, track }: { code: string; summary?: RoomSummary; onEnter?: () => void; track?: string }) {
   const room = useRoomSnapshot(code);
   const me = useAccount((s) => s.user?.id);
   const [copied, setCopied] = useState(false);
@@ -235,7 +236,7 @@ export function RoomBlock({ code, summary, onEnter }: { code: string; summary?: 
             </button>
           </div>
         </div>
-        <button type="button" className="ds-btn ds-btn-primary" onClick={onEnter ?? (() => void enterRoom(code))}>
+        <button type="button" className="ds-btn ds-btn-primary" data-track={track} onClick={onEnter ?? (() => void enterRoom(code))}>
           <span>{t("Enter Room")}</span>
           <MsIcon name="arrow-forward" />
         </button>

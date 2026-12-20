@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n/core";
 import { canvasToBlob, drawToCanvas } from "@/lib/image";
 import { ROOM_MAX_DIM } from "@/lib/rooms/protocol";
 import { addFrame, removeFrameCount } from "@/lib/stats";
+import { track } from "@/lib/usage";
 import { localDateKey, uid } from "@/lib/util";
 import { getData, update } from "@/state/appStore";
 import { locate, useFix } from "@/state/geo";
@@ -72,6 +73,7 @@ export async function logFrames(files: readonly File[]): Promise<void> {
     }
   }
 
+  if (logged) track("live.log-photos", String(logged));
   if (logged && logged === files.length) {
     if (logged > 1) showToast(t("{n} photos logged.", { n: logged }));
     else if (last!.exposure) showToast(t("Photo #{n} logged · {exposure}.", { n: last!.index, exposure: last!.exposure }));
@@ -88,6 +90,7 @@ export function setFrameLabel(frameId: string, label: string): void {
     const frame = d.activeWalk?.frames?.find((f) => f.id === frameId);
     if (frame) frame.label = label.trim();
   });
+  if (label.trim()) track("live.label");
 }
 
 /**
@@ -106,6 +109,7 @@ export function removeFrame(frameId: string): void {
   });
   revokeImageUrl(frame.imageId);
   void deleteImage(frame.imageId);
+  track("live.remove-photo");
 }
 
 /** Notes where these photos were sent (a room code, or "album"), so they aren't sent there twice. */
@@ -116,4 +120,5 @@ export function markFramesSent(frameIds: readonly string[], dest: string): void 
       if (ids.has(f.id) && !f.sentTo?.includes(dest)) (f.sentTo ??= []).push(dest);
     }
   });
+  track("live.send-photos", `${dest === "album" ? "album" : "room"}:${frameIds.length}`);
 }

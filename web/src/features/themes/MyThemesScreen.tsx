@@ -75,9 +75,9 @@ function ThemeList() {
               </span>
               <span className="reward-actions">
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => chooseSavedTheme(theme.id)}>{t("Use")}</button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => openThemeEditor(theme)}>{t("Edit")}</button>
+                <button type="button" className="btn btn-ghost btn-sm" data-track="themes.edit" onClick={() => openThemeEditor(theme)}>{t("Edit")}</button>
                 {marketEnabled() && !theme.market && (
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => openModal(<ShareModal theme={theme} />)}>{t("Share")}</button>
+                  <button type="button" className="btn btn-ghost btn-sm" data-track="themes.share" onClick={() => openModal(<ShareModal theme={theme} />)}>{t("Share")}</button>
                 )}
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => removeSavedTheme(theme.id)}>{t("Remove")}</button>
               </span>
@@ -88,6 +88,7 @@ function ThemeList() {
       {/* The same corner menu as on Walks. Building comes back to this list
           after saving, so the new theme shows up in it. */}
       <FabMenu
+        track="themes.add-menu"
         label={t("Add a theme")}
         title={t("Add a theme")}
         options={[
@@ -126,7 +127,7 @@ function ShareModal({ theme }: { theme: CustomTheme }) {
         <p className="muted">{t("Anyone signed in to PhotoEYE can see this theme with your name and photo, and add a copy to their own themes.")}</p>
       )}
       <div className="theme-actions">
-        <button type="button" className="btn btn-accent btn-block" disabled={busy} onClick={() => void publish()}>
+        <button type="button" className="btn btn-accent btn-block" disabled={busy} data-track="themes.publish" onClick={() => void publish()}>
           {shared ? t("Update") : t("Share")}
         </button>
         {shared && (

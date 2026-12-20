@@ -160,7 +160,7 @@ function ViewerToolbar({ room, photo, isMine, canAnalyze }: { room: RoomSnapshot
               // Someone else's shot keeps their name and photo, so a copy saved
               // to the Album still shows who took it.
               const author = isMine ? null : { name: personName(room, photo.userId), image: room.people[photo.userId]?.image ?? null };
-              openAnalysis({ imageId: roomImageId(photo.id), exif: photo.exif, author });
+              openAnalysis({ imageId: roomImageId(photo.id), exif: photo.exif, author }, "room");
             }}
           >
             <MsIcon name="grid-view" />

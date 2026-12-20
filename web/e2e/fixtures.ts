@@ -69,6 +69,7 @@ async function openPerson(browser: Browser, rooms: FakeRooms, person: FakeUser, 
   const context = await browser.newContext({ ...contextOptions, baseURL });
   const auth = new FakeAuth(person);
   await context.route("**/api/auth/**", (route) => auth.handle(route));
+  await context.route(/\/api\/usage\/?$/, (route) => route.fulfill({ status: 204 }));
   await rooms.attach(context, () => auth.signedInAs);
   await attachThemes(context, rooms.database, () => auth.signedInAs);
   return { context, page: await context.newPage(), auth };
@@ -92,6 +93,8 @@ export const test = base.extend<
     async ({ context, signedInAs, rooms }, use) => {
       const auth = new FakeAuth(signedInAs);
       await context.route("**/api/auth/**", (route) => auth.handle(route));
+      // Usage counts are checked in the queue on the phone, never sent anywhere.
+      await context.route(/\/api\/usage\/?$/, (route) => route.fulfill({ status: 204 }));
       await rooms.reset();
       await resetThemes(await rooms.database());
       await rooms.attach(context, () => auth.signedInAs);
