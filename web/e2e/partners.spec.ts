@@ -128,6 +128,25 @@ test("someone else's shot saved to the Album shows who took it", async ({ page: 
   await expect(tiles.nth(1)).toHaveAccessibleName(/photo by Aki Tanaka$/);
 });
 
+test("a room photo saves straight to the Album from its viewer", async ({ page: aki, openAs }) => {
+  const code = await createRoom(aki);
+  await upload(aki, ["a_1.jpg"]);
+
+  const ken = await openAs(PARTNER);
+  await ken.goto(`/partners/?room=${code}`);
+  await expect(ken.locator(".split-pane")).toHaveCount(1, POLL);
+  await ken.locator(".split-pane-photo").first().click();
+  await ken.getByRole("button", { name: "Save to Reference Album" }).click();
+  await expect(toast(ken, "Saved to your Reference Album.")).toBeVisible();
+  // Still on the photo: saving doesn't leave the room.
+  await expect(ken.locator(".room-photo-stage")).toBeVisible();
+
+  await ken.goto("/album/");
+  const tiles = ken.locator(".view .album-grid .album-thumb");
+  await expect(tiles).toHaveCount(1);
+  await expect(tiles.first()).toHaveAccessibleName(/photo by Aki Tanaka$/);
+});
+
 test("a member draws on a shared shot, and the marked-up copy posts as feedback in its thread", async ({ page: aki, openAs }) => {
   const errors: string[] = [];
   aki.on("pageerror", (err) => errors.push(err.message));

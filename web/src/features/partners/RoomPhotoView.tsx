@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { MsIcon } from "@/components/icons/MsIcon";
+import { addRoomPhotoToAlbum } from "@/features/album/addPhotos";
 import { openAnalysis } from "@/features/analysis/request";
 import { t } from "@/lib/i18n/core";
 import { canvasToBlob, loadImage } from "@/lib/image";
@@ -139,15 +140,32 @@ export function RoomPhotoHeader() {
 
 /* ---------- The toolbar strip and the photo ---------- */
 
-/** Camera settings on the left; Analyze, Undo, Clear and the Draw switch on the right. */
+/** Camera settings on the left; Save, Analyze, Undo, Clear and the Draw switch on the right. */
 function ViewerToolbar({ room, photo, isMine, canAnalyze }: { room: RoomSnapshot; photo: RoomPhoto; isMine: boolean; canAnalyze: boolean }) {
   const drawing = useRoomViewer((s) => s.drawing);
   const strokes = useRoomViewer((s) => s.strokes.length);
   const settings = settingsOf(photo);
+  // Someone else's shot keeps their name and photo, so a copy in the Album
+  // still shows who took it.
+  const author = () => (isMine ? null : { name: personName(room, photo.userId), image: room.people[photo.userId]?.image ?? null });
   return (
     <div className="ds-toolbar">
       <span className="t-body-sm t-mono c-variant t-num ds-toolbar-text">{settings || t("no camera data")}</span>
       <div className="ds-inline-tight">
+        {canAnalyze && (
+          <button
+            type="button"
+            className="ds-btn ds-btn-ghost ds-btn-icon"
+            aria-label={t("Save to Reference Album")}
+            title={t("Save to Reference Album")}
+            onClick={async () => {
+              await ensureRoomImage(photo.id);
+              await addRoomPhotoToAlbum(roomImageId(photo.id), { exif: photo.exif, themeId: photo.themeId, author: author() });
+            }}
+          >
+            <MsIcon name="bookmark" />
+          </button>
+        )}
         {canAnalyze && (
           <button
             type="button"
@@ -157,10 +175,7 @@ function ViewerToolbar({ room, photo, isMine, canAnalyze }: { room: RoomSnapshot
             onClick={async () => {
               await ensureRoomImage(photo.id);
               resetRoomViewer();
-              // Someone else's shot keeps their name and photo, so a copy saved
-              // to the Album still shows who took it.
-              const author = isMine ? null : { name: personName(room, photo.userId), image: room.people[photo.userId]?.image ?? null };
-              openAnalysis({ imageId: roomImageId(photo.id), exif: photo.exif, author }, "room");
+              openAnalysis({ imageId: roomImageId(photo.id), exif: photo.exif, author: author() }, "room");
             }}
           >
             <MsIcon name="image-search" />
