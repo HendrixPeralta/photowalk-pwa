@@ -46,11 +46,10 @@ function AlbumThumb({ item }: { item: AlbumItem }) {
     <button
       type="button"
       className="album-thumb"
+      aria-label={t(item.aspectLabel)}
       style={url ? { backgroundImage: `url("${url}")` } : undefined}
       onClick={() => openReference(item.id)}
-    >
-      <span className="album-thumb-tag">{t(item.aspectLabel)}</span>
-    </button>
+    />
   );
 }
 

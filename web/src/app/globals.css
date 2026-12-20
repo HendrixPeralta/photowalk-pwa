@@ -1158,6 +1158,17 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
   white-space: nowrap;
 }
 
+/* The Album screen's grid reads like a profile grid: edge to edge, square
+   tiles split by hairline gaps, no frames or labels. Pickers in dialogs keep
+   the framed tiles above. */
+.view .album-grid {
+  gap: 2px;
+  margin-inline: -16px;
+}
+.view .album-grid .album-thumb {
+  border: 0;
+  border-radius: 0;
+}
 /* Share */
 .room-header {
   display: flex;
