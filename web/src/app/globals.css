@@ -1641,7 +1641,7 @@ input[type="file"].text-input { padding: 8px 14px; line-height: 24px; }
 .toast-root {
   position: fixed;
   left: 50%;
-  bottom: 84px;
+  bottom: 64px;
   transform: translateX(-50%);
   width: min(90vw, 420px);
   display: flex;
@@ -2932,17 +2932,11 @@ a.drawer-item { text-decoration: none; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  /* Icons only: a 48px tile keeps a full-size touch target. */
+  height: 48px;
   min-width: 0;
-  padding: 4px 0;
   border-radius: 10px;
   color: var(--md-on-surface-variant);
-  font-family: var(--font-display);
-  font-size: 12px;
-  line-height: 14px;
-  letter-spacing: 0.6px;
-  font-weight: 600;
-  white-space: nowrap;
   text-decoration: none;
   transition: color 100ms ease-out;
 }
@@ -2951,18 +2945,18 @@ a.drawer-item { text-decoration: none; }
 /* The open walk's tell on the Live Walk tab. */
 .nav-btn .nav-live {
   position: absolute;
-  top: 4px;
+  top: 10px;
   left: calc(50% + 8px);
   width: 6px; height: 6px;
   border-radius: 50%;
   background: var(--md-secondary);
   animation: nav-pulse 1.6s ease-in-out infinite;
 }
-body:has(:is(.walk-dock, .analysis-dock, .room-dock)) .toast-root { bottom: calc(84px + 69px); }
+body:has(:is(.walk-dock, .analysis-dock, .room-dock)) .toast-root { bottom: calc(64px + 69px); }
 /* The page scrolls under the pinned footer, so scrolling something into view
    (focus, find, scrollIntoView) stops short of it rather than hiding it there. */
-html:has(.app-footer) { scroll-padding-bottom: 84px; }
-html:has(:is(.walk-dock, .analysis-dock, .room-dock)) { scroll-padding-bottom: calc(84px + 69px); }
+html:has(.app-footer) { scroll-padding-bottom: 64px; }
+html:has(:is(.walk-dock, .analysis-dock, .room-dock)) { scroll-padding-bottom: calc(64px + 69px); }
 
 /* The + that starts a walk: a white primary, in the design's rounding. */
 .walk-fab { border-radius: 16px; background: var(--md-primary); color: var(--md-on-primary); }
