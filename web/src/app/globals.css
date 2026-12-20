@@ -3127,15 +3127,50 @@ html:has(:is(.walk-dock, .analysis-dock, .room-dock)) { scroll-padding-bottom: c
   gap: 4px;
   min-width: 0;
   height: 40px;
-  padding-right: 8px;
+  padding: 0 8px 0 0;
+  background: none;
+  border: 0;
+  font: inherit;
   color: var(--md-on-surface);
   cursor: pointer;
 }
-.ds-guide:hover { color: var(--md-primary); }
+.ds-guide:hover, .ds-guide[aria-expanded="true"] { color: var(--md-primary); }
 .ds-guide-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The native picker lies over the label, invisible, so a tap opens it. */
-.ds-guide select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
-.ds-guide:has(select:focus-visible) { outline: 2px solid var(--md-secondary); outline-offset: 2px; border-radius: 6px; }
+.ds-guide:focus-visible { outline: 2px solid var(--md-secondary); outline-offset: 2px; border-radius: 6px; }
+.ds-toolbar-left .filter-pop { min-width: 0; }
+/* The guide picker's menu, in the redesign's colours: a quiet caps title, the
+   guide in use on a raised row with an amber check. */
+.guide-menu {
+  min-width: 220px;
+  padding: 6px;
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.guide-menu .filter-menu-title {
+  margin: 6px 10px 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--md-outline-variant);
+  color: var(--md-on-surface-variant);
+  letter-spacing: 0.08em;
+}
+.guide-menu .filter-menu-item {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--md-on-surface-variant);
+  font-family: var(--font-display);
+  font-size: 15px;
+}
+.guide-menu .filter-menu-item:hover,
+.guide-menu .filter-menu-item:focus-visible { background: var(--md-surface-container-high); color: var(--md-on-surface); }
+.guide-menu .filter-menu-item[aria-checked="true"] {
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+  font-weight: 600;
+}
+.guide-menu .filter-menu-item svg { width: 18px; height: 18px; color: var(--md-secondary); }
 .ds-photo .compare-strip { gap: 0; }
 .ds-photo .compare-pane { background: var(--md-surface-container-lowest); }
 .ds-photo .canvas-stack { border-radius: 0; background: var(--md-surface-container-lowest); }

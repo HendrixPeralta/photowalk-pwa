@@ -25,6 +25,13 @@ const canvasHash = (canvas: Locator) =>
     return h;
   });
 
+/** The guide picker: its button opens a menu of every guide. */
+async function pickGuide(page: Page, name: string) {
+  await page.getByRole("button", { name: /^Composition guide:/ }).click();
+  await page.getByRole("menuitemradio", { name }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
 async function openSample(page: Page) {
   await page.goto("/analysis/");
   await expect(page.locator(".canvas-stack")).toBeVisible();
@@ -57,21 +64,21 @@ test("guides change, flip and rotate, and stay put across screens", async ({ pag
   const guides = page.locator(".canvas-inner canvas").nth(1);
   const thirds = await canvasHash(guides);
 
-  await page.getByLabel("Composition guide", { exact: true }).selectOption("golden-spiral");
+  await pickGuide(page, "Golden Spiral");
   await expect(page.getByRole("button", { name: "Rotate" })).toBeVisible();
   const spiral = await canvasHash(guides);
   expect(spiral).not.toBe(thirds);
   await page.getByRole("button", { name: "Rotate" }).click();
   expect(await canvasHash(guides)).not.toBe(spiral);
 
-  await page.getByLabel("Composition guide", { exact: true }).selectOption("golden-triangles");
+  await pickGuide(page, "Golden Triangles");
   await expect(page.getByRole("button", { name: "Flip" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Rotate" })).toHaveCount(0);
 
   // Leaving the tab and coming back keeps the photo and the guide.
   await page.getByRole("link", { name: "Album", exact: true }).click();
   await page.getByRole("link", { name: "Analysis", exact: true }).click();
-  await expect(page.getByLabel("Composition guide", { exact: true })).toHaveValue("golden-triangles");
+  await expect(page.getByRole("button", { name: "Composition guide: Golden Triangles" })).toBeVisible();
   expect(await paintedPixels(guides)).toBeGreaterThan(0);
 });
 
@@ -222,7 +229,7 @@ test("the photo goes to other apps as it is, with its guide drawn on, or as the 
 
 test("with no guide picked there is no guide version, and without a share sheet the photo downloads", async ({ page }) => {
   await openSample(page);
-  await page.locator("#overlaySelect").selectOption("none");
+  await pickGuide(page, "No Guide");
   await page.getByRole("button", { name: "Share to apps" }).click();
   await expect(dialog(page).getByRole("button", { name: "Photo", exact: true })).toBeVisible();
   await expect(dialog(page).getByRole("button", { name: "With guide", exact: true })).toHaveCount(0);

@@ -63,6 +63,7 @@ const ja: Record<string, string> = {
   "Yours": "あなたの写真",
   "Reference": "リファレンス",
   "Composition guide": "構図ガイド",
+  "Composition guide: {guide}": "構図ガイド: {guide}",
   "No Guide": "ガイドなし",
   "Rule of Thirds": "三分割法",
   "Golden Ratio": "黄金比",
