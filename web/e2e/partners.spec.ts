@@ -182,16 +182,13 @@ test("a member draws on a shared shot, and the marked-up copy posts as feedback 
     await ken.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.5, { steps: 5 });
     await ken.mouse.up();
   };
-  // Draw a line and undo it; draw one and clear it; then draw the one to post.
+  // Draw a line and undo it; then draw the one to post.
   await line();
   await expect(undo).toBeEnabled();
   await expect(post).toBeEnabled();
   await undo.click();
   await expect(undo).toBeDisabled();
   await expect(post).toBeDisabled();
-  await line();
-  await ken.getByRole("button", { name: "Clear drawing" }).click();
-  await expect(undo).toBeDisabled();
   await line();
 
   await ken.getByLabel("Add feedback", { exact: true }).fill("Horizon lower");

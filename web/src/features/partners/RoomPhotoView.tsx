@@ -2,7 +2,7 @@
 
 // One shared shot, full screen on the room page, as the design draws it: the
 // top bar turns into back, who posted it and (for them or the host) take it
-// down; under it the toolbar strip (camera settings, Analyze, Undo, Clear,
+// down; under it the toolbar strip (camera settings, Save, Analyze, Undo,
 // Draw), the photo edge to edge with a pen layer, the likes / comments /
 // rating row, and the thread. The feedback box docks above the tabs; with a
 // drawing on the photo, Post sends a marked-up copy with the text as its note.
@@ -140,7 +140,7 @@ export function RoomPhotoHeader() {
 
 /* ---------- The toolbar strip and the photo ---------- */
 
-/** Camera settings on the left; Save, Analyze, Undo, Clear and the Draw switch on the right. */
+/** Camera settings on the left; Save, Analyze, Undo and the Draw switch on the right. */
 function ViewerToolbar({ room, photo, isMine, canAnalyze }: { room: RoomSnapshot; photo: RoomPhoto; isMine: boolean; canAnalyze: boolean }) {
   const drawing = useRoomViewer((s) => s.drawing);
   const strokes = useRoomViewer((s) => s.strokes.length);
@@ -190,16 +190,6 @@ function ViewerToolbar({ room, photo, isMine, canAnalyze }: { room: RoomSnapshot
           onClick={() => useRoomViewer.setState((s) => ({ strokes: s.strokes.slice(0, -1) }))}
         >
           <MsIcon name="undo" />
-        </button>
-        <button
-          type="button"
-          className="ds-btn ds-btn-ghost ds-btn-icon"
-          aria-label={t("Clear drawing")}
-          title={t("Clear drawing")}
-          disabled={!strokes}
-          onClick={() => useRoomViewer.setState({ strokes: [] })}
-        >
-          <MsIcon name="layers-clear" />
         </button>
         <button
           type="button"

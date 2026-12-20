@@ -365,7 +365,6 @@ const ja: Record<string, string> = {
   "Active Room": "参加中のルーム",
   "Group Room": "グループルーム",
   "Back to Room": "ルームに戻る",
-  "Clear drawing": "描き込みを消す",
   "Drawing layer": "描き込みレイヤー",
   "No ratings yet": "まだ評価がありません",
   "No comments yet": "まだコメントがありません",
