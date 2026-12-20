@@ -188,12 +188,13 @@ function ViewerToolbar({ room, photo, isMine, canAnalyze }: { room: RoomSnapshot
         </button>
         <button
           type="button"
-          className={`ds-btn ds-draw${drawing ? " on" : ""}`}
+          className={`ds-btn ds-btn-icon ds-draw${drawing ? " on" : ""}`}
+          aria-label={t("Draw")}
+          title={t("Draw")}
           aria-pressed={drawing}
           onClick={() => useRoomViewer.setState({ drawing: !drawing })}
         >
           <MsIcon name="edit" className={drawing ? "c-secondary" : undefined} />
-          <span>{t("Draw")}</span>
         </button>
       </div>
     </div>

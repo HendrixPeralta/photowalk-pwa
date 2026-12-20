@@ -3577,7 +3577,7 @@ button.ds-avatar { padding: 0; cursor: pointer; }
 
 .ds-toolbar-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Draw: a quiet button that lights up while the pen is on. */
-.ds-draw { padding: 0 8px; background: none; color: var(--md-on-surface-variant); }
+.ds-draw { background: none; color: var(--md-on-surface-variant); }
 .ds-draw:hover { background: var(--md-surface-container-high); color: var(--md-on-surface); }
 .ds-draw.on { background: var(--md-surface-container-high); color: var(--md-primary); }
 
