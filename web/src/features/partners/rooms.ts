@@ -235,6 +235,15 @@ export async function postNote(text: string, tags: readonly CritiqueTag[]): Prom
   return true;
 }
 
+/** Deletes one of my own comments (and its marked-up copy, if it has one). */
+export async function deleteComment(commentId: string): Promise<boolean> {
+  const res = await roomsApi.deleteComment(commentId);
+  if (!res.ok) { handleRoomFailure(res.error); return false; }
+  applySnapshot(res.data.room);
+  nudgeRoomSync();
+  return true;
+}
+
 /** The poster or the host takes a photo down. */
 export async function deletePhoto(photoId: string): Promise<boolean> {
   const res = await roomsApi.deletePhoto(photoId);

@@ -77,6 +77,8 @@ export async function handleRoomsRequest(req: Request, deps: () => Promise<RoomD
       const body = await jsonBody(req);
       return Response.json({ room: await service.addComment(await deps(), stringField(body, "photoId"), stringField(body, "text")) });
     }
+    case "DELETE /api/rooms/comments":
+      return Response.json({ room: await service.deleteComment(await deps(), q("id")) });
     case "POST /api/rooms/markups": {
       const { picture, meta } = await jpegUpload(req);
       return Response.json({ room: await service.addMarkup(await deps(), q("photoId"), picture, markupMeta(meta)) }, { status: 201 });

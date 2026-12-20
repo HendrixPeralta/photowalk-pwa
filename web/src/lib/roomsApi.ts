@@ -55,6 +55,7 @@ export const roomsApi = {
   uploadPhoto: (code: string, jpeg: Blob, meta: PhotoMeta) =>
     call<{ photo: RoomPhoto; room: RoomSnapshot }>(`/api/rooms/photos/?code=${q(code)}`, jpegForm(jpeg, meta), 30_000),
   deletePhoto: (photoId: string) => call<{ room: RoomSnapshot }>(`/api/rooms/photos/?id=${q(photoId)}`, { method: "DELETE" }),
+  deleteComment: (commentId: string) => call<{ room: RoomSnapshot }>(`/api/rooms/comments/?id=${q(commentId)}`, { method: "DELETE" }),
   comment: (photoId: string, text: string) => call<{ room: RoomSnapshot }>("/api/rooms/comments/", post({ photoId, text })),
   /** A marked-up copy of the photo, posted as a comment on it. */
   markup: (photoId: string, jpeg: Blob, meta: MarkupMeta) =>

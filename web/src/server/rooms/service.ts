@@ -269,6 +269,26 @@ export async function addComment(deps: RoomDeps, photoId: string, text: string):
   });
 }
 
+/** Only the person who wrote a comment can delete it; a marked-up copy goes with it. */
+export async function deleteComment(deps: RoomDeps, commentId: string): Promise<RoomSnapshot> {
+  const { db, user, now } = deps;
+  const [found] = await db.select({ comment: roomComments, roomId: rooms.id }).from(roomComments)
+    .innerJoin(roomPhotos, eq(roomPhotos.id, roomComments.photoId))
+    .innerJoin(rooms, eq(rooms.id, roomPhotos.roomId))
+    .where(and(eq(roomComments.id, commentId), gt(rooms.lastActivityAt, cutoff(now))));
+  if (!found) throw new HttpError(404, "not_found");
+  await requireMember(db, found.roomId, user.id);
+  if (found.comment.userId !== user.id) throw new HttpError(403, "forbidden");
+  const paths = found.comment.imagePathname ? [found.comment.imagePathname] : [];
+  const snap = await db.transaction(async (tx) => {
+    if (paths.length) await tx.insert(blobTrash).values(paths.map((pathname) => ({ pathname, createdAt: now }))).onConflictDoNothing();
+    await tx.delete(roomComments).where(eq(roomComments.id, commentId));
+    return snapshot(tx, await bump(tx, found.roomId), user.id);
+  });
+  if (paths.length) deps.later(() => drainTrash(db, deps.blobs(), paths));
+  return snap;
+}
+
 /**
  * Posts a marked-up copy of a photo (drawn on and/or cropped in the app) as a
  * comment on it, with optional words. The photo itself is never changed:

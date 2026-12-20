@@ -21,7 +21,7 @@ import { closeModal, openModal } from "@/state/ui";
 import { initialsOf, likesOf, personName, ratingOf, settingsOf } from "./debrief";
 import { drawStrokes, FULL_CROP, renderMarkup, type Point } from "./markup";
 import { ensureRoomImage, roomImageId, useMarkupUrl, useRoomPhotoUrl } from "./roomImages";
-import { addComment, deletePhoto, likePhoto, postMarkup, ratePhoto } from "./rooms";
+import { addComment, deleteComment, deletePhoto, likePhoto, postMarkup, ratePhoto } from "./rooms";
 import { useCurrentRoom } from "./roomStore";
 import { closeRoomPhoto, PEN, resetRoomViewer, useRoomViewer } from "./viewer";
 
@@ -404,6 +404,7 @@ function RatePicker({ photo }: { photo: RoomPhoto }) {
 
 /** Every comment, oldest first; a marked-up copy shows at its own shape and opens full size. */
 function Thread({ room, photo, onView }: { room: RoomSnapshot; photo: RoomPhoto; onView: (c: RoomComment) => void }) {
+  const me = useAccount((s) => s.user?.id);
   if (!photo.comments.length) {
     return (
       <section className="ds-section ds-gap-sm room-thread-empty">
@@ -427,11 +428,45 @@ function Thread({ room, photo, onView }: { room: RoomSnapshot; photo: RoomPhoto;
                 {c.text && <p className="ds-text room-comment-text t-body-md c-on-surface">{c.text}</p>}
                 {c.image && <CommentImage room={room} comment={c} onOpen={() => onView(c)} />}
               </div>
+              {c.userId === me && (
+                <button
+                  type="button"
+                  className="ds-btn ds-btn-ghost ds-btn-icon ds-btn-sm room-comment-delete"
+                  aria-label={t("Delete comment")}
+                  title={t("Delete comment")}
+                  data-track="room.delete-comment"
+                  onClick={() => confirmDeleteComment(c)}
+                >
+                  <MsIcon name="delete" />
+                </button>
+              )}
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+/** Asks first: a deleted comment is gone for everyone in the room. */
+function confirmDeleteComment(comment: RoomComment): void {
+  openModal(
+    <ConfirmDialog
+      icon="delete"
+      iconClass="ds-icon-error"
+      title={t("Delete this comment?")}
+      confirm={t("Delete")}
+      danger
+      onConfirm={async () => {
+        closeModal();
+        await deleteComment(comment.id);
+      }}
+    >
+      <p className="ds-text t-body-md c-variant">
+        {comment.image ? t("It comes out of the thread for everyone, with its marked-up copy.") : t("It comes out of the thread for everyone.")}
+      </p>
+    </ConfirmDialog>,
+    { alert: true, bare: true },
   );
 }
 

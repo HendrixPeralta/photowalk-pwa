@@ -74,6 +74,10 @@ test("a shared shot opens full screen, takes comments, opens in Analysis, and it
   await expect(page.locator(".room-thread .room-comment")).toHaveText(new RegExp(`${TEST_USER.name}.*Lovely light`));
   await expect(box).toHaveValue("");
   await expect(page.getByLabel("1 comment")).toBeVisible();
+  // My own comment can go again, after a check.
+  await page.getByRole("button", { name: "Delete comment" }).click();
+  await dialog(page).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.locator(".room-thread-empty")).toContainText("No comments yet");
   // Your own photo: no heart to tap, and no stars to give.
   await expect(page.getByRole("button", { name: "Like this photo" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Rate this photo/ })).toHaveCount(0);
@@ -219,6 +223,8 @@ test("a member draws on a shared shot, and the marked-up copy posts as feedback 
   await expect(aki.locator(".split-pane")).toHaveCount(1);
   await aki.locator(".split-pane-photo").first().click();
   await expect(aki.locator(".room-thread .room-comment-image img")).toHaveAttribute("src", /^blob:/, POLL);
+  // Ken's comment is his to delete, not Aki's.
+  await expect(aki.getByRole("button", { name: "Delete comment" })).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });
