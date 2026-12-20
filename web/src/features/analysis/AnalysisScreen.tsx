@@ -48,7 +48,7 @@ export function AnalysisScreen() {
         <ToneCurveFilter />
         {input}
         {/* The same big start square as Live Walk before a walk. */}
-        <button type="button" className="live-start live-start-note" onClick={() => inputRef.current?.click()}>
+        <button type="button" className="live-start live-start-note" data-track="analysis.choose-photo" onClick={() => inputRef.current?.click()}>
           {t("Choose Photo")}
           <small>{t("Pick a photo to check its composition, main colors and brightness, with more detailed tools if you want to dig deeper.")}</small>
         </button>
@@ -93,6 +93,7 @@ function ReadoutTabs() {
             aria-selected={active === tab}
             aria-controls={`readout-panel-${tab}`}
             className={`ds-tab t-label-lg${active === tab ? " active" : ""}`}
+            data-track={`analysis.readout:${tab}`}
             onClick={() => useAnalysis.setState({ readoutTab: tab })}
           >
             {label()}

@@ -17,7 +17,7 @@ export function AnalysisDock() {
 
   return (
     <div className="analysis-dock">
-      <button type="button" className="ds-btn ds-btn-primary" onClick={() => document.getElementById(ANALYSIS_FILE_INPUT_ID)?.click()}>
+      <button type="button" className="ds-btn ds-btn-primary" data-track="analysis.upload" onClick={() => document.getElementById(ANALYSIS_FILE_INPUT_ID)?.click()}>
         <MsIcon name="upload" />
         <span>{t("Upload Photo")}</span>
       </button>

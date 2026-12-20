@@ -248,3 +248,23 @@ test("with no guide picked there is no guide version, and without a share sheet 
   await expect(toast(page, "Saved to your downloads.")).toBeVisible();
   await expect(dialog(page)).toBeHidden();
 });
+
+test("the screens and tools used are noted for the usage counts, by name only", async ({ page }) => {
+  // What already went out (the open goes at launch) plus what is still queued.
+  const sent: { name: string; detail?: string }[] = [];
+  await page.route(/\/api\/usage\/?$/, (route) => {
+    sent.push(...route.request().postDataJSON().events);
+    return route.fulfill({ status: 204 });
+  });
+  await openSample(page);
+  await pickGuide(page, "Golden Spiral");
+  await page.getByRole("tab", { name: "Advanced" }).click();
+  await page.getByRole("tab", { name: "Tone", exact: true }).click();
+  const queued = await page.evaluate(() => JSON.parse(localStorage.getItem("photoeye:usage-queue") || "[]"));
+  const names = [...sent, ...queued].map((e: { name: string; detail?: string }) => [e.name, e.detail]);
+  expect(names).toContainEqual(["app.open", "browser"]);
+  expect(names).toContainEqual(["view", "analyze"]);
+  expect(names).toContainEqual(["analysis.guide", "golden-spiral"]);
+  expect(names).toContainEqual(["analysis.readout", "advanced"]);
+  expect(names).toContainEqual(["analysis.scope", "tonecurve"]);
+});

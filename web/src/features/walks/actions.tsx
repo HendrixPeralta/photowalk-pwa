@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n/core";
 import { claimNewMilestones, type Milestone } from "@/lib/milestones";
 import { navigate, navigateTo } from "@/lib/nav";
 import { notificationsGranted, showNow } from "@/lib/notify";
+import { track } from "@/lib/usage";
 import { claimRewardUnlocks } from "@/lib/rewards";
 import { addActivityHours, recordWalk, removeFrameCount, themeWalkCounts, totalActivityHours } from "@/lib/stats";
 import { localDateKey, uid } from "@/lib/util";
@@ -30,6 +31,7 @@ import { challengesFor, pickChallenges, useWalkUi, walkTheme, walkThemes } from 
 export function setMode(mode: WalkMode): void {
   if (getData().activeWalk) return;
   useWalkUi.setState({ mode });
+  track("walk.mode", mode);
 }
 
 /**
@@ -62,6 +64,7 @@ export function pickTheme(): void {
   const data = getData();
   const picked = suggestTheme(walkTheme(data)?.id, themeWalkCounts(data.walkHistory));
   putThemeOnHand(picked.theme, picked.reason);
+  track("walk.theme-suggested");
 }
 
 /** A theme from My Themes, for the next walk. */
@@ -71,6 +74,7 @@ export function chooseSavedTheme(id: string): void {
   const theme = data.customThemes.find((th) => th.id === id);
   if (!theme) return;
   putThemeOnHand(theme, t("Your own custom theme."));
+  track("walk.theme-saved");
   navigate("walks");
 }
 
@@ -81,6 +85,12 @@ export function removeSavedTheme(id: string): void {
     return;
   }
   update((d) => { d.customThemes = d.customThemes.filter((th) => th.id !== id); });
+  track("theme.remove");
+}
+
+/** A built-in theme's id; someone's own theme is just "custom", never its title. */
+function usageThemeId(id: string): string {
+  return themeById(id) ? id : "custom";
 }
 
 /* ---------- Opening a walk ---------- */
@@ -110,6 +120,7 @@ export function launchWalk(): void {
       frames: [],
     };
   });
+  track("walk.open", mode);
   openWalkBrief();
 }
 
@@ -208,6 +219,8 @@ export function beginShooting(startedAt = Date.now(), walkId: string | null = nu
       walk.group.joinedAt = startedAt;
     }
   });
+  track("walk.start", w.group ? `${w.mode}-group` : w.mode);
+  track("walk.theme", usageThemeId(w.themeId));
   navigate("hud");
 }
 
@@ -215,6 +228,7 @@ export function setChallengeChecked(index: number, checked: boolean): void {
   update((d) => {
     if (d.activeWalk) d.activeWalk.challengesChecked[index] = checked;
   });
+  if (checked) track("walk.challenge-done");
 }
 
 /** The guided length is only decided before the clock starts; the pick is remembered. */
@@ -232,6 +246,7 @@ export function pauseWalk(): void {
   if (w.group?.walkId) { showToast(t("A group walk keeps one clock for everyone, so it can't be paused.")); return; }
   const now = Date.now();
   update((d) => { d.activeWalk!.pausedAt = now; });
+  track("walk.pause");
   showToast(t("Walk paused. The timer is stopped."));
 }
 
@@ -240,6 +255,7 @@ export function resumeWalk(): void {
   if (!w?.pausedAt) return;
   const now = Date.now();
   update((d) => resumeTimes(d.activeWalk!, now));
+  track("walk.resume");
   showToast(t("Walk resumed."));
 }
 
@@ -292,6 +308,7 @@ export function finishWalk(auto = false): void {
   if (!w) return;
 
   if (!w.startedAt) {
+    track("walk.cancel");
     update((d) => { d.activeWalk = null; });
     useWalkUi.setState({ theme: null, reason: "" });
     return;
@@ -432,6 +449,11 @@ function completeWalk(startedAt: number, hours: number, auto: boolean): void {
     }, record);
   });
   useWalkUi.setState({ theme: null, reason: "" });
+  track("walk.finish", auto ? "auto" : "manual");
+  track("walk.photos", String(frames.length));
+  track("walk.challenges", `${record.challengesDone}/${record.challengeCount}`);
+  if (unlocked.length) track("reward.unlocked", String(unlocked.length));
+  for (const m of milestones) track("milestone", m.id);
 
   openModal(
     <WalkSummaryModal

@@ -47,6 +47,7 @@ function AlbumThumb({ item }: { item: AlbumItem }) {
     <button
       type="button"
       className="album-thumb"
+      data-track="album.open-reference"
       aria-label={item.author ? t("{shape}, photo by {name}", { shape: t(item.aspectLabel), name: item.author.name }) : t(item.aspectLabel)}
       style={url ? { backgroundImage: `url("${url}")` } : undefined}
       onClick={() => openReference(item.id)}
@@ -215,7 +216,7 @@ function ReferenceDetail({ id }: { id: string }) {
             className="ds-btn ds-btn-primary ds-grow"
             onClick={() => {
               closeModal();
-              openAnalysis({ imageId: item.imageId, exif: item.exif, albumItemId: item.id, overlay: item.overlay, tags: item.tags });
+              openAnalysis({ imageId: item.imageId, exif: item.exif, albumItemId: item.id, overlay: item.overlay, tags: item.tags }, "album");
             }}
           >
             {t("Analyze this shot")}
@@ -226,6 +227,7 @@ function ReferenceDetail({ id }: { id: string }) {
           className="ds-btn ds-btn-secondary ds-btn-icon"
           aria-label={t("Edit tags and note")}
           title={t("Edit tags and note")}
+          data-track="album.edit-info"
           onClick={() => openModal(<EditReferenceInfo id={item.id} />)}
         >
           <MsIcon name="edit" />
@@ -236,6 +238,7 @@ function ReferenceDetail({ id }: { id: string }) {
             className="ds-btn ds-btn-secondary ds-btn-icon"
             aria-label={t("Share to apps")}
             title={t("Share to apps")}
+            data-track="album.share-apps"
             onClick={() => shareReference(item)}
           >
             <MsIcon name="share" />
@@ -246,6 +249,7 @@ function ReferenceDetail({ id }: { id: string }) {
           className="ds-btn ds-btn-danger ds-btn-icon"
           aria-label={t("Delete from Album")}
           title={t("Delete from Album")}
+          data-track="album.delete"
           onClick={() => {
             closeModal();
             void deleteReference(item.id);

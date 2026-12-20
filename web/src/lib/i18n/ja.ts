@@ -1086,6 +1086,7 @@ const ja: Record<string, string> = {
   "Sign in again": "もう一度ログイン",
   "Sign out": "ログアウト",
   "Signed in with Google. Your walks, goals and album are saved on this device.": "Googleでログインしています。ウォーク、目標、アルバムはこの端末に保存されます。",
+  "To learn which features help most, PhotoEYE notes which screens and tools you use. Never your photos, notes or places.": "どの機能が役立っているかを知るため、PhotoEYEは使った画面やツールを記録します。写真、メモ、場所は記録しません。",
   "Your session ended. Sign in again to keep using your account.": "ログインの有効期限が切れました。アカウントを使い続けるには、もう一度ログインしてください。",
   "Your session ended. Sign in again.": "ログインの有効期限が切れました。もう一度ログインしてください。",
   "Connect to the internet to sign out.": "ログアウトするにはインターネットに接続してください。",

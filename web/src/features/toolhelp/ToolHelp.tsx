@@ -74,6 +74,7 @@ export function ToolHelpButton({ tool, label, redesign = false }: { tool: ToolKe
       // The redesigned screens draw it as their quiet ghost button with a chevron.
       className={redesign ? "ds-btn ds-btn-ghost ds-learn" : "tool-help-btn"}
       aria-label={label}
+      data-track={`help.tool:${tool}`}
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();

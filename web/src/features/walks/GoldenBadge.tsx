@@ -102,7 +102,7 @@ export function SunsetRow() {
           {sunset ? hhmm(sunset) : "--:--"}
         </span>
       ) : (
-        <button type="button" className="cadence-golden ds-btn ds-btn-secondary" data-state="nofix" onClick={onClick}>
+        <button type="button" className="cadence-golden ds-btn ds-btn-secondary" data-state="nofix" data-track="walks.golden-hour" onClick={onClick}>
           <MsIcon name="wb-twilight" className="c-secondary" />
           <span>{status ?? (supported ? t("Add location") : t("No location support"))}</span>
         </button>

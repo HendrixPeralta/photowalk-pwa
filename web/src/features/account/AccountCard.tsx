@@ -29,6 +29,9 @@ export function AccountCard() {
           ? t("Your session ended. Sign in again to keep using your account.")
           : t("Signed in with Google. Your walks, goals and album are saved on this device.")}
       </p>
+      <p className="muted card-text">
+        {t("To learn which features help most, PhotoEYE notes which screens and tools you use. Never your photos, notes or places.")}
+      </p>
       <div className="theme-btn-row">
         {expired && <button type="button" className="btn btn-accent btn-sm" onClick={signInAgain}>{t("Sign in again")}</button>}
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => void signOut()}>{t("Sign out")}</button>

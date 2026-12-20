@@ -94,6 +94,7 @@ export function Drawer() {
                 icon="star"
                 accent
                 label={t("Leave Feedback")}
+                track="feedback.open:menu"
                 onClick={() => {
                   closeDrawer();
                   openReview();
@@ -137,9 +138,9 @@ function RowBody({ icon, label, accent = false }: { icon: SymbolName; label: str
   );
 }
 
-function DrawerRow({ icon, label, accent, onClick }: { icon: SymbolName; label: string; accent?: boolean; onClick: () => void }) {
+function DrawerRow({ icon, label, accent, track, onClick }: { icon: SymbolName; label: string; accent?: boolean; track?: string; onClick: () => void }) {
   return (
-    <button type="button" className="drawer-row" onClick={onClick}>
+    <button type="button" className="drawer-row" data-track={track} onClick={onClick}>
       <RowBody icon={icon} label={label} accent={accent} />
     </button>
   );

@@ -94,6 +94,7 @@ export function ShareImageModal({ choices, back }: {
               type="button"
               className={`segment${c.key === key ? " active" : ""}`}
               aria-pressed={c.key === key}
+              data-track={`share-image.pick:${c.key}`}
               disabled={busy}
               onClick={() => setKey(c.key)}
             >
@@ -120,12 +121,12 @@ export function ShareImageModal({ choices, back }: {
           {back ? t("Back") : t("Cancel")}
         </button>
         {canShare && (
-          <button type="button" className="btn btn-ghost share-save" disabled={!file || busy} onClick={save}>
+          <button type="button" className="btn btn-ghost share-save" disabled={!file || busy} data-track={`share-image.save:${key}`} onClick={save}>
             <Icon name="download" />
             {t("Save")}
           </button>
         )}
-        <button type="button" className="btn btn-accent share-send" disabled={!file || busy} onClick={share}>
+        <button type="button" className="btn btn-accent share-send" disabled={!file || busy} data-track={`share-image.send:${key}`} onClick={share}>
           <Icon name={canShare ? "send" : "download"} />
           {busy ? t("Sharing…") : canShare ? t("Share") : t("Download")}
         </button>

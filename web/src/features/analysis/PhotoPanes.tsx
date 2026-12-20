@@ -178,17 +178,18 @@ function GuideToolbar({ overlay }: { overlay: Overlay }) {
     <div className="ds-toolbar">
       <div className="ds-inline ds-toolbar-left">
         <GuidePicker type={overlay.type} />
-        {ROTATABLE_OVERLAYS.includes(overlay.type) && <ToolIcon name="rotate-right" label={t("Rotate")} onClick={rotateOverlay} />}
-        {FLIPPABLE_OVERLAYS.includes(overlay.type) && <ToolIcon name="swap-horiz" label={t("Flip")} onClick={flipOverlay} />}
+        {ROTATABLE_OVERLAYS.includes(overlay.type) && <ToolIcon name="rotate-right" label={t("Rotate")} track="analysis.guide-rotate" onClick={rotateOverlay} />}
+        {FLIPPABLE_OVERLAYS.includes(overlay.type) && <ToolIcon name="swap-horiz" label={t("Flip")} track="analysis.guide-flip" onClick={flipOverlay} />}
       </div>
       <div className="ds-inline-tight">
         <ToolIcon
           name="bookmark"
           label={updating ? t("Update Reference") : t("Save to Reference Album")}
+          track={updating ? "analysis.save-reference:update" : "analysis.save-reference"}
           onClick={() => openModal(<SaveTagsModal updating={updating} />)}
         />
-        <ToolIcon name="share" label={t("Share to apps")} onClick={shareToApps} />
-        <ToolIcon name="near-me" label={t("Share to Room")} onClick={shareToRoom} />
+        <ToolIcon name="share" label={t("Share to apps")} track="analysis.share-apps" onClick={shareToApps} />
+        <ToolIcon name="near-me" label={t("Share to Room")} track="analysis.share-room" onClick={shareToRoom} />
       </div>
     </div>
   );
@@ -226,6 +227,7 @@ function GuidePicker({ type }: { type: OverlayType }) {
           aria-checked={v === type}
           className="filter-menu-item"
           autoFocus={v === type}
+          data-track={`analysis.guide:${v}`}
           onClick={() => {
             setOverlayType(v);
             setOpen(false);
@@ -240,9 +242,9 @@ function GuidePicker({ type }: { type: OverlayType }) {
 }
 
 /** The toolbar's quiet icon button. */
-function ToolIcon({ name, label, onClick }: { name: SymbolName; label: string; onClick: () => void }) {
+function ToolIcon({ name, label, track, onClick }: { name: SymbolName; label: string; track: string; onClick: () => void }) {
   return (
-    <button type="button" className="ds-btn ds-btn-ghost ds-btn-icon" aria-label={label} title={label} onClick={onClick}>
+    <button type="button" className="ds-btn ds-btn-ghost ds-btn-icon" aria-label={label} title={label} data-track={track} onClick={onClick}>
       <MsIcon name={name} />
     </button>
   );

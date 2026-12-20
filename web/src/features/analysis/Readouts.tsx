@@ -28,16 +28,18 @@ function copyHex(hex: string): void {
  * amber icon, a small caps label over the value in amber, and a chevron.
  * Keyed by photo where it's used, so a new photo starts folded.
  */
-function ExplainRow({ icon, label, value, className, children }: {
+function ExplainRow({ icon, label, value, className, track, children }: {
   icon: SymbolName;
   label: string;
   value: string;
   className?: string;
+  /** Usage name noted when the explanation is opened. */
+  track?: string;
   children: ReactNode;
 }) {
   return (
     <details className={`ds-explain ${className ?? ""}`}>
-      <summary className="ds-explain-row">
+      <summary className="ds-explain-row" data-track={track}>
         <span className="ds-inline-sm">
           <MsIcon name={icon} className="c-secondary" />
           <span className="ds-col ds-gap-0">
@@ -77,6 +79,7 @@ export function MainColors() {
               className="gamut-bar-swatch ds-swatch"
               style={{ background: c.hex }}
               title={t("{hex}, {pct}%. Click to copy.", { hex: c.hex, pct: Math.round(c.share * 100) })}
+              data-track="analysis.copy-color"
               onClick={() => copyHex(c.hex)}
             >
               <span className="ds-swatch-hex">{c.hex}</span>
@@ -85,7 +88,7 @@ export function MainColors() {
         </div>
       </div>
       {relation && (
-        <ExplainRow key={frameId} icon="palette" label={t("Color Harmony")} value={relation.label} className="ds-harmony">
+        <ExplainRow key={frameId} icon="palette" label={t("Color Harmony")} value={relation.label} className="ds-harmony" track="analysis.note:harmony">
           <ReadingText reading={relation} />
         </ExplainRow>
       )}
@@ -143,7 +146,7 @@ export function Brightness() {
         </div>
       </div>
 
-      <ExplainRow key={frameId} icon="contrast" label={note.tag} value={note.title} className="ds-tonal">
+      <ExplainRow key={frameId} icon="contrast" label={note.tag} value={note.title} className="ds-tonal" track="analysis.note:tones">
         {note.text}
       </ExplainRow>
     </>

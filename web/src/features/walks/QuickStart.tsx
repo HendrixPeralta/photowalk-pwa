@@ -56,5 +56,5 @@ export function QuickStart() {
       : []),
   ];
 
-  return <FabMenu label={t("Start Photo Walk")} title={t("Quick Start")} options={options} />;
+  return <FabMenu label={t("Start Photo Walk")} title={t("Quick Start")} track="walks.start-menu" options={options} />;
 }

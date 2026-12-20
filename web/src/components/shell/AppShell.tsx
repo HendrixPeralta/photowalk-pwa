@@ -16,6 +16,8 @@ import { AnalysisDock } from "@/features/analysis/AnalysisDock";
 import { WalkDock } from "@/features/walks/WalkControls";
 import { WalkEngine } from "@/features/walks/WalkEngine";
 import { setNavigator } from "@/lib/nav";
+import { startUsage, track } from "@/lib/usage";
+import { viewForPath } from "@/routes";
 import type { AccountGate } from "@/state/account";
 import { bootOnce } from "@/state/boot";
 import { takeDevParams } from "@/state/devParams";
@@ -69,6 +71,12 @@ function Shell({ children }: { children: ReactNode }) {
 
   // Reviews written offline go out now, and whenever the connection is back.
   useEffect(() => startReviewSync(), []);
+
+  // Which screens and tools get used (see lib/usage.ts).
+  useEffect(() => startUsage(), []);
+  useEffect(() => {
+    track("view", viewForPath(pathname) ?? "other");
+  }, [pathname]);
 
   // An invite link or photos from the share sheet: both open Partners.
   useEffect(() => {

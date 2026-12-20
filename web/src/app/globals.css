@@ -2955,6 +2955,7 @@ a.drawer-item { text-decoration: none; }
 body:has(:is(.walk-dock, .analysis-dock, .room-dock)) .toast-root { bottom: calc(64px + 69px); }
 /* The page scrolls under the pinned footer, so scrolling something into view
    (focus, find, scrollIntoView) stops short of it rather than hiding it there. */
+html { scroll-padding-top: 72px; }
 html:has(.app-footer) { scroll-padding-bottom: 64px; }
 html:has(:is(.walk-dock, .analysis-dock, .room-dock)) { scroll-padding-bottom: calc(64px + 69px); }
 
