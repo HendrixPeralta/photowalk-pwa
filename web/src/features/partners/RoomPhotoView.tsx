@@ -19,6 +19,7 @@ import { formatTime } from "@/lib/util";
 import { useAccount } from "@/state/account";
 import { closeModal, openModal } from "@/state/ui";
 import { initialsOf, likesOf, personName, ratingOf, settingsOf } from "./debrief";
+import { CommentMenu, useLongPress } from "./CommentMenu";
 import { drawStrokes, FULL_CROP, renderMarkup, type Point } from "./markup";
 import { ensureRoomImage, roomImageId, useMarkupUrl, useRoomPhotoUrl } from "./roomImages";
 import { addComment, deleteComment, deletePhoto, likePhoto, postMarkup, ratePhoto } from "./rooms";
@@ -405,6 +406,7 @@ function RatePicker({ photo }: { photo: RoomPhoto }) {
 /** Every comment, oldest first; a marked-up copy shows at its own shape and opens full size. */
 function Thread({ room, photo, onView }: { room: RoomSnapshot; photo: RoomPhoto; onView: (c: RoomComment) => void }) {
   const me = useAccount((s) => s.user?.id);
+  const [held, setHeld] = useState<{ comment: RoomComment; el: HTMLElement } | null>(null);
   if (!photo.comments.length) {
     return (
       <section className="ds-section ds-gap-sm room-thread-empty">
@@ -416,57 +418,69 @@ function Thread({ room, photo, onView }: { room: RoomSnapshot; photo: RoomPhoto;
   return (
     <section className="room-thread" aria-label={t("Comments")}>
       <ul className="ds-rows ds-list-flat">
-        {photo.comments.map((c) => {
-          const name = personName(room, c.userId);
-          return (
-            <li key={c.id} className="room-comment">
-              <span className="room-comment-who t-label-sm" aria-hidden="true">{initialsOf(name)}</span>
-              <div className="ds-col">
-                <p className="ds-text room-comment-meta">
-                  <span className="t-label-sm c-on-surface">{name}</span> <span className="t-body-sm c-variant t-num">{formatTime(c.ts)}</span>
-                </p>
-                {c.text && <p className="ds-text room-comment-text t-body-md c-on-surface">{c.text}</p>}
-                {c.image && <CommentImage room={room} comment={c} onOpen={() => onView(c)} />}
-              </div>
-              {c.userId === me && (
-                <button
-                  type="button"
-                  className="ds-btn ds-btn-ghost ds-btn-icon ds-btn-sm room-comment-delete"
-                  aria-label={t("Delete comment")}
-                  title={t("Delete comment")}
-                  data-track="room.delete-comment"
-                  onClick={() => confirmDeleteComment(c)}
-                >
-                  <MsIcon name="delete" />
-                </button>
-              )}
-            </li>
-          );
-        })}
+        {photo.comments.map((c) => (
+          <CommentRow
+            key={c.id}
+            room={room}
+            comment={c}
+            mine={c.userId === me}
+            onView={() => onView(c)}
+            onHold={(el) => setHeld({ comment: c, el })}
+          />
+        ))}
       </ul>
+      <span id="comment-hold-hint" className="visually-hidden">{t("Press and hold for options")}</span>
+      {held && (
+        <CommentMenu
+          anchor={held.el}
+          onClose={() => setHeld(null)}
+          onDelete={() => {
+            setHeld(null);
+            void deleteComment(held.comment.id);
+          }}
+        >
+          <CommentBody room={room} comment={held.comment} />
+        </CommentMenu>
+      )}
     </section>
   );
 }
 
-/** Asks first: a deleted comment is gone for everyone in the room. */
-function confirmDeleteComment(comment: RoomComment): void {
-  openModal(
-    <ConfirmDialog
-      icon="delete"
-      iconClass="ds-icon-error"
-      title={t("Delete this comment?")}
-      confirm={t("Delete")}
-      danger
-      onConfirm={async () => {
-        closeModal();
-        await deleteComment(comment.id);
-      }}
+/** One comment in the thread; my own open the Delete menu on a long press. */
+function CommentRow({ room, comment, mine, onView, onHold }: {
+  room: RoomSnapshot;
+  comment: RoomComment;
+  mine: boolean;
+  onView: () => void;
+  onHold: (el: HTMLElement) => void;
+}) {
+  const press = useLongPress(onHold, mine);
+  return (
+    <li
+      className={`room-comment${mine ? " mine" : ""}`}
+      tabIndex={mine ? 0 : undefined}
+      aria-describedby={mine ? "comment-hold-hint" : undefined}
+      {...press}
     >
-      <p className="ds-text t-body-md c-variant">
-        {comment.image ? t("It comes out of the thread for everyone, with its marked-up copy.") : t("It comes out of the thread for everyone.")}
-      </p>
-    </ConfirmDialog>,
-    { alert: true, bare: true },
+      <CommentBody room={room} comment={comment} onView={onView} />
+    </li>
+  );
+}
+
+/** Who wrote it and when, the words, and a marked-up copy if there is one. */
+function CommentBody({ room, comment, onView }: { room: RoomSnapshot; comment: RoomComment; onView?: () => void }) {
+  const name = personName(room, comment.userId);
+  return (
+    <>
+      <span className="room-comment-who t-label-sm" aria-hidden="true">{initialsOf(name)}</span>
+      <div className="ds-col">
+        <p className="ds-text room-comment-meta">
+          <span className="t-label-sm c-on-surface">{name}</span> <span className="t-body-sm c-variant t-num">{formatTime(comment.ts)}</span>
+        </p>
+        {comment.text && <p className="ds-text room-comment-text t-body-md c-on-surface">{comment.text}</p>}
+        {comment.image && <CommentImage room={room} comment={comment} onOpen={onView ?? (() => {})} />}
+      </div>
+    </>
   );
 }
 
